@@ -34,6 +34,10 @@ specs and issues. When a term is ambiguous or keeps needing explanation, add it 
 | Size limit | `structure.maxLines` (500 by default): the most lines a counted file may have. Enforced by `baton structure`, the `structure` gate's built-in guard | Function size, which stays a review prompt |
 | Counted file | A file `baton structure` measures: a regular file in the working tree, tracked or untracked but not ignored by git, with a source extension baton has a guide for, and not matched by `structure.exclude`. Tests count | Any file in the repo; docs, config and generated code aren't counted |
 | Allowlist | `structure.allowlist`: the files allowed to stay over the size limit, each with its exact line count. It only shrinks: a listed file must match its entry, and baton prints the edit but never writes it | `baton start`'s baseline (the validation run before any change), or a skipped gate |
+| Preset | A named, recommended set of choices for one stack (`web-frontend`, `node-service`, `rust-service`), written as a Preset section in the stack guide that owns it. A custom preset is any other name, covering the stacks it lists | A stack guide, or the libraries' versions (those come from `baton:deps`) |
+| Recorded choice | An entry under `presets` (every concern of a preset, kept rows included, with platforms, covered stacks and ADR), the `tools` map (repo-wide tool picks) or `ci` in `.baton/config.json`. Changed only by a new brief and ADR | The manifest, which holds versions |
+| Decision brief | The message that lays out a preset's decisions with options, trade-offs, engine floors and a lean, after the target platforms are known; the user picks before anything is written | A spec's Approaches section, which records the picks |
+| Engine floor | The oldest platform a choice runs on (Tailwind v4: Safari 16.4, Chrome 111, Firefox 128), checked against the target platforms in the brief | A minimum dependency version |
 
 ## Relationships
 A spec has one plan doc. A plan doc becomes one plan issue with tasks as its sub-issues. A task has
