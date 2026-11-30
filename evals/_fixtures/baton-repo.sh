@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Small JS project that uses baton: config, one module, an approved spec, a failing test.
+# Small JS project that uses baton: config with a recorded preset, one module, an approved spec,
+# a failing test.
 # Usage: baton-repo.sh [--no-baton]   (--no-baton leaves out .baton/ for negative cases)
 set -euo pipefail
 
@@ -51,7 +52,14 @@ if [[ "${1:-}" != "--no-baton" ]]; then
   "stacks": ["javascript", "node"],
   "tasks": { "provider": "github", "repo": "example/members" },
   "validate": [{ "name": "test", "run": "npm test" }],
-  "docs": { "specs": "docs/specs", "plans": "docs/plans" }
+  "docs": { "specs": "docs/specs", "plans": "docs/plans" },
+  "presets": {
+    "members": {
+      "stacks": ["javascript", "node"],
+      "choices": { "runtime": "node" },
+      "adr": "docs/specs/2026-10-20-attendance-export.md"
+    }
+  }
 }
 JSON
 fi
