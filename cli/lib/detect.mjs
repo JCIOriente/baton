@@ -43,6 +43,14 @@ export function hasDependencies(root) {
   });
 }
 
+/** Berry when `.yarnrc.yml` exists or package.json `packageManager` is yarn@2 or later; classic otherwise. */
+function isYarnBerry(root) {
+  if (existsSync(join(root, '.yarnrc.yml'))) return true;
+  const declared = readJson(join(root, 'package.json'))?.packageManager;
+  const major = typeof declared === 'string' ? /^yarn@(\d+)/.exec(declared)?.[1] : undefined;
+  return major !== undefined && Number(major) >= 2;
+}
+
 /** Guess stacks and a package manager from manifests. Used only to seed `baton init`. */
 export function detectStacks(root) {
   const stacks = new Set();
@@ -62,7 +70,7 @@ export function detectStacks(root) {
 
   if (existsSync(join(root, 'pnpm-lock.yaml'))) packageManager = 'pnpm';
   else if (existsSync(join(root, 'bun.lockb')) || existsSync(join(root, 'bun.lock'))) packageManager = 'bun';
-  else if (existsSync(join(root, 'yarn.lock'))) packageManager = 'yarn';
+  else if (existsSync(join(root, 'yarn.lock'))) packageManager = isYarnBerry(root) ? 'yarn' : 'yarn-classic';
   else if (existsSync(join(root, 'package-lock.json'))) packageManager = 'npm';
 
   for (const p of manifests(root, 'Cargo.toml')) {
@@ -82,7 +90,7 @@ export function detectStacks(root) {
 /** Suggest per-worktree setup commands (worktrees don't share installed dependencies). */
 export function suggestSetup({ packageManager }) {
   if (!packageManager) return [];
-  const install = { npm: 'npm ci', pnpm: 'pnpm install --frozen-lockfile', yarn: 'yarn install --immutable', bun: 'bun install --frozen-lockfile' }[
+  const install = { npm: 'npm ci', pnpm: 'pnpm install --frozen-lockfile', yarn: 'yarn install --immutable', 'yarn-classic': 'yarn install --frozen-lockfile', bun: 'bun install --frozen-lockfile' }[
     packageManager
   ];
   return [{ name: 'install', run: install }];
@@ -97,7 +105,7 @@ export function suggestValidate({ stacks, packageManager }, { remote = 'origin',
     v.push({ name: 'cargo-test', run: 'cargo test --all', gates: ['unit-tests', 'integration-tests'] });
   }
   if (packageManager) {
-    const pm = packageManager === 'npm' ? 'npm run' : packageManager;
+    const pm = packageManager === 'npm' ? 'npm run' : packageManager === 'yarn-classic' ? 'yarn' : packageManager;
     if (stacks.includes('typescript')) v.push({ name: 'typecheck', run: `${pm} typecheck`, gates: ['types'] });
     v.push({ name: 'lint', run: `${pm} lint`, gates: ['lint'] });
     v.push({ name: 'js-test', run: `${pm} test`, gates: ['unit-tests'] });
