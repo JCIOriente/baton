@@ -38,10 +38,12 @@ spec and the stack guides, and nothing else.
      repo doesn't apply yet. Applied means the repo already shows it: a library is in a
      manifest; a tool has its config file and a `validate` step covering its gate; CI has a
      workflow that runs `baton verify --stage ci`; the commit hook has a commit-stage step and
-     `baton hooks install`. The plan's first tasks apply the rest: dependencies through
-     `baton:deps`, tool configs, `validate` steps, the CI workflow when `ci.enabled`, and a
-     commit-stage step plus `baton hooks install` when `commit-hook` is `on`. Later tasks depend
-     on them. A preset for a stack this spec doesn't touch waits for the spec that does.
+     `baton hooks install`; `tools.coverage: report` has the step covering `unit-tests` run
+     in the runner's coverage form from the Gate tools table (e.g. `vitest run --coverage`,
+     with its provider a dependency), never a separate coverage step or a threshold. The
+     plan's first tasks apply the rest: dependencies through `baton:deps`, tool configs,
+     `validate` steps, the CI workflow when `ci.enabled`, and a commit-stage step plus
+     `baton hooks install` when `commit-hook` is `on`. Later tasks depend on them. A preset for a stack this spec doesn't touch waits for the spec that does.
 3. **Make dependencies explicit.** A task depends on another only if it truly can't start
    before that one merges. Maximize what can run in parallel.
 4. **Write acceptance criteria as checks**, e.g. "`POST /orgs` with a non-admin token returns

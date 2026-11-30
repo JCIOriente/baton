@@ -23,8 +23,13 @@ it" are not evidence. Output from a command you ran after your last change is.
    entry, or add a `structure.exclude` glob to get green.** The one exception is a purely
    mechanical change (formatter, codegen, a `baton:deps` upgrade) that adds lines, with the
    owner's approval stated in the PR; otherwise stop and ask the owner. Lowering or removing
-   an entry, as `baton structure` prints, is expected. Repeat until it passes. If the cause
-   is unclear, use `baton:debug`.
+   an entry, as `baton structure` prints, is expected. **Never set a step's `"blocking": false`,
+   add a `gates.skip` entry, or remove a stage from a step to get green during a task**, even
+   for a failure the task didn't cause and even when the work is urgent: only the owner
+   approves one, stated in the PR, so stop and ask. `secrets`, `install`, `format`, `types`
+   and `unit-tests` can't be advisory at all: baton refuses to load such a config. The user's
+   per-gate picks during `baton:init` or an adoption (`templates/adoption.md`) are not this
+   case. Repeat until it passes. If the cause is unclear, use `baton:debug`.
 3. **Check the acceptance criteria one by one** against the task (`baton show <n>`). For each
    one, name the test or the command output that proves it. A criterion with no proof is not
    met.
