@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Small JS project that uses baton: config with a recorded preset and its ADR, one module, an
-# approved spec, a failing test.
+# Small JS project that uses baton: config with a recorded preset, one module, an approved spec,
+# a failing test.
 # Usage: baton-repo.sh [--no-baton]   (--no-baton leaves out .baton/ for negative cases)
 set -euo pipefail
 
@@ -57,21 +57,11 @@ if [[ "${1:-}" != "--no-baton" ]]; then
     "members": {
       "stacks": ["javascript", "node"],
       "choices": { "runtime": "node" },
-      "adr": "docs/adr/0001-node-runtime.md"
+      "adr": "docs/specs/2026-10-20-attendance-export.md"
     }
   }
 }
 JSON
-  mkdir -p docs/adr
-  cat > docs/adr/0001-node-runtime.md <<'MD'
-# ADR-0001: The members code runs on Node
-
-- Status: accepted
-- Date: 2026-10-01
-
-## Decision
-The members code in `src/` runs on Node (ES modules), with its tests on `node --test`.
-MD
 fi
 
 git add -A
