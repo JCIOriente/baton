@@ -121,7 +121,7 @@ hold the real ones, and versions come from `baton:deps`.
 | unit-tests, integration-tests | `ts-tests` | Vitest | `node:test`, for a package with no bundler or JSX | `vitest run` |
 | build | `ts-build` | the bundler's production build (Vite for the web frontend) | none | `vite build` |
 | e2e | `ts-e2e` | Playwright | none | `playwright test` |
-| secrets | `ts-secrets` | gitleaks | none | `gitleaks git --no-banner --redact .` |
+| secrets | `secrets`, repo-wide: gitleaks scans the whole repo | gitleaks | none | `gitleaks git --no-banner --redact .` |
 
 Two repo-wide picks run no gate: `task-runner` (`package-scripts`, `just` or `make`) and
 `commit-hook` (`on` runs format and lint on staged files, or `off`).

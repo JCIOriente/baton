@@ -20,12 +20,13 @@ one this guide doesn't state: the brief checks it or says it couldn't. Exact ver
 | `styling` | Tailwind CSS v4, `@theme` generated from the design tokens, closed: no default palette, arbitrary values linted | none | Safari 16.4, Chrome 111, Firefox 128 |
 | `server-state` | TanStack Query | none | |
 | `forms` | React Hook Form + Zod | none | |
-| `tests` | Vitest + Testing Library, MSW for the network | none | |
-| `e2e` | Playwright | none | E2E guide |
-| `dead-code` | knip | none | |
+| `tests` | Vitest, recorded in `tools` as `ts-tests`; Testing Library and MSW for the network | none | |
+| `e2e` | Playwright, recorded in `tools` as `ts-e2e` | none | E2E guide |
+| `dead-code` | knip, recorded in `tools` as `ts-dead-code` | none | |
 
-Recorded values: `react`, `vite`, `shadcn`, `radix` or `base-ui`, `tailwind`, `tanstack-query`,
-`react-hook-form-zod`, `vitest-testing-library-msw`, `playwright`, `knip`.
+A gate tool is recorded only in the `tools` map, never in the preset's `choices`, which hold
+libraries only: `react`, `vite`, `shadcn`, `radix` or `base-ui`, `tailwind`, `tanstack-query`,
+`react-hook-form-zod`, and `testing-library-msw` for tests.
 
 ## Layout
 
