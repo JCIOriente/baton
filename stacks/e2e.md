@@ -19,7 +19,7 @@ TypeScript guide. Project conventions override this.
 - Tag the happy path of each critical journey `@smoke`: one test per journey, no more.
 - The gate's e2e step runs only these: `playwright test --grep @smoke`. It blocks in the `ci`
   stage, or in `local` for a repo without CI.
-- The full suite runs on a schedule (#237), not in the gate.
+- The full suite runs outside the gate, for example on a schedule.
 
 ## Locators
 
