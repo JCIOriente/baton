@@ -5,9 +5,12 @@ The brief that records a repo's stack and tool choices (`presets`, `tools` and `
 its own approaches when the session context prints
 `No recorded preset for stack <stack>: ...` for a stack the work needs, when the work needs a
 preset stack (`react`, `node` as a service, `rust`) that isn't enabled, or when the user asks to
-change a recorded choice. The presets are the "Preset" sections of `stacks/react.md`
-(`web-frontend`), `stacks/node.md` (`node-service`) and `stacks/rust.md` (`rust-service`); the
-tool rows are the "Gate tools" tables of `stacks/typescript.md` and `stacks/rust.md`.
+change a recorded choice. The presets are the "Preset" sections of
+`${CLAUDE_PLUGIN_ROOT}/stacks/react.md` (`web-frontend`), `${CLAUDE_PLUGIN_ROOT}/stacks/node.md`
+(`node-service`) and `${CLAUDE_PLUGIN_ROOT}/stacks/rust.md` (`rust-service`); the tool rows are
+the "Gate tools" tables of `${CLAUDE_PLUGIN_ROOT}/stacks/typescript.md` and
+`${CLAUDE_PLUGIN_ROOT}/stacks/rust.md`. These are plugin files, not files of the user's repo. A
+guide or section you can't read is said to be unread; its rows are never filled from memory.
 
 Steps 1 and 2 are questions of their own, asked before any row is offered. Nothing is written
 until the user has picked (step 6).
@@ -59,7 +62,7 @@ recorded as a custom preset, with the stacks it covers.
 
 ## 6. After the picks
 Record, in the worktree of the spec or init that ran the brief:
-- the ADR, from `templates/adr.md`, one per preset;
+- the ADR, from `${CLAUDE_PLUGIN_ROOT}/templates/adr.md`, one per preset;
 - the `presets` entry (every concern of its Preset section, kept rows included, `platforms`,
   `adr`, and `stacks` for a custom preset), the `tools` keys and `ci`;
 - the stack added to `stacks` when it wasn't enabled;
