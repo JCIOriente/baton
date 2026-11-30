@@ -3,6 +3,31 @@
 Read together with the TypeScript guide. For translated text, dates and RTL see the i18n guide.
 For browser journeys see the E2E guide. Project conventions override this.
 
+## Preset
+
+The `web-frontend` preset, with the TypeScript guide's Gate tools table for its tools. Before
+any row is accepted, the decision brief (`templates/decision-brief.md`) asks what the UI is for
+and which platforms it targets, then checks each engine floor against them. A blank floor is
+one this guide doesn't state: the brief checks it or says it couldn't. Exact versions come from
+`baton:deps` when the preset is applied, never from this table.
+
+| Concern | Recommended | Also offered | Engine floor or note |
+|---|---|---|---|
+| `ui` | React 19, TypeScript strict | none | |
+| `bundler` | Vite | none | |
+| `components` | shadcn CLI, components copied into the repo | none | |
+| `primitives` | Radix | Base UI | |
+| `styling` | Tailwind CSS v4, `@theme` generated from the design tokens, closed: no default palette, arbitrary values linted | none | Safari 16.4, Chrome 111, Firefox 128 |
+| `server-state` | TanStack Query | none | |
+| `forms` | React Hook Form + Zod | none | |
+| `tests` | Vitest, recorded in `tools` as `ts-tests`; Testing Library and MSW for the network | none | |
+| `e2e` | Playwright, recorded in `tools` as `ts-e2e` | none | E2E guide |
+| `dead-code` | knip, recorded in `tools` as `ts-dead-code` | none | |
+
+A gate tool is recorded only in the `tools` map, never in the preset's `choices`, which hold
+libraries only: `react`, `vite`, `shadcn`, `radix` or `base-ui`, `tailwind`, `tanstack-query`,
+`react-hook-form-zod`, and `testing-library-msw` for tests.
+
 ## Layout
 
 - `app/`, `features/<name>/`, `domain/` and `shared/`. A desktop app adds `surfaces/`, one per
