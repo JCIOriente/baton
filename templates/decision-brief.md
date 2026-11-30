@@ -9,8 +9,9 @@ change a recorded choice. The presets are the "Preset" sections of
 `${CLAUDE_PLUGIN_ROOT}/stacks/react.md` (`web-frontend`), `${CLAUDE_PLUGIN_ROOT}/stacks/node.md`
 (`node-service`) and `${CLAUDE_PLUGIN_ROOT}/stacks/rust.md` (`rust-service`); the tool rows are
 the "Gate tools" tables of `${CLAUDE_PLUGIN_ROOT}/stacks/typescript.md` and
-`${CLAUDE_PLUGIN_ROOT}/stacks/rust.md`. These are plugin files, not files of the user's repo. A
-guide or section you can't read is said to be unread; its rows are never filled from memory.
+`${CLAUDE_PLUGIN_ROOT}/stacks/rust.md`. These are plugin files, not files of the user's repo:
+`${CLAUDE_PLUGIN_ROOT}` is the directory above the `templates/` this brief was read from. A guide
+or section you can't read is said to be unread; its rows are never filled from memory.
 
 Steps 1 and 2 are questions of their own, asked before any row is offered. Nothing is written
 until the user has picked (step 6).
