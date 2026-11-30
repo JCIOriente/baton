@@ -118,6 +118,9 @@ Invalid <path>:
    - `. Suggested: the step for gate '<first gate>' covers it.`, for the later gates of a merged
      step.
 
+   When one finding has both (a mixed repo's `lint`: clippy, and the Biome step suggested under
+   `format`), it prints the step JSON first, then `; the step for gate 'format' covers it.`
+
    The suggestion is built from:
    - the recorded `tools`, `ci`, `release.publish` and `git`;
    - the existing steps and `gates.skip`;
@@ -340,6 +343,9 @@ current docs, and corrects this table and the Gate tools tables in the same PR:
 | publish | `pack`: `npm pack --dry-run` (`release.publish` has `npm`) | `package`: `cargo publish --dry-run` (has `crates`) | none |
 
 Rules (author's calls):
+- **Rust through a runner.** With `task-runner` `make` or `just`, the Rust format, lint, types,
+  unused-deps and tests steps are `R(name)` (`just format`); the cargo commands in the table are
+  their recipe bodies and the fallback without a runner.
 - **Direct commands.** The secrets, install, audit, structure and publish steps always run
   directly, never through `R(name)`. Install and audit must work before the runner's own
   dependencies are installed, and the audit level stays visible in the config.
@@ -584,7 +590,10 @@ from the module under test, and each test must fail with the code it covers remo
     (`lint`, `types`), `structure`, `unused-deps`, `audit` (`cargo deny check advisories`),
     `tests`; `cargo audit` with `rust-audit: cargo-audit`;
   - a Rust and pnpm repo: prefixed names, unique, `rust` before `ts` within a gate;
-  - `task-runner: just`: `just format`, with install and audit still direct;
+  - `task-runner: just`: `just format` for a pnpm repo and for a Rust repo, with install and
+    audit still direct;
+  - a Rust and pnpm repo with Biome: the `lint` finding prints the clippy step, then
+    `; the step for gate 'format' covers it.`;
   - e2e stages for `ci` absent, enabled and disabled;
   - `release.publish: ["npm"]` gives `pack`;
   - yarn: berry commands with `.yarnrc.yml`, classic install and the audit note without it;
