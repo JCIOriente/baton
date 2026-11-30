@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { detectStacks, suggestSetup } from '../lib/detect.mjs';
+import { detectStacks, suggestSetup, suggestValidate } from '../lib/detect.mjs';
 
 function yarnRepo({ yarnrc = false, packageManager } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'baton-yarn-'));
@@ -34,4 +34,15 @@ test('yarn with packageManager yarn@1 is classic', () => {
 test('suggestSetup for yarn and yarn-classic', () => {
   assert.deepEqual(suggestSetup({ packageManager: 'yarn' }), [{ name: 'install', run: 'yarn install --immutable' }]);
   assert.deepEqual(suggestSetup({ packageManager: 'yarn-classic' }), [{ name: 'install', run: 'yarn install --frozen-lockfile' }]);
+});
+
+test('yarn with packageManager yarn@2 is berry', () => {
+  assert.equal(detectStacks(yarnRepo({ packageManager: 'yarn@2.4.3' })).packageManager, 'yarn');
+});
+
+test('suggestValidate for yarn-classic runs yarn, not yarn-classic', () => {
+  const runs = suggestValidate({ stacks: ['javascript'], packageManager: 'yarn-classic' }).map((v) => v.run);
+  assert.ok(runs.includes('yarn lint'));
+  assert.ok(runs.includes('yarn test'));
+  assert.ok(!runs.some((r) => r.startsWith('yarn-classic')));
 });
