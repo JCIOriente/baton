@@ -38,6 +38,9 @@ specs and issues. When a term is ambiguous or keeps needing explanation, add it 
 | Recorded choice | An entry under `presets` (every concern of a preset, kept rows included, with platforms, covered stacks and ADR), the `tools` map (repo-wide tool picks) or `ci` in `.baton/config.json`. Changed only by a new brief and ADR | The manifest, which holds versions |
 | Decision brief | The message that lays out a preset's decisions with options, trade-offs, engine floors and a lean, after the target platforms are known; the user picks before anything is written | A spec's Approaches section, which records the picks |
 | Engine floor | The oldest platform a choice runs on (Tailwind v4: Safari 16.4, Chrome 111, Firefox 128), checked against the target platforms in the brief | A minimum dependency version |
+| Never-advisory gate | `secrets`, `install`, `format`, `types` or `unit-tests`: a step that covers one must block, or the config doesn't load. It may still be skipped with a reason | An advisory step, which any other gate may have |
+| Smoke set | The e2e tests tagged `@smoke`, at most one happy path per critical journey. The e2e step runs only these, blocking in `ci` (in `local` for a repo without CI) | The full e2e suite, which runs on a schedule |
+| Adoption | Turning the gates on in a repo that already has code (`templates/adoption.md`): each missing gate is run once, then fixed, baselined, made advisory or skipped, one gate per PR | `baton init` on a new repo, where every gate blocks from the first commit |
 
 ## Relationships
 A spec has one plan doc. A plan doc becomes one plan issue with tasks as its sub-issues. A task has
