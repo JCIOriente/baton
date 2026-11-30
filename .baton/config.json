@@ -1,6 +1,19 @@
 {
   "project": "baton",
   "stacks": ["javascript", "node"],
+  "presets": {
+    "cli": { "stacks": ["javascript", "node"], "choices": { "runtime": "node" }, "adr": "docs/specs/2026-11-16-gates-core.md" }
+  },
+  "tools": {
+    "ts-format": "biome",
+    "ts-lint": "biome",
+    "ts-tests": "node-test",
+    "package-manager": "npm",
+    "task-runner": "make",
+    "commit-hook": "off",
+    "secrets": "gitleaks"
+  },
+  "ci": { "enabled": true },
   "tasks": {
     "provider": "github",
     "repo": null

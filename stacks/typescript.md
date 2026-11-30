@@ -107,7 +107,8 @@ The tool that runs each catalog gate. The decision brief (`templates/decision-br
 each row's alternatives and records the pick under its `tools` key in `.baton/config.json`, as
 the tool's name in kebab-case (`prettier`, `biome`, `pnpm`). A recorded pick overrides the
 default. A row with nothing offered needs no pick. Commands are examples: the `validate` steps
-hold the real ones, and versions come from `baton:deps`.
+hold the real ones, and versions come from `baton:deps`. A plain-JavaScript repo records its
+picks under the same `ts-` keys, and skips the rows for gates it doesn't run.
 
 | Gate | `tools` key | Default | Also offered | Example command |
 |---|---|---|---|---|
