@@ -21,6 +21,14 @@ anything left out falls back to the defaults. See
   counted file may have (default 500); `exclude` lists globs for generated or vendored code that
   isn't counted; `allowlist` maps a repo-relative path to the exact line count a long file may
   keep, and only shrinks
+- `presets`: `{ "<name>": { choices, platforms?, stacks?, adr } }`, the recorded stack choices
+  from the decision brief (`templates/decision-brief.md`). `web-frontend`, `node-service` and
+  `rust-service` are baton's presets; any other name is a custom preset and lists its `stacks`.
+  `choices` hold libraries only. An enabled `react`, `node` or `rust` stack no entry covers
+  prints a trigger line in the session context
+- `tools`: `{ "<key>": "<tool>" }`, the repo-wide tool picks, keyed as in the stack guides' Gate
+  tools tables (`ts-lint`, `rust-audit`, `package-manager`, `secrets`, ...)
+- `ci`: `{ enabled, reason? }`, whether the repo has CI; `reason` is required when it hasn't
 - `workflow.phases`: reorder or drop built-in phases, or add your own with
   `workflow.custom: { "<phase>": "docs/process/<phase>.md" }`
 - `workflow.requireSpec | requireTdd | requireReview | baselineOnStart`: the gates
