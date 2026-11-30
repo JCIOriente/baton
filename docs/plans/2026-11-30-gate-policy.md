@@ -16,6 +16,7 @@ CLI tasks:
   `detect.mjs` and a new test file, so it starts at once.
 - **T3, the suggestion module.** `cli/lib/suggest.mjs` (new) builds steps and notes from the
   catalog, `tools`, `ci`, `git` and `release`. It is pure, tested on its own, and not wired yet.
+  It waits for T1 (catalog) and T2 (yarn flavor, since it reads `detect.mjs`).
 - **T4, wiring.** `baton init` and `baton doctor` use T3:
   - `coverageFindings` gains the suggestion text and the CI-only finding;
   - `suggestValidate` leaves `detect.mjs`;
@@ -70,9 +71,12 @@ and every other task spells it exactly as written here (#250).
 | CI-only finding | `step '<name>' runs only in stage ci, but ci.enabled is false, so it never runs` | T4 | T6 (init) |
 | Step names | `secrets`, `install`, `format`, `lint`, `structure`, `types`, `unused-deps`, `audit`, `tests`, `build`, `e2e`, `pack`, `package`; prefixed `ts-` / `rust-` when both ecosystems are present; `-2`, `-3` when taken | T3 | T6, T7 |
 | Recipe call | `make <name>`, `just <name>`, `<bin> run <name>` (`npm`, `pnpm`, `yarn`, `bun`) | T3 | T6, T7 |
-| `tools` keys and values | `coverage`: `report` \| `none`; `package-manager`: adds `yarn-classic` (berry stays `yarn`) | T2 (`yarn-classic`), T7 (`coverage` in the tables) | T3, T5, T6, T8 |
+| `tools` keys and values | `coverage`: `report` \| `none`; `package-manager`: `npm`, `pnpm`, `yarn` (berry), `yarn-classic`, `bun` | T2 (`yarn-classic`), T7 (`coverage` in the tables) | T3, T5, T6, T8 |
+| `tools` keys suggestions read (existing, spec 3a) | `ts-format` and `ts-lint` (`biome` triggers the merge); `rust-audit` (`cargo-audit` switches the command); `task-runner`: `make`, `just`, `package-scripts` | spec 3a (unchanged) | T3, T5, T6, T7 |
+| Yarn install commands | `yarn install --immutable` (`yarn`), `yarn install --frozen-lockfile` (`yarn-classic`) | T2 (`suggestSetup`) | T3 (install step), T7 |
 | Yarn flavor rule | berry when `.yarnrc.yml` exists or `packageManager` is `yarn@2` or later; classic otherwise | T2 | T7 |
 | Adoption skip reason | `adoption pending: fails its first run (templates/adoption.md)` | T5 | T6 |
+| Split commands (advisory lint) | Biome: `biome format` (format), `biome lint` (lint), `biome ci` (one step for both); Rust: `cargo check --all-targets --all-features --locked` (types) beside clippy covering `lint` only | T3 (Rust `cargo check` in code), T7 (Biome rows) | T5 (adoption table), T6 (init skill) |
 | Smoke tag and command | `@smoke`; `playwright test --grep @smoke` | T8 | T5, T6, T7 |
 | Template paths | `templates/adoption.md`, `templates/decision-brief.md` | T5 | T6 |
 | Guide section names | "Suggested steps" (under each Gate tools table), "Smoke set" (`stacks/e2e.md`) | T7, T8 | T5, T6 |
@@ -101,9 +105,8 @@ and every other task spells it exactly as written here (#250).
 ## Dependency graph
 ```
 T1 ──> T3 ──> T4
-  └──────────> T4
-T2 ──────────> T4
-       T3 ──> T7
+T2 ──> T3 ──> T7
+T1, T2 ──────> T4
 T5 (independent)
 T6 (independent)
 T8 (independent)
@@ -191,7 +194,7 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
 
 ### T3: Suggestion module
 - Priority: 1
-- Depends on: T1
+- Depends on: T1, T2
 - Owns:
   - `cli/lib/suggest.mjs` (new)
   - `cli/test/suggest.test.mjs` (new)
@@ -211,10 +214,13 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
     `suggestValidate({ root: string, config: object, packageManager: string | null }): Step[]`
 - Acceptance:
   - [ ] Every bullet under the `suggest.test.mjs` heading in the spec's Testing strategy, except
-        the `baton init` black-box run (T4), is a passing test.
+        the `baton init` black-box run (T4), is a passing test. Bullets about finding text are
+        tested on `byGate`; T4 tests the printed lines.
   - [ ] Each command in the spec's Commands table has been checked against the tool's current
-        docs (help output or the docs page), and the PR lists what was checked. A wrong
-        spelling is fixed in the code and in the spec's table in this PR.
+        docs (help output or the docs page) for its spelling and its exit code: it exits
+        non-zero exactly when its gate should fail (the audit commands at high severity and
+        above). The PR lists what was checked and how. A wrong command is fixed in the code and
+        in the spec's table in this PR.
   - [ ] `suggest.mjs` imports nothing from `gates.mjs`.
   - [ ] `baton verify` passes.
 - Tests first (`cli/test/suggest.test.mjs`, expected steps as literal objects):
@@ -235,10 +241,13 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
   - `biome with lint covered gives format alone`
   - `biome with lint skipped gives format alone`
   - `taken name gets -2`
-  - `merged pointer for the later gate, and steps before the pointer`
+  - `merged pointer for the later gate, and steps before the pointer` (on `byGate`: the Rust and
+    pnpm repo with Biome gives `lint` the clippy step plus pointer `format`, and `types` the
+    `ts-types` step plus pointer `lint`)
   - `no suggested step sets blocking`
   - `suggested lists pass validateConfig and orderFindings`
-- Notes: the Rust `cargo check` and Biome split commands come from the spec's Commands table.
+- Notes: the Rust `cargo check` command comes from the spec's Commands table. The Biome split
+  commands are guide text (Contract), not suggestions: `R(format)` and `R(lint)` call recipes.
 
 ### T4: Wire suggestions into `baton init` and `baton doctor`
 - Priority: 1
@@ -278,11 +287,14 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
     - `gap line carries the no-generic-command note`
     - `gap line carries the package-manager note`
     - `biome merge: format carries the step, lint points to it`
+    - `rust and pnpm with biome: lint and types findings carry steps then pointer` (the exact
+      lines as literals)
     - `ci-only step with ci disabled is reported`
     - `ci-only step with ci absent or enabled is not reported`
   - `init-cli.test.mjs`:
     - `init writes every applicable gate in catalog order`
     - `init uses the detected base branch for secrets`
+    - `init on a yarn classic repo suggests the classic install and the audit note`
     - `doctor on a fresh init reports no gate gap`
 - Notes: move the two `suggestValidate` assertions from `features.test.mjs` (around lines 48
   and 832) into `init-cli.test.mjs` or drop them where `suggest.test.mjs` covers them. The
@@ -345,7 +357,8 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
 - Owns:
   - `stacks/typescript.md`
   - `stacks/rust.md`
-- Touches (read-only): `cli/lib/suggest.mjs`, `cli/test/suggest.test.mjs` (T3), `provenance.json`
+  - `provenance.json` (facts for the version-sensitive statements it adds, CONTRIBUTING.md:31-33)
+- Touches (read-only): `cli/lib/suggest.mjs`, `cli/test/suggest.test.mjs` (T3)
 - Interfaces: none (guide text).
 - Acceptance:
   - [ ] Every row change the spec lists under Guides for `stacks/typescript.md` and
@@ -353,7 +366,9 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
   - [ ] Each table has the `coverage` key with its runner forms, and a "Suggested steps"
         paragraph: `R(name)` per runner, the direct commands, the merge rule and the split for
         an advisory lint.
-  - [ ] Each guide stays within its structure budget, and `baton verify` passes.
+  - [ ] The Gate tools sections change only by the rows, the `coverage` key and the "Suggested
+        steps" paragraph the spec lists. Each new version-sensitive statement has a
+        `provenance.json` fact, and `baton verify` passes.
 - Tests first: none beyond `baton verify`. Review checks the text against the spec and
   `suggest.mjs`.
 - Notes: any new version-sensitive fact (llvm-cov's doctest support, node:test's experimental
@@ -375,6 +390,9 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
         the full suite in #237.
   - [ ] `baton verify` passes.
 - Tests first: none beyond `baton verify`.
+- Notes: T8 adds no `provenance.json` fact (T7 owns that file). The smoke-set text uses only
+  Playwright behavior the existing `playwright` fact already covers. If a new fact is needed,
+  stop and say so.
 
 ## Coverage check
 | Spec requirement | Task(s) |
