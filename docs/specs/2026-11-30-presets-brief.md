@@ -1,6 +1,6 @@
 # Engineering standard, presets: stack presets and the decision brief — Spec
 
-- Status: draft
+- Status: approved 2026-11-30
 - Date: 2026-11-30
 - Owner: Arnold Gandarillas
 - Related: #137 (umbrella; this is spec 3a of its spec 3), #135 (frontend preset moves here),
