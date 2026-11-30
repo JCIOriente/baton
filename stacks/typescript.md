@@ -106,9 +106,8 @@ Biome the companion for each rule it doesn't cover.
 The tool that runs each catalog gate. The decision brief (`templates/decision-brief.md`) offers
 each row's alternatives and records the pick under its `tools` key in `.baton/config.json`, as
 the tool's name in kebab-case (`prettier`, `biome`, `pnpm`). A recorded pick overrides the
-default. A row with nothing offered needs no pick, and a row a Preset also lists (`tests`,
-`e2e`, `dead-code`) is recorded in that preset entry. Commands are examples: the `validate`
-steps hold the real ones, and versions come from `baton:deps`.
+default. A row with nothing offered needs no pick. Commands are examples: the `validate` steps
+hold the real ones, and versions come from `baton:deps`.
 
 | Gate | `tools` key | Default | Also offered | Example command |
 |---|---|---|---|---|
@@ -122,7 +121,7 @@ steps hold the real ones, and versions come from `baton:deps`.
 | unit-tests, integration-tests | `ts-tests` | Vitest | `node:test`, for a package with no bundler or JSX | `vitest run` |
 | build | `ts-build` | the bundler's production build (Vite for the web frontend) | none | `vite build` |
 | e2e | `ts-e2e` | Playwright | none | `playwright test` |
-| secrets | `secrets` | gitleaks | none | `gitleaks git --no-banner --redact .` |
+| secrets | `ts-secrets` | gitleaks | none | `gitleaks git --no-banner --redact .` |
 
 Two repo-wide picks run no gate: `task-runner` (`package-scripts`, `just` or `make`) and
 `commit-hook` (`on` runs format and lint on staged files, or `off`).
@@ -144,6 +143,7 @@ companion until Biome marks it stable.
 | Named exports | `import/no-default-export` | `noDefaultExport` | none |
 | No `eval`, `new Function`, string timers | `no-eval`, `no-new-func`, `no-implied-eval` | `noGlobalEval`; `noImpliedEval`, nursery | ESLint `no-new-func`, `no-implied-eval` |
 | Layers import downward | `import/no-restricted-paths` | `noRestrictedImports` overrides | none |
+| A feature only through its public entry (React) | `import/no-restricted-paths` zones with `except` for the entry | `noRestrictedImports` `patterns`, with a negated pattern for the entry | none |
 | Rules of hooks, exhaustive deps | `eslint-plugin-react-hooks` | `useHookAtTopLevel`, `useExhaustiveDependencies` | none |
 | React Compiler rules (`purity`, `refs`, `immutability`, `set-state-in-render`, ...) | `eslint-plugin-react-hooks` recommended | none | `eslint-plugin-react-hooks` |
 | Accessibility | `eslint-plugin-jsx-a11y` | `a11y` group, a few rules nursery (`useControlLabel`) | none |
