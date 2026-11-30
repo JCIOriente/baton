@@ -2,7 +2,7 @@
 
 - Spec: [docs/specs/2026-11-30-presets-brief.md](../specs/2026-11-30-presets-brief.md)
 - Date: 2026-11-30
-- Status: approved 2026-11-30
+- Status: in backlog (#227, #228, #229, #230, #231, #232); follow-ups #233-#237
 
 ## Overview
 The plan has six tasks.
@@ -70,7 +70,7 @@ Can start immediately in parallel: T1, T2, T3, T4, T5.
 
 ## Tasks
 
-### T1: Record presets, tools and ci in the config and the session context  (#issue once created)
+### T1: Record presets, tools and ci in the config and the session context  (#227)
 - Priority: 1
 - Depends on: none
 - Owns:
@@ -132,7 +132,7 @@ Can start immediately in parallel: T1, T2, T3, T4, T5.
   - The kebab-case pattern is `^[a-z0-9]+(-[a-z0-9]+)*$`.
   - A test must fail with its code removed (`docs/common-issues.md`).
 
-### T2: TypeScript and React guides: Gate tools table and the web-frontend Preset  (#issue once created)
+### T2: TypeScript and React guides: Gate tools table and the web-frontend Preset  (#228)
 - Priority: 2
 - Depends on: none
 - Owns: `stacks/typescript.md`, `stacks/react.md`
@@ -163,7 +163,7 @@ Can start immediately in parallel: T1, T2, T3, T4, T5.
     while doing the task; don't rely on the spec's September 2026 data alone.
   - Guides use the tool names, not versions.
 
-### T3: Rust and Node guides: Gate tools table and the rust-service and node-service Presets  (#issue once created)
+### T3: Rust and Node guides: Gate tools table and the rust-service and node-service Presets  (#229)
 - Priority: 2
 - Depends on: none
 - Owns: `stacks/rust.md`, `stacks/node.md`
@@ -188,7 +188,7 @@ Can start immediately in parallel: T1, T2, T3, T4, T5.
 - Tests first: none (guide text).
 - Notes: the TypeScript Gate tools table is T2's; refer to it by section name only.
 
-### T4: Decision brief template, `baton:spec` trigger and evals  (#issue once created)
+### T4: Decision brief template, `baton:spec` trigger and evals  (#230)
 - Priority: 1
 - Depends on: none
 - Owns:
@@ -216,7 +216,7 @@ Can start immediately in parallel: T1, T2, T3, T4, T5.
   - A scaffold that needs a custom `.baton/config.json` writes it in its own `scaffold.sh`. It
     doesn't edit `_fixtures`.
 
-### T5: `baton:init`, `baton:plan`, `baton:implement` and `baton:review` read the recorded choices  (#issue once created)
+### T5: `baton:init`, `baton:plan`, `baton:implement` and `baton:review` read the recorded choices  (#231)
 - Priority: 2
 - Depends on: none
 - Owns: `skills/init/SKILL.md`, `skills/plan/SKILL.md`, `skills/implement/SKILL.md`,
@@ -243,7 +243,7 @@ Can start immediately in parallel: T1, T2, T3, T4, T5.
 - Notes: the brief's content lives in T4's template; these skills point at it and don't repeat
   it.
 
-### T6: baton records its own custom `cli` preset  (#issue once created)
+### T6: baton records its own custom `cli` preset  (#232)
 - Priority: 2
 - Depends on: T1
 - Owns: `.baton/config.json`
