@@ -3,6 +3,27 @@
 Read together with the TypeScript guide, `api.md` for HTTP API design and `postgres.md` for
 the database. Project conventions override this.
 
+## Preset
+
+`node-service` is the Node service preset. It serves both a frontend's backend and standalone
+services. It uses the TypeScript guide's Gate tools table. The decision brief
+(`templates/decision-brief.md`) asks what the stack is for and its target platforms before any
+row is accepted. Exact versions come from `baton:deps`, never from this guide. A gate tool is
+recorded only in `tools`, under its TypeScript Gate tools key; the preset's `choices` hold
+libraries only.
+
+| Concern | Recommended | Also offered | Engine floor or note |
+|---|---|---|---|
+| language | TypeScript, strict | none | the TypeScript guide |
+| http | Express | none | Express 5 (async errors reach the error handler); HTTP |
+| validation | Zod at the boundary | none | requests and config (Structure, HTTP) |
+| tests | Vitest | none | gate tool, recorded in `tools` as `ts-tests`; Testing |
+| dead-code | knip | none | gate tool, recorded in `tools` as `ts-dead-code` |
+| database | PostgreSQL | none | `postgres.md`, and Data below |
+
+A Node CLI or library is not a service, so it goes to a custom preset that lists its stacks. That
+brief offers only the Gate tools rows and records the repo's existing tools as kept.
+
 ## Structure
 
 - Layering: **routes/handlers** (HTTP concerns: parse, validate, map errors) -> **services**
