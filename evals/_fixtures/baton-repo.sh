@@ -57,21 +57,20 @@ if [[ "${1:-}" != "--no-baton" ]]; then
     "members": {
       "stacks": ["javascript", "node"],
       "choices": { "runtime": "node" },
-      "adr": "docs/adr/0001-plain-node.md"
+      "adr": "docs/adr/0001-node-runtime.md"
     }
   }
 }
 JSON
   mkdir -p docs/adr
-  cat > docs/adr/0001-plain-node.md <<'MD'
-# ADR-0001: Plain JavaScript on Node, no framework
+  cat > docs/adr/0001-node-runtime.md <<'MD'
+# ADR-0001: The members code runs on Node
 
 - Status: accepted
 - Date: 2026-10-01
 
 ## Decision
-The members library is plain JavaScript (ES modules) run on Node, tested with `node --test`.
-No framework and no build step.
+The members code in `src/` runs on Node (ES modules), with its tests on `node --test`.
 MD
 fi
 
