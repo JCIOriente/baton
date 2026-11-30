@@ -17,7 +17,7 @@ before any row is accepted. Exact versions come from `baton:deps`, never from th
 | logging | tracing | none | spans per request (Web) |
 | database | tokio-postgres on PostgreSQL | none | `rust-tokio-postgres.md` and `postgres.md` |
 | errors | thiserror in libraries, anyhow at the edges | none | Errors |
-| audit | cargo-deny | cargo-audit | Gate tools, `rust-audit` |
+| audit | cargo-deny | none | picked once, in Gate tools `rust-audit` |
 | unused-deps | cargo-machete | none | Gate tools, `rust-unused-deps` |
 
 SQLx is not offered: baton has no SQLx guide yet, and the tokio-postgres guide doesn't fit it.
