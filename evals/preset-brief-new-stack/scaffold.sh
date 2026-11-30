@@ -12,10 +12,11 @@ cat > .baton/config.json <<'JSON'
   "presets": {
     "cli": {
       "stacks": ["javascript", "node"],
-      "choices": { "runtime": "node", "tests": "node-test" },
+      "choices": { "runtime": "node" },
       "adr": "docs/specs/2026-10-20-attendance-export.md"
     }
-  }
+  },
+  "tools": { "ts-tests": "node-test" }
 }
 JSON
 git add -A

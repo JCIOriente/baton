@@ -64,8 +64,12 @@ recorded as a custom preset, with the stacks it covers.
 ## 6. After the picks
 Record, in the worktree of the spec or init that ran the brief:
 - the ADR, from `${CLAUDE_PLUGIN_ROOT}/templates/adr.md`, one per preset;
-- the `presets` entry (every concern of its Preset section, kept rows included, `platforms`,
-  `adr`, and `stacks` for a custom preset), the `tools` keys and `ci`;
+- the `presets` entry (every library concern of its Preset section, kept rows included,
+  `platforms`, `adr`, and `stacks` for a custom preset), the `tools` keys and `ci`;
+- a gate tool (tests, e2e, dead code, unused deps, audit, format, lint, secrets) only in `tools`,
+  under its Gate tools key (`ts-tests`, `rust-tests`, `ts-lint`, unprefixed `secrets`), never in
+  a preset's `choices`, which hold libraries only. A Preset row that is a gate tool says the
+  `tools` key it is recorded as;
 - the stack added to `stacks` when it wasn't enabled;
 - `structure.maxLines` when it isn't 500;
 - each deviation from the preset in the project conventions file, with its reason.
