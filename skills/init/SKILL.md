@@ -16,6 +16,11 @@ disable-model-invocation: true
    - **stacks**: `typescript`, `javascript`, `react`, `node`, `rust`, `rust-tokio-postgres`,
      `postgres`, `api`, `openapi`, `i18n`, `e2e`. Only enabled guides and reviewers load. The
      `common` baseline always loads.
+   - **decision brief**: for the enabled preset stacks (`react`, `node`, `rust`), run the brief
+     from `${CLAUDE_PLUGIN_ROOT}/templates/decision-brief.md`, one message for all of them, and
+     record the picks as it says. The skeleton `baton init` wrote in step 2 (detected stacks,
+     suggested commands) is scaffolding for this review, not a recorded choice. **Write
+     `presets`, `tools` and `ci` only after the user picks, and commit nothing before step 9.**
    - **setup**: commands for every new task worktree, e.g. dependency install. Add a `cwd` for
      monorepo packages.
    - **validate**: commands that must pass before a PR, in order, fastest first. Make sure every
@@ -25,11 +30,14 @@ disable-model-invocation: true
      **Keep local and CI checks identical** by giving them one entry point: put the checks in a
      single script (`make ci`, `just ci` or a `ci` package script), have `validate` run that
      script, and have the CI workflow run the same script. Two separate lists drift apart.
-     Offer `${CLAUDE_PLUGIN_ROOT}/templates/ci.yml` as `.github/workflows/ci.yml` (replace
+     Unless `ci.enabled` is `false`, offer `${CLAUDE_PLUGIN_ROOT}/templates/ci.yml` as
+     `.github/workflows/ci.yml` (replace
      `<base-branch>` with `git.baseBranch` and `{{version}}` with `version` from
      `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`; uncomment the tool-install slot for
      what `validate` needs). It runs `baton verify`, so CI uses the same entry point.
      Modules that others depend on can add their own downstream checks here.
+   - **structure**: show `structure.maxLines` as the brief set it (500 unless the user changed
+     it). The structure gate fails a file over that many lines.
    - **workflow**: phases and gates (`requireSpec`, `requireTdd`, `requireReview`,
      `baselineOnStart`). For a project-specific phase, add it to `phases` and point
      `workflow.custom.<phase>` to an instructions file in the repo (e.g.
@@ -61,6 +69,9 @@ disable-model-invocation: true
    JSON
    ```
    Raise `required_approving_review_count` to 1 once the project has a second maintainer.
+   With `ci.enabled: false`, still require the pull request, but send
+   `"required_status_checks": null` and tell the user why: the repo has no CI check, and a
+   required check that never reports blocks every merge.
 7. **Squash commit message** (when `git.mergeStrategy` is `squash`; suggest, run only after the
    user confirms). GitHub's default squash message stacks every commit message and trailer in
    the PR. Use the PR title and body instead, so the commit on the base branch is the
