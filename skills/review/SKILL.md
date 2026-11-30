@@ -20,6 +20,9 @@ saved to a file), linked spec and plan, guide paths from `<baton>`, and briefs f
 Add nothing:** no "don't flag X", "at most minor" or "the plan chose". Decide on findings after
 they return.
 
+The diff follows the recorded choices in the `<baton>` block. A library or tool in it that
+contradicts them is a user's call (ask the user), not a finding you rule on.
+
 ## 2. Stage one: spec compliance (gate)
 
 Dispatch **only** the `spec-compliance` brief first, every placeholder filled, its content

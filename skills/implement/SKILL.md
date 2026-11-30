@@ -66,6 +66,8 @@ If you notice you did it, delete that code and redo the step properly.
   mention it. Don't fix it here.
 - Task turns out much bigger than planned? Stop, explain, and propose a split.
 - Adding or upgrading a dependency: `baton:deps` first.
+- Follow the recorded choices in the `<baton>` block. A library or tool that contradicts them
+  is a user's call (stop and ask), not a ruling.
 - **A user's call the task and spec don't settle: stop and ask the user,** with 2-3 options,
   their trade-offs and your lean, and wait. Stop for a choice that crosses a module or package
   boundary, adds a technology or dependency new to the repo, or contradicts or extends what the

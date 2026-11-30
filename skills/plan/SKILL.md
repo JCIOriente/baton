@@ -33,6 +33,15 @@ spec and the stack guides, and nothing else.
      the API contract is its own first task. It produces the OpenAPI document (see the
      `openapi` guide). Consumer and provider tasks both depend on it and build against it,
      with mocks generated from the spec, instead of waiting on each other.
+   - **Recorded choices first:** from the "Recorded choices" block in `<baton>`, list the
+     entries for `tools`, `ci` and the presets covering the stacks this spec touches that the
+     repo doesn't apply yet. Applied means the repo already shows it: a library is in a
+     manifest; a tool has its config file and a `validate` step covering its gate; CI has a
+     workflow that runs `baton verify --stage ci`; the commit hook has a commit-stage step and
+     `baton hooks install`. The plan's first tasks apply the rest: dependencies through
+     `baton:deps`, tool configs, `validate` steps, the CI workflow when `ci.enabled`, and a
+     commit-stage step plus `baton hooks install` when `commit-hook` is `on`. Later tasks depend
+     on them. A preset for a stack this spec doesn't touch waits for the spec that does.
 3. **Make dependencies explicit.** A task depends on another only if it truly can't start
    before that one merges. Maximize what can run in parallel.
 4. **Write acceptance criteria as checks**, e.g. "`POST /orgs` with a non-admin token returns
