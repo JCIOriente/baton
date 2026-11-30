@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Small JS project that uses baton: config, one module, an approved spec, a failing test.
+# Small JS project that uses baton: config with a recorded preset and its ADR, one module, an
+# approved spec, a failing test.
 # Usage: baton-repo.sh [--no-baton]   (--no-baton leaves out .baton/ for negative cases)
 set -euo pipefail
 
@@ -51,9 +52,27 @@ if [[ "${1:-}" != "--no-baton" ]]; then
   "stacks": ["javascript", "node"],
   "tasks": { "provider": "github", "repo": "example/members" },
   "validate": [{ "name": "test", "run": "npm test" }],
-  "docs": { "specs": "docs/specs", "plans": "docs/plans" }
+  "docs": { "specs": "docs/specs", "plans": "docs/plans" },
+  "presets": {
+    "members": {
+      "stacks": ["javascript", "node"],
+      "choices": { "runtime": "node" },
+      "adr": "docs/adr/0001-plain-node.md"
+    }
+  }
 }
 JSON
+  mkdir -p docs/adr
+  cat > docs/adr/0001-plain-node.md <<'MD'
+# ADR-0001: Plain JavaScript on Node, no framework
+
+- Status: accepted
+- Date: 2026-10-01
+
+## Decision
+The members library is plain JavaScript (ES modules) run on Node, tested with `node --test`.
+No framework and no build step.
+MD
 fi
 
 git add -A
