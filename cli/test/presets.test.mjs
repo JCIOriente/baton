@@ -115,6 +115,21 @@ test('config without the keys is unchanged', (t) => {
     lines.filter((l) => l.startsWith('Recorded choices') || l.startsWith('No recorded preset')),
     [],
   );
+  // No preset line means no blank separator either: the text is the same as before the keys existed.
+  for (let i = 1; i < lines.length; i++) assert.ok(lines[i] !== '' || lines[i - 1] !== '', `double blank at ${i}: ${lines.join('\n')}`);
+  assert.notEqual(lines.at(-2), '', lines.join('\n'));
+});
+
+test('empty presets or tools map prints nothing', (t) => {
+  assert.deepEqual(problems({ presets: {}, tools: {} }), []);
+  const empty = context(t, { stacks: ['typescript'], presets: {}, tools: {} });
+  assert.ok(!empty.includes(HEADER), empty.join('\n'));
+  assert.ok(!empty.some((l) => l.startsWith('- tools:')), empty.join('\n'));
+  const unrooted = (lines) => lines.filter((l) => !l.startsWith('Project: '));
+  assert.deepEqual(unrooted(empty), unrooted(context(t, { stacks: ['typescript'] })));
+  const withCi = context(t, { tools: {}, ci: { enabled: true } });
+  const at = withCi.indexOf(HEADER);
+  assert.deepEqual(withCi.slice(at, at + 3), [HEADER, '- CI: enabled', '</baton>']);
 });
 
 test('templates/config.example.json records the three keys and still validates', () => {

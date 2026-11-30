@@ -114,19 +114,18 @@ const pairs = (map) =>
     .map(([k, v]) => `${k} ${v}`)
     .join(', ');
 
-/** The "Recorded choices" block, or [] when none of `presets`, `tools` and `ci` is present. */
+/** The "Recorded choices" block, or [] when `presets`, `tools` and `ci` record nothing (absent or empty). */
 export function recordedChoiceLines(config) {
   const { presets, tools, ci } = config;
-  if (presets === undefined && tools === undefined && ci === undefined) return [];
-  const lines = ['Recorded choices (a change is a new brief and ADR):'];
+  const lines = [];
   for (const [name, entry] of Object.entries(presets ?? {})) {
     const source = Object.hasOwn(PRESETS, name) ? `stacks/${PRESETS[name].guide}.md, Preset` : `custom, covers ${entry.stacks.join(', ')}`;
     const platforms = entry.platforms ? `; platforms ${entry.platforms.join(', ')}` : '';
     lines.push(`- preset ${name} (${source}): ${pairs(entry.choices)}${platforms}; ADR ${entry.adr}`);
   }
-  if (tools !== undefined) lines.push(`- tools: ${pairs(tools)}`);
+  if (tools !== undefined && Object.keys(tools).length) lines.push(`- tools: ${pairs(tools)}`);
   if (ci !== undefined) lines.push(ci.enabled ? '- CI: enabled' : `- CI: none (${ci.reason})`);
-  return lines;
+  return lines.length ? ['Recorded choices (a change is a new brief and ADR):', ...lines] : [];
 }
 
 /** The enabled `react`, `node` or `rust` stacks no preset entry covers, in `config.stacks` order. */
