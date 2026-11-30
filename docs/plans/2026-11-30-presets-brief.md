@@ -2,7 +2,7 @@
 
 - Spec: [docs/specs/2026-11-30-presets-brief.md](../specs/2026-11-30-presets-brief.md)
 - Date: 2026-11-30
-- Status: draft
+- Status: approved 2026-11-30
 
 ## Overview
 The plan has six tasks.
