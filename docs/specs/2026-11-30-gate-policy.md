@@ -1,6 +1,6 @@
 # Engineering standard, gate policy: advisory tiers, `init` suggestions and adoption — Spec
 
-- Status: draft
+- Status: approved 2026-11-30
 - Date: 2026-11-30
 - Owner: Arnold Gandarillas
 - Related: #137 (umbrella; this is spec 3b of its spec 3), [gates core spec](2026-11-16-gates-core.md),
