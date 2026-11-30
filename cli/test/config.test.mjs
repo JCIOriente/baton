@@ -39,6 +39,82 @@ test('config rejects an advisory step without a reason', () => {
   assert.deepEqual(problems(step({ blocking: false, reason: 'flaky' })), []);
 });
 
+test('advisory step on each never-advisory gate is refused', () => {
+  const advisory = (gates) => problems(step({ gates, blocking: false, reason: 'flaky' }));
+  assert.deepEqual(advisory(['secrets']), ["validate[0] 'a': gate 'secrets' can't be advisory (secrets, install, format, types and unit-tests always block)"]);
+  assert.deepEqual(advisory(['install']), ["validate[0] 'a': gate 'install' can't be advisory (secrets, install, format, types and unit-tests always block)"]);
+  assert.deepEqual(advisory(['format']), ["validate[0] 'a': gate 'format' can't be advisory (secrets, install, format, types and unit-tests always block)"]);
+  assert.deepEqual(advisory(['types']), ["validate[0] 'a': gate 'types' can't be advisory (secrets, install, format, types and unit-tests always block)"]);
+  assert.deepEqual(advisory(['unit-tests']), [
+    "validate[0] 'a': gate 'unit-tests' can't be advisory (secrets, install, format, types and unit-tests always block)",
+  ]);
+  assert.deepEqual(advisory(['lint', 'format', 'types']), [
+    "validate[0] 'a': gate 'format' can't be advisory (secrets, install, format, types and unit-tests always block)",
+    "validate[0] 'a': gate 'types' can't be advisory (secrets, install, format, types and unit-tests always block)",
+  ]);
+});
+
+test('advisory without reason on format gets both problems', () => {
+  assert.deepEqual(problems(step({ gates: ['format'], blocking: false })), [
+    "validate[0] 'a': reason is required when blocking is false",
+    "validate[0] 'a': gate 'format' can't be advisory (secrets, install, format, types and unit-tests always block)",
+  ]);
+});
+
+test('advisory lint, audit and e2e with a reason load', () => {
+  assert.deepEqual(problems(step({ gates: ['lint'], blocking: false, reason: 'no baseline yet' })), []);
+  assert.deepEqual(problems(step({ gates: ['audit'], blocking: false, reason: 'no baseline yet' })), []);
+  assert.deepEqual(problems(step({ gates: ['e2e'], blocking: false, reason: 'no baseline yet' })), []);
+});
+
+test('every gate may be skipped', () => {
+  const skip = {};
+  for (const gate of [
+    'secrets',
+    'install',
+    'format',
+    'lint',
+    'structure',
+    'types',
+    'generated',
+    'migrations',
+    'dead-code',
+    'unused-deps',
+    'audit',
+    'unit-tests',
+    'integration-tests',
+    'build',
+    'budget',
+    'e2e',
+    'publish',
+  ]) {
+    skip[gate] = 'not yet';
+  }
+  assert.deepEqual(problems({ gates: { skip } }), []);
+});
+
+test('biome format blocking with biome lint advisory loads', () => {
+  const validate = [
+    { name: 'format', gates: ['format'], run: 'biome format' },
+    { name: 'lint', gates: ['lint'], run: 'biome lint', blocking: false, reason: 'lint baseline pending' },
+  ];
+  assert.deepEqual(problems({ validate }), []);
+});
+
+test('cargo check blocking on types with clippy advisory on lint loads', () => {
+  const validate = [
+    { name: 'types', gates: ['types'], run: 'cargo check --all-targets --all-features --locked' },
+    {
+      name: 'lint',
+      gates: ['lint'],
+      run: 'cargo clippy --all-targets --all-features --locked -- -D warnings',
+      blocking: false,
+      reason: 'lint baseline pending',
+    },
+  ];
+  assert.deepEqual(problems({ validate }), []);
+});
+
 test('config rejects duplicate step names', () => {
   const p = problems({
     validate: [

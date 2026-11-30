@@ -110,7 +110,7 @@ test('verify stops at a blocking failure and marks later steps not-run', (t) => 
 
 test('verify reports the advisory failure and stops at the blocking one', (t) => {
   const { root } = repo(t, {
-    validate: [step('docs', 1, { gates: ['format'], blocking: false, reason: 'slow' }), step('tests', 1, { gates: ['unit-tests'] }), step('build', 0)],
+    validate: [step('docs', 1, { gates: ['lint'], blocking: false, reason: 'slow' }), step('tests', 1, { gates: ['unit-tests'] }), step('build', 0)],
   });
   const res = baton(root, 'verify', '--json');
   assert.equal(res.status, 1);
@@ -281,7 +281,7 @@ test('start baseline reports a failing advisory step', (t) => {
 
 test('start baseline names the first failing blocking step', (t) => {
   const { dir, root } = repo(t, {
-    validate: [step('docs', 1, { gates: ['format'], blocking: false, reason: 'slow' }), step('tests', 1, { gates: ['unit-tests'] }), step('build', 0)],
+    validate: [step('docs', 1, { gates: ['lint'], blocking: false, reason: 'slow' }), step('tests', 1, { gates: ['unit-tests'] }), step('build', 0)],
   });
   const res = withFakeGh(dir)(root, 'start', '12');
   assert.equal(res.status, 0, res.stderr);
