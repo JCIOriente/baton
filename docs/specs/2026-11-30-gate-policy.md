@@ -15,7 +15,7 @@
   gate may be advisory with a reason, and any gate may be skipped with a reason.
 - `baton init` suggests one step for every applicable gate, in catalog order, `secrets` first.
   That includes `format`, `audit` and `structure`. `baton doctor` builds each uncovered gate's
-  suggestion from the recorded `tools`, and the init skill reconciles its skeleton with it after
+  suggestion from the recorded `tools`, and the init skill reconciles its skeleton with them after
   the brief.
 - Policy:
   - audit blocks at PR time at high severity;
@@ -25,16 +25,19 @@
 - `templates/adoption.md` (new) walks an existing repo onto the gates:
   - inventory;
   - run each missing gate once;
-  - fix, baseline or skip;
+  - fix, baseline, make advisory or skip;
   - one gate per PR.
+
+  A gate that fails its first run waits in `gates.skip` with an "adoption pending" reason until
+  its task lands.
 - The brief gains the audit, e2e and coverage items. `skills/init/SKILL.md` stops recommending a
   single `make ci` step, which ADR-0003 replaced.
 
 ## Change in a nutshell
-A pnpm repo with TypeScript and React runs `baton init`. Today it gets four steps, `secrets`
-last, which `baton doctor` then flags as out of order and as missing `format`, `structure`,
-`install`, `audit`, `unused-deps` and `build`. After this spec the skeleton covers every
-applicable gate, in catalog order:
+A pnpm repo with TypeScript and React runs `baton init`. Today it gets four steps, with
+`secrets` last. `baton doctor` then flags that order, and flags `format`, `structure`,
+`install`, `audit`, `unused-deps` and `build` as missing. After this spec the skeleton covers
+every applicable gate, in catalog order:
 
 ```json
 "validate": [
@@ -51,16 +54,20 @@ applicable gate, in catalog order:
 ]
 ```
 
-The brief then records `"ts-format": "biome", "ts-lint": "biome"`. `baton doctor` prints nothing
-new, because every gate is covered. The init skill reads the recorded tools and the Gate tools
-table, and turns the two steps into the one Biome runs:
+The brief then records `"ts-format": "biome", "ts-lint": "biome"`. Every gate is covered, so
+`baton doctor` adds nothing. The init skill follows the "Suggested steps" rules under the
+TypeScript Gate tools table and turns the two steps into the one Biome runs:
 
 ```json
 { "name": "lint", "gates": ["format", "lint"], "run": "pnpm run lint" }
 ```
 
-It then checks that each recipe exists in `package.json` and offers to add any missing one with
-the Gate tools example command.
+It checks that each `pnpm run` recipe exists in `package.json`, and offers to add a missing one
+with the Gate tools example command. Each step then runs once:
+- a step that passes stays;
+- for a failing one the user picks fix now, baseline, advisory (not for a never-advisory gate) or
+  skip until its adoption task. A skip is recorded as
+  `"gates": { "skip": { "unused-deps": "adoption pending: fails its first run (templates/adoption.md)" } }`.
 
 The same repo later adds Playwright, and the user enables the `e2e` stack. `baton doctor` says:
 
@@ -69,12 +76,13 @@ The same repo later adds Playwright, and the user enables the `e2e` stack. `bato
 ```
 
 With `"ci": { "enabled": false, "reason": "..." }` the suggestion carries `"stages":["local"]`
-instead.
+instead. The `e2e` recipe runs `playwright test --grep @smoke`, the smoke set only.
 
-A step that marks `format` advisory now stops every command:
+A step that marks `format` advisory now stops every command (`<path>` is the config's absolute
+path, as `loadConfig` prints it):
 
 ```text
-Invalid .baton/config.json:
+Invalid <path>:
   - validate[2] 'format': gate 'format' can't be advisory (secrets, install, format, types and unit-tests always block)
 ```
 
@@ -86,61 +94,74 @@ Invalid .baton/config.json:
   - no format check for JS, no audit, no `structure`, no install and no build;
   - `secrets` comes last, which fails `doctor`'s order check on the config `init` just wrote.
 - The init skill still tells users to put every check in one `make ci` step
-  (`skills/init/SKILL.md:29-31`), which ADR-0003 replaced.
+  (`skills/init/SKILL.md:30-32`), which ADR-0003 replaced.
+- `detectStacks` reports any `yarn.lock` as `yarn` (`cli/lib/detect.mjs:65`), and
+  `suggestSetup` gives it berry's `--immutable` (`cli/lib/detect.mjs:85`). That fails in a yarn
+  classic repo, on a gate that can't be advisory.
 - Nothing tells an existing repo how to turn the gates on without a big-bang fix.
-- Audit timing, the e2e smoke set and coverage were left to "spec 3" by spec 1 (Non-goals), and
-  spec 3a passed them here.
+- Spec 1 left three questions to "spec 3" (Non-goals): audit timing, the e2e smoke set and
+  coverage. Spec 3a passed them here.
 
 ## Goals / Success criteria
 1. `validateConfig` reports
    `validate[<i>] '<name>': gate '<g>' can't be advisory (secrets, install, format, types and unit-tests always block)`
    for each never-advisory gate a step covers with `"blocking": false`. The other twelve gates
    accept an advisory step with a reason, as today. `gates.skip` accepts all seventeen, as today.
-2. `baton init` writes `validate` from `suggestValidate` (moved to `cli/lib/suggest.mjs`). It
-   suggests:
+2. `baton init` writes `validate` from `suggestValidate`. It suggests:
    - one step for each applicable gate that has a generic command (Interfaces), in catalog order
      of each step's first gate;
    - no step for a gate that doesn't apply.
-3. `baton doctor`'s uncovered-gate finding keeps its text and appends either
-   `. Suggested: <step JSON>`, with one or more steps separated by `; `, or
-   `. No generic command: add a step that checks <catches>, or skip it in gates.skip with a reason.`
-   The suggestion is built from the recorded `tools`, `ci` and `release.publish`, and from the
-   detected package manager when `tools` has none.
+3. `baton doctor`'s uncovered-gate finding keeps its text and appends one of:
+   - `. Suggested: <step JSON>`, with two steps for one gate separated by `; `;
+   - `. No generic command: add a step that checks <catches>, or skip it in gates.skip with a reason.`;
+   - `. Record tools.package-manager first.`;
+   - `. Suggested: the step for gate '<first gate>' covers it.`, for the later gates of a merged
+     step.
+
+   The suggestion is built from:
+   - the recorded `tools`, `ci`, `release.publish` and `git`;
+   - the existing steps and `gates.skip`;
+   - the detected package manager when `tools` has none.
 4. `baton doctor` reports `step '<name>' runs only in stage ci, but ci.enabled is false, so it never runs`
    for each step whose stages are exactly `["ci"]` when `ci.enabled` is `false`. It reports
    nothing when `ci` is absent or enabled.
 5. A suggested `e2e` step has `"stages": ["ci"]` unless `ci.enabled` is `false`, where it has
-   `"stages": ["local"]`.
-6. `cli/baton.mjs` doesn't grow: it stays at or under its allowlisted 1111 lines.
-7. `templates/decision-brief.md`:
+   `"stages": ["local"]`. The init skill applies the same rule to an existing `e2e` step after the
+   CI pick.
+6. `detectStacks` and `suggestSetup` tell yarn berry from yarn classic (Interfaces), and
+   `tools['package-manager']` accepts `yarn-classic`.
+7. `cli/baton.mjs` doesn't grow: it stays at or under its allowlisted 1111 lines.
+8. `templates/decision-brief.md`:
    - gains an audit item, an e2e item when the `e2e` stack is enabled or a web or desktop UI is in
      play, and a coverage item;
+   - moves the audit tool and the commit hook out of the `tools` line into those items;
    - leans "on" for the commit hook, recorded as `on` only when the user picks it, else `off`;
    - lists tool config files and task-runner files under "Already settled".
-8. `templates/adoption.md` (new) gives the adoption flow (Interfaces). `skills/init/SKILL.md`
+9. `templates/adoption.md` (new) gives the adoption flow (Interfaces). `skills/init/SKILL.md`
    sends an existing repo to it. `skills/spec/SKILL.md` reads it when the user asks to adopt the
    gates or close `doctor`'s gate gaps.
-9. `skills/init/SKILL.md`'s validate topic:
-   - says one step per check, each calling a recipe of the repo's runner, with `baton verify` as
-     the only entry point (ADR-0003);
-   - says how to reconcile the skeleton with the recorded tools after the brief.
-10. Guides:
-    - `stacks/common.md` gains the audit policy with its no-ignore-list fallback, and the coverage
-      rule;
+10. `skills/init/SKILL.md`'s validate topic:
+    - says one step per check. Each `R(name)` step calls a recipe of the repo's runner. The
+      direct commands (secrets, install, audit, structure, publish, and Rust commands without a
+      runner) stay direct. `baton verify` is the only entry point (ADR-0003);
+    - says how to reconcile the skeleton after the brief (Interfaces, Skills).
+11. Guides:
+    - `stacks/common.md` gains the audit policy with its fallback, and the coverage rule;
     - `stacks/e2e.md` gains a "Smoke set" section;
-    - the Gate tools tables gain the `coverage` key and match the suggested commands.
-11. `skills/verify/SKILL.md` forbids marking a step advisory, adding a `gates.skip` entry or
-    removing a stage from a step to get green.
+    - the Gate tools tables change as listed under Guides, and each gains a "Suggested steps"
+      paragraph. Every example command there matches the Commands table.
+12. `skills/verify/SKILL.md` forbids marking a step advisory, adding a `gates.skip` entry or
+    removing a stage from a step to get green during a task.
 
 ## Non-goals
 | Item | Owner |
 |---|---|
 | Lint and dead-code baselines that only shrink | #234. Until then a failing lint or dead-code gate is fixed, made advisory with a reason, or skipped |
-| Gate-integrity review: every check a diff loosens | #235. This spec adds only the verify rule (Goal 11) |
+| Gate-integrity review: every check a diff loosens | #235. This spec adds only the verify rule (Goal 12) |
 | Scheduled full e2e suite and scheduled audit | #237 |
 | `gate`/`review` tags on guide rules, default mechanical lint rules | #236 |
 | Kind profiles, units, monorepos, test-level definitions | spec 4 |
-| Detecting tools from config files (`biome.json`, `.eslintrc`, `justfile`) in `baton init` | not planned: the brief's "Already settled" rule has the agent read them and record them as kept |
+| Detecting format, lint or runner tools from config files (`biome.json`, `.eslintrc`, `justfile`) in `baton init` | not planned: the brief's "Already settled" rule has the agent read them and record them as kept |
 | A command that writes the reconciled `validate` | not planned: baton prints, the agent edits, the user reviews (as in spec 2) |
 | A coverage threshold or ratchet | not planned (#137 §8: a percentage rewards tests without assertions) |
 
@@ -181,68 +202,111 @@ way on all three:
   Picked: (a). It works the way the decision brief does, and an existing baton repo reaches it
   through `baton:spec`.
 - **How a repo gets the coverage report:**
-  - (a) the runner's coverage flag on the tests step, with no threshold;
+  - (a) the runner's coverage form on the tests step, with no threshold;
   - (b) a separate advisory step that covers no gate;
   - (c) a new `coverage` gate.
 
   Picked: (a). Unit tests can't be advisory, (b) would weaken `doctor`'s "covers no gate"
   finding, and (c) contradicts "no gate".
 
-The remaining design choices below are marked **(author's call)**. Each went through the same
-Opus and Codex review, and each one's correction is applied here. The merge rule, mixed-repo
-step names, a sentence for gates with no generic command, and the init skill's reconcile step
-came out of that review.
+The remaining design choices below are marked **(author's call)**. Each went through an Opus
+review and a Codex review, in two rounds: the first draft's decisions, then the builder check's
+and both spec reviews' findings. Both reviewers agreed on each call as written here.
 
 ## Users & permissions
 n/a: no roles. Whoever can edit `.baton/config.json` declares steps, advisory flags and skips.
 The never-advisory rule holds for everyone. Making another gate advisory or skipping it shows in
-the diff and in the PR body's `Advisory failed:` and `Skipped gates:` lines (spec 1).
+the diff and in the PR body's `Advisory failed:` and `Skipped gates:` lines (spec 1). Adoption
+skips are picked by the user, gate by gate.
 
 ## Tenancy & localization
 n/a. CLI output, templates and guides stay English.
 
 ## Domain model
 - **Never-advisory gate:** one of `secrets`, `install`, `format`, `types` and `unit-tests`. A
-  step that covers one must block. The list is a constant beside the catalog in
-  `cli/lib/gates.mjs` (author's call).
+  step that covers one must block. A step's `blocking` applies to every gate it covers, so a step
+  that merges a never-advisory gate with another (Biome format and lint, clippy lint and types)
+  blocks both (author's call).
 - **Suggested step:** a `validate` step that baton proposes for an applicable gate. It is never
   written to a config except by `baton init`'s skeleton, which the user reviews.
-- **Generic command:** a command baton can suggest without knowing the repo's code. `migrations`,
-  `generated` and `budget` have none, so an applicable one gets a sentence instead of a step
-  (author's call). `dead-code` and `integration-tests` never apply until spec 4, so they get
-  neither.
-- **Ecosystem of a step:** `ts` for the TypeScript Gate tools table (JavaScript too), `rust` for
-  the Rust table, none for the repo-wide `secrets` and `structure`. A repo has the `ts` ecosystem
-  when a package manager is known, and `rust` when `rust` or `rust-tokio-postgres` is enabled.
+- **Generic command:** a command baton can suggest without knowing the repo's code.
+  - `migrations`, `generated` and `budget` have none, so an applicable one gets a sentence
+    instead of a step.
+  - `dead-code` and `integration-tests` don't apply until spec 4. Once they do, `dead-code` on its
+    own (not merged into clippy) also gets the sentence.
+  - yarn classic's audit has none either. Its exit code doesn't follow `--level` (Interfaces).
+
+  (author's call)
+- **Ecosystem of a step:**
+  - `ts`: the TypeScript Gate tools table, plain JavaScript included;
+  - `rust`: the Rust table;
+  - none: the repo-wide `secrets` and `structure`.
+
+  A repo has `ts` when a package manager is known, and `rust` when `rust` or
+  `rust-tokio-postgres` is enabled.
 - **Smoke set:** the e2e tests tagged `@smoke`, at most one happy path per critical journey
   (`stacks/e2e.md`). The e2e step runs only these. The full suite is #237 (author's call on the
   tag).
 - **Coverage report:** the test runner's coverage output on the tests step, with no threshold.
-  `tools.coverage` records `report` or `none` (author's call: a `tools` key, like `commit-hook`,
-  so the session context prints it and `baton:plan` applies it).
+  `tools.coverage` records `report` or `none`. It is a `tools` key, like `commit-hook`, so the
+  session context prints it and `baton:plan` applies it (author's call).
 - **Adoption:** turning the gates on in a repo that already has code. Each applicable gate ends
-  as covered and blocking, covered and advisory with a reason, baselined, or skipped with a reason.
+  in one of four states:
+  - covered and blocking;
+  - covered and advisory with a reason;
+  - baselined;
+  - skipped with a reason.
+
+  A gate waiting for its adoption task is skipped with the reason
+  `adoption pending: fails its first run (<where>)`.
+- **Yarn flavor:**
+  - berry when `.yarnrc.yml` exists or `package.json`'s `packageManager` is `yarn@2` or later;
+  - classic otherwise.
+
+  This is the rule `skills/deps/SKILL.md:15-16` already uses. `tools['package-manager']` records
+  `yarn` for berry and `yarn-classic` for classic (author's call).
 
 ## Interfaces
 
-### Config (`cli/lib/config.mjs`, `cli/lib/gates.mjs`)
-- `gates.mjs` exports `NEVER_ADVISORY = ['secrets', 'install', 'format', 'types', 'unit-tests']`,
-  in catalog order.
-- `validateGates` adds, after the reason check and for each step with `blocking === false`, one
-  problem per never-advisory gate in its `gates`:
+### Modules (author's call: no import cycle)
+- `cli/lib/catalog.mjs` (new, a leaf apart from `detect.mjs`) holds:
+  - the catalog, with each gate's static flag and its "Catches" text from spec 1's table;
+  - `GATES`, `STATIC_GATES`, `NEVER_ADVISORY` and `applicableGates`.
+- `cli/lib/gates.mjs` re-exports them, so `config.mjs` and the tests keep their imports. It
+  keeps `normalizeStep`, `coverageFindings` and `orderFindings`.
+- `cli/lib/suggest.mjs` (new) imports `catalog.mjs` and `detect.mjs`, and exports `suggestFor`
+  and `suggestValidate`. `gates.mjs` imports `suggestFor` for `coverageFindings` and re-exports
+  `suggestValidate`.
+- `cli/baton.mjs` imports `suggestValidate` from `gates.mjs` instead of `detect.mjs`, on its
+  existing import lines. The builder may lay out the modules differently if there is no cycle and
+  `cli/baton.mjs` doesn't grow.
+
+### Config (`cli/lib/config.mjs`)
+- `validateGates` adds, for each step with `blocking === false`, one problem per never-advisory
+  gate in its `gates`:
   `validate[<i>] '<name>': gate '<g>' can't be advisory (secrets, install, format, types and unit-tests always block)`.
   - A step with `blocking: false` and no reason gets both problems.
   - A step with no `gates` is unaffected.
-- `tools.coverage` needs no validation change: `tools` already accepts kebab-case keys with
-  non-empty strings (`cli/lib/presets.mjs`). Its values are `report` and `none`, stated in the
-  Gate tools tables, not enforced by the CLI (author's call, as for every other `tools` value).
+- `tools.coverage` and `tools['package-manager']: yarn-classic` need no validation change.
+  `tools` already accepts kebab-case keys with non-empty strings (`cli/lib/presets.mjs`). Their
+  values are stated in the Gate tools tables, not enforced by the CLI (author's call, as for every
+  other `tools` value).
 
-### Suggestions (`cli/lib/suggest.mjs`, new)
-`suggestValidate({ root, config, packageManager }, { remote, baseBranch })` moves here from
-`cli/lib/detect.mjs` and returns suggested steps for every applicable gate
-(`applicableGates({ root, config })`). `suggestFor(gates, { root, config, packageManager }, { remote, baseBranch })`
-returns, for a list of gates, the steps and the no-generic-command gates. `init` uses the first
-and `doctor` the second (author's call on the split).
+### Detection (`cli/lib/detect.mjs`)
+- `detectStacks` returns `packageManager: 'yarn'` or `'yarn-classic'` by the yarn flavor rule.
+- `suggestSetup` gives:
+  - `yarn install --immutable` for `yarn`;
+  - `yarn install --frozen-lockfile` for `yarn-classic`.
+- `suggestValidate` moves out (to `suggest.mjs`).
+
+### Suggestions (`cli/lib/suggest.mjs`)
+- `suggestFor(gates, { root, config, packageManager })` returns `{ steps, notes }`:
+  - `steps` are suggested steps;
+  - `notes` are `{ gate, text }` entries, where `text` is one of the two sentences in Goal 3.
+
+  It reads `remote` and `baseBranch` from `config.git`.
+- `suggestValidate({ root, config, packageManager })` returns the `steps` of
+  `suggestFor(applicableGates({ root, config }), ...)` for a config with no steps.
 
 Inputs:
 - the package manager is `tools['package-manager']`, else the detected one;
@@ -252,97 +316,125 @@ Inputs:
 
 A recipe call `R(name)` is:
 - `make <name>` or `just <name>` with that runner;
-- `<pm> run <name>` with `package-scripts`, and in the `ts` ecosystem with no runner recorded;
-- for `rust` with no runner, or with `package-scripts`, the Rust command in the table below.
+- in the `ts` ecosystem, with `package-scripts` or no runner recorded: `<pm> run <name>`
+  (`npm run`, `pnpm run`, `yarn run`, `bun run`);
+- in the `rust` ecosystem, with no runner or `package-scripts`: the Rust command in the table
+  below.
 
-Commands (author's call; the task checks each spelling against the tool's current docs and
-corrects this table in the same PR):
+Commands (author's call). The task checks each spelling and exit-code behavior against the tool's
+current docs, and corrects this table and the Gate tools tables in the same PR:
 
 | Gate | `ts` step | `rust` step | Repo-wide step |
 |---|---|---|---|
 | secrets | none | none | `secrets`: `gitleaks git --no-banner --redact --log-opts="<remote>/<baseBranch>..HEAD"` (today's command) |
-| install | `install`: the frozen install, as `suggestSetup` | `install`: `cargo fetch --locked` | none |
-| format | `format`: `R(format)`; with Biome for both format and lint, one `lint` step covering `format` and `lint`: `R(lint)` | `format`: `cargo fmt --all -- --check` | none |
-| lint | `lint`: `R(lint)` | `lint`: `cargo clippy --all-targets --all-features -- -D warnings`, covering `lint`, `types` and, when it applies, `dead-code` | none |
+| install | `install`: npm `npm ci`, pnpm `pnpm install --frozen-lockfile`, yarn `yarn install --immutable`, yarn-classic `yarn install --frozen-lockfile`, bun `bun install --frozen-lockfile` | `install`: `cargo fetch --locked` | none |
+| format | `format`: `R(format)` | `format`: `cargo fmt --all -- --check` | none |
+| lint | `lint`: `R(lint)` | `lint`: `cargo clippy --all-targets --all-features -- -D warnings` | none |
 | structure | none | none | `structure`: `baton structure` |
-| types | `types`: `R(types)` (stack `typescript`) | covered by `lint` | none |
+| types | `types`: `R(types)` (stack `typescript`) | `types`: `cargo check --all-targets --all-features --locked` | none |
 | unused-deps | `unused-deps`: `R(unused-deps)` (knip) | `unused-deps`: `cargo machete` | none |
-| audit | `audit`: npm `npm audit --audit-level=high`, pnpm `pnpm audit --audit-level high`, yarn `yarn npm audit --severity high`, bun `bun audit --audit-level=high` | `audit`: `cargo deny check`, or `cargo audit` when `rust-audit` is `cargo-audit` | none |
+| audit | `audit`: npm `npm audit --audit-level=high`, pnpm `pnpm audit --audit-level high`, yarn `yarn npm audit --all --recursive --severity high`, bun `bun audit --audit-level=high`; yarn-classic: a note | `audit`: `cargo deny check advisories`, or `cargo audit` when `rust-audit` is `cargo-audit` | none |
 | unit-tests | `tests`: `R(tests)` | `tests`: `cargo test --all` | none |
 | build | `build`: `R(build)` | none | none |
-| e2e | `e2e`: `R(e2e)`, with stages per Goal 5 | none | none |
+| e2e | `e2e`: `R(e2e)`, stages per Goal 5 | none | none |
 | publish | `pack`: `npm pack --dry-run` (`release.publish` has `npm`) | `package`: `cargo publish --dry-run` (has `crates`) | none |
 
 Rules (author's calls):
-- Install and audit call the package manager directly, never a recipe. They must work before
-  the runner's own dependencies are installed, and the audit level is visible in the config.
-- **Merge rule.** One step covers two gates only when one tool runs both in one command and both
-  gates are static, or both are not. That gives clippy (`lint`, `types`, `dead-code`) and Biome
-  (`format`, `lint`). It never merges `install` with `build`.
+- **Direct commands.** The secrets, install, audit, structure and publish steps always run
+  directly, never through `R(name)`. Install and audit must work before the runner's own
+  dependencies are installed, and the audit level stays visible in the config.
+- **Merge rule.** A merged step replaces single-gate steps:
+  - clippy covering `lint` and `types` (and `dead-code` once it applies), instead of `lint` plus
+    the `cargo check` step;
+  - with `ts-format` and `ts-lint` both `biome`, one `lint` step, `R(lint)`, covering `format`
+    and `lint`.
+
+  A merge happens only when one tool runs both gates in one command, both are static or both
+  aren't, and every gate it would cover is being suggested: uncovered and not in `gates.skip`.
+  Otherwise each gate gets its single-gate step. Biome's format alone is `R(format)`, and Rust
+  types alone is the `cargo check` step.
+- **Skips.** A gate in `gates.skip` is never suggested, and no suggested step lists one.
 - **Gates listed.** A step lists only applicable gates. The ts `tests` step lists `unit-tests`,
   and adds `integration-tests` only once that gate applies (spec 4).
 - **Names.** With both ecosystems present, a step from a language table is prefixed (`ts-format`,
-  `rust-format`) so names stay unique. Repo-wide steps never are.
+  `rust-format`). Repo-wide steps never are. A name already used by an existing step, or by an
+  earlier suggestion in the same `doctor` run, gets `-2`, then `-3`. Each merged step is suggested
+  once per run, on its first gate's finding. Its later gates' findings point to it (Goal 3).
 - **Order.** Steps sort by the catalog position of their first gate. Within one gate, `rust`
   comes before `ts`.
-- **No step from any ecosystem.** An applicable gate that no present ecosystem gives a step gets
-  a sentence instead: `record tools.package-manager first` when a `package.json` exists at the
-  root or one level down and no package manager is known, otherwise the no-generic-command
-  sentence. A gate with at least one step gets only its steps.
-- **Never-advisory gates.** A suggestion never sets `blocking`, so every suggested step blocks.
+- **No step from any ecosystem.** An applicable gate that no present ecosystem gives a step gets a
+  note instead:
+  - `Record tools.package-manager first.` when a `package.json` exists at the root or one level
+    down and no package manager is known;
+  - otherwise the no-generic-command sentence.
 
-No-generic-command sentences use the catalog's "Catches" column, for example
+  A gate with at least one step gets only its steps.
+- **Never-advisory.** A suggestion never sets `blocking`, so every suggested step blocks.
+- **Coverage.** Suggestions never read `tools.coverage`. `baton:plan` applies it (Skills).
+
+The no-generic-command sentence takes `<catches>` from the catalog, for example:
 `add a step that checks migrations fail on an empty database; schema and query cache disagree`.
+For yarn classic's audit it reads instead:
+`. No generic command: yarn classic's audit exit code ignores --level, so add a recipe that fails only on high and critical advisories, or skip it in gates.skip with a reason.`
 
-### `baton init` (`cli/baton.mjs:201`)
-- The `validate:` line calls `suggestValidate` from `suggest.mjs` with the skeleton's stacks,
-  `release` and no `tools`.
-- The import line changes module.
+### `baton init` (`cli/baton.mjs:219`)
+- The `validate:` line passes the skeleton's stacks and `release` to `suggestValidate`, with no
+  `tools`.
+- The import changes module.
 - No line is added.
 
 ### `baton doctor`
-- `coverageFindings(config, applicable, { root, packageManager })`, called from the existing line in
-  `cli/baton.mjs`, appends the suggestion to each uncovered-gate finding (Goal 3). Two suggested
-  steps for one gate (a mixed repo's `ts-format` and `rust-format`) go on one line, separated by
-  `; `.
-- `coverageFindings` also returns the CI-only finding (Goal 4). It is computed there, so
-  `doctor` needs no new line (author's call).
-- A gap whose gate is in `gates.skip` stays silent, as today.
+- `coverageFindings(config, applicable, root)` appends the suggestion to each uncovered-gate
+  finding (Goal 3). It detects the package manager from `root` itself, so the existing call line
+  (`cli/baton.mjs:1047`) changes only in place.
+- `coverageFindings` also returns the CI-only finding (Goal 4), so `doctor` needs no new line.
+- A gate in `gates.skip` stays silent, as today.
 
 ### `templates/decision-brief.md`
-Step 3's message gains, after the `tools` decisions and before CI:
-- **Audit.** "Audit blocks every PR at high severity (`stacks/common.md`, Dependencies)." The
-  only pick is the Rust audit tool (cargo-deny | cargo-audit) where Rust is in play. For npm and
-  yarn classic the item states the fallback: no ignore list, so an advisory with no patched
-  version makes the audit step advisory with a reason and a removal condition.
+Step 3's `tools` line keeps format and lint, test runner, package manager and task runner. The
+audit tool and the commit hook move into these items, after it and before CI:
+- **Audit.** "Audit blocks every PR at high severity (`stacks/common.md`, Dependencies)." Where
+  Rust is in play, the only pick is the Rust audit tool (cargo-deny | cargo-audit). For npm and
+  yarn classic, the item states the fallback. Neither has an ignore list, so an advisory with no
+  patched version makes the audit step advisory, with a reason and a removal condition.
 - **E2E**, when the `e2e` stack is enabled or the purpose is a web or desktop UI. "The smoke set
   blocks in CI (in `local` without CI); the full suite runs on a schedule (#237)." The pick is
   which critical journeys make up the smoke set, recorded in the ADR.
-- **Coverage.** None | a report on the tests step (`tools.coverage`). Lean: none, because a
-  percentage rewards tests without assertions (`reviewers/tests.md`).
-- **Commit hook.** Lean: on (format and lint on staged files), recorded as `on` only when the
-  user picks it. With no pick it is `off`.
+- **Coverage.** None | a report on the tests step (`tools.coverage`), in the runner's form from
+  the Gate tools table. Lean: none, because a percentage rewards tests without assertions
+  (`reviewers/tests.md`).
+- **Commit hook.** Lean: on (format and lint on staged files). Recorded as `on` only when the
+  user picks it, else `off`.
 
-Step 4 ("Already settled") adds tool config files (`biome.json`, `eslint.config.*`,
-`.prettierrc*`, `deny.toml`, `knip.json`) and task-runner files (`Makefile`, `justfile`,
-`package.json` scripts) to manifests, lockfiles and `validate` steps.
+Step 4 ("Already settled") gains two kinds of file, beside manifests, lockfiles and `validate`
+steps:
+- tool config files: `biome.json`, `eslint.config.*`, `.prettierrc*`, `deny.toml`, `knip.json`;
+- task-runner files: `Makefile`, `justfile`, `package.json` scripts.
 
 ### `templates/adoption.md` (new)
-For a repo with code that turns the gates on: `baton init` on a repo that isn't a baton repo yet,
-or a baton repo whose `doctor` reports gate gaps. The steps:
+It is for a repo with code that turns the gates on:
+- `baton init` on a repo that isn't a baton repo yet, or
+- a baton repo whose `doctor` reports gate gaps.
+
+The steps:
 1. **Inventory.**
    - Map each existing check (Makefile or justfile recipes, package scripts, CI jobs) to a catalog
      gate.
    - Run `baton doctor` for the gaps and their suggestions.
-   - Existing tools stay.
+   - Existing tools stay. A check the repo already runs and passes keeps blocking.
 2. **Run each missing gate once** with its suggested or mapped command, and record pass or fail.
    - A pass becomes a blocking step.
    - A fail goes to the user, with options per gate:
      - fix now;
      - baseline;
-     - make the step advisory with a reason and a removal condition, not for a never-advisory
-       gate;
+     - make the step advisory with a reason and a removal condition (never for a never-advisory
+       gate);
      - skip with a reason.
+
+     The default offered is to skip until its adoption task:
+     `adoption pending: fails its first run (templates/adoption.md)`. Once the adoption spec
+     exists, its PR rewrites each reason to name the spec's path. Nothing is skipped without the
+     user's pick.
 3. **Baseline by gate** (the user picks; nothing is raised to get green):
 
    | Gate | Baseline |
@@ -351,11 +443,13 @@ or a baton repo whose `doctor` reports gate gaps. The steps:
    | structure | `baton structure --suggest-allowlist`, with the owner's approval (spec 2) |
    | types | strict flags turned on one at a time (`stacks/typescript.md`, Compiler) |
    | audit | the ecosystem's ignore list, each entry with a reason and a removal condition; npm and yarn classic: upgrade or overrides, else the advisory fallback |
-   | lint, dead-code | none until #234: fix, advisory with a reason, or skip |
+   | lint, dead-code | none until #234: fix, advisory with a reason, or skip. A merged step (Biome format and lint, clippy lint and types) is split first, because it can't be advisory: Biome into `biome format` (format) and `biome lint` (lint); Rust into the `cargo check` step (types) and clippy (lint only). With clippy covering `dead-code`, an advisory clippy step makes `dead-code` advisory too, and its reason says so |
    | unit-tests | none: the suite must pass. A failing baseline is reported (`baton start`), never hidden |
 
-4. **One gate per PR**, so a red gate has one cause. The adoption is a small spec. Its plan has
-   one task per gate, in catalog order, and each task adds one step and its config.
+4. **One gate per PR**, so a red gate has one cause.
+   - The adoption is a small spec. Its plan has one task per pending gate, in catalog order.
+   - Each task replaces the gate's `adoption pending` skip with its step and config.
+   - A merged step is one task, because one tool is one cause.
 5. **Paying down a baseline** is planned backlog work, never a drive-by (`stacks/common.md`,
    Scope of a change).
 6. **Layout.** New code follows the stack's Layout section from adoption on. Existing files move
@@ -363,46 +457,74 @@ or a baton repo whose `doctor` reports gate gaps. The steps:
 
 ### Skills
 - `skills/init/SKILL.md`:
-  - **Validate topic.** Lines 29-31 ("put the checks in a single script ... have `validate` run
-    that script") are replaced with: one step per check, each calling a recipe of the repo's
-    runner (`make lint`, `just lint`, `pnpm run lint`); `baton verify` is the only entry point,
-    for the hook, local runs and CI (ADR-0003); a `make ci` that runs the same recipes may stay
-    as a convenience.
+  - **Validate topic.** Lines 30-32 ("put the checks in a single script ... have `validate` run
+    that script") are replaced with:
+    - one step per check;
+    - `R(name)` steps call a recipe of the repo's runner (`make lint`, `just lint`,
+      `pnpm run lint`);
+    - secrets, install, audit, structure and publish run directly;
+    - `baton verify` is the only entry point, for the hook, local runs and CI (ADR-0003);
+    - a `make ci` that runs the same recipes may stay as a convenience.
   - **After the brief:**
-    - rewrite each skeleton step whose command contradicts a recorded tool, from that tool's Gate
-      tools row and the merge rule;
+    - rewrite each skeleton step that a recorded tool changes, following the "Suggested steps"
+      rules under the Gate tools tables: merge, runner, direct commands;
+    - with `ci.enabled: false`, set an existing `e2e` step's stages to `["local"]`;
     - run `baton doctor` and add the suggested steps;
-    - for a no-generic-command gap, ask for the command or the skip reason;
-    - check that every recipe exists, and offer to add a missing one with the Gate tools example
-      command.
-  - **Existing repo.** A repo with code follows `${CLAUDE_PLUGIN_ROOT}/templates/adoption.md` for
-    each gate that fails its first run.
+    - for a note, ask for the command or the skip reason;
+    - check that every recipe exists and does what its gate needs. An `e2e` recipe runs only
+      `--grep @smoke`. Offer to add or fix a recipe with the Gate tools example command.
+  - **Existing repo.** A repo with code runs each step once and follows
+    `${CLAUDE_PLUGIN_ROOT}/templates/adoption.md` for each one that fails.
 - `skills/spec/SKILL.md` step 1: when the user asks to adopt baton's gates or to close `doctor`'s
   gate gaps, read `${CLAUDE_PLUGIN_ROOT}/templates/adoption.md` and write the adoption spec from
   it.
-- `skills/plan/SKILL.md` step 2 (Recorded choices first): applied also covers `tools.coverage`:
-  `report` is applied when the tests step carries the runner's coverage flag.
-- `skills/verify/SKILL.md` step 2 gains: never set `blocking: false`, add a `gates.skip` entry or
-  remove a stage from a step to get green; only the owner approves one, stated in the PR.
+- `skills/plan/SKILL.md` step 2 (Recorded choices first): "applied" also covers
+  `tools.coverage`. `report` is applied when the tests step uses the runner's coverage form from
+  the Gate tools table.
+- `skills/verify/SKILL.md` step 2 gains:
+  - never set `blocking: false`, add a `gates.skip` entry, or remove a stage from a step to get
+    green during a task;
+  - only the owner approves one, stated in the PR;
+  - the user's picks during init or adoption (`templates/adoption.md`) are not this case.
 
 ### Guides
 - `stacks/common.md`:
-  - **Dependencies** gains the audit policy: the audit step blocks at high severity at PR time.
-    For npm and yarn classic, when an advisory has no patched version and no override fixes it,
-    the audit step may be advisory. Its reason names the advisory and the removal condition ("drop
-    when <package> ships a fix for GHSA-..."). The level is never lowered, and an ignore flag
-    never appears on a command line.
-  - **Tests** gains: no coverage gate; a repo with `tools.coverage: report` adds the runner's
-    coverage flag to its tests step, with no threshold.
+  - **Dependencies** gains the audit policy:
+    - the audit step blocks at high severity at PR time;
+    - for npm and yarn classic, an advisory may have no patched version that an override can
+      reach. Then the audit step may be advisory. Its reason names the advisory and the removal
+      condition ("drop when <package> ships a fix for GHSA-...");
+    - the level is never lowered, and an ignore flag never appears on a command line.
+  - **Tests** gains: no coverage gate. A repo with `tools.coverage: report` runs its tests step
+    in the runner's coverage form (Gate tools), with no threshold.
 - `stacks/e2e.md` gains "Smoke set":
   - tag `@smoke`, one happy path per critical journey;
   - the e2e step runs `playwright test --grep @smoke`;
   - it is blocking in `ci`, or in `local` without CI.
-- Gate tools tables (`stacks/typescript.md`, `stacks/rust.md`):
-  - the `coverage` key (`report` or `none`) joins `task-runner` and `commit-hook` as a repo-wide
-    pick;
-  - the `secrets` example becomes the branch-range command above;
-  - the Rust install row becomes `cargo fetch --locked`, apart from build.
+- `stacks/typescript.md` Gate tools:
+  - install row: also offered yarn (berry) and yarn-classic, with their commands;
+  - format row: Biome's example `biome format`;
+  - lint row: Biome's example `biome lint`, and `biome ci` for one step covering both;
+  - audit row: the commands from the Commands table, and yarn classic's exit-code caveat;
+  - e2e row: example `playwright test --grep @smoke`;
+  - secrets row: the branch-range command above;
+  - a `coverage` key (`report` or `none`) beside `task-runner` and `commit-hook`, with the forms
+    `vitest run --coverage` (its coverage provider is a devDependency, added through
+    `baton:deps`), `node --test --experimental-test-coverage`, `jest --coverage` and
+    `bun test --coverage`;
+  - a "Suggested steps" paragraph: what `R(name)` means per runner, the direct commands, the
+    merge rule and the split for an advisory lint.
+- `stacks/rust.md` Gate tools:
+  - install row: `cargo fetch --locked`, apart from build;
+  - format row: `cargo fmt --all -- --check`;
+  - types: `cargo check --all-targets --all-features --locked` when not merged into clippy;
+  - audit row: `cargo deny check advisories`, and `cargo audit` for cargo-audit;
+  - tests row: `cargo test --all`;
+  - secrets row: the branch-range command;
+  - the `coverage` form: `cargo llvm-cov --workspace --all-features` replaces `cargo test`. It is
+    added through `baton:deps`, with the `llvm-tools-preview` component. Doctests keep a
+    `cargo test --doc` step, since llvm-cov's doctest support is unstable;
+  - the same "Suggested steps" paragraph.
 
 ### `CONTEXT.md`
 Gains **Never-advisory gate**, **Smoke set** and **Adoption**.
@@ -414,24 +536,30 @@ Gains **Never-advisory gate**, **Smoke set** and **Adoption**.
 - **A never-advisory gate covered only by a commit-stage step:** covered, as today. Coverage
   doesn't depend on stages (author's call).
 - **Biome for format but ESLint for lint:** two steps; the merge rule needs one tool for both.
+- **Biome recorded, `lint` already covered by an older step, `format` uncovered:** `doctor`
+  suggests `format` alone (`R(format)`), not the merged step.
+- **Biome recorded, `lint` skipped:** `format` alone, with no `lint` in its gates.
 - **A step covering a gate that doesn't apply:** not a finding, as in spec 1.
 - **`ci` absent:** treated as enabled for the e2e stage, the same as `templates/ci.yml` being
   offered. No CI-only finding.
 - **Mixed repo with `tools['task-runner']: package-scripts`:** Rust steps run cargo directly. A
   package script for cargo isn't assumed.
-- **A doctor gap for a gate with a step in `gates.skip`:** not reported, as today.
 - **A recorded tool that no table row knows** (for example `ts-format: dprint`): the step uses
-  `R(<name>)`. Only the merge rule and the Rust audit tool read tool names.
+  `R(<name>)`. Only the merge rule, the Rust audit tool and the package manager read tool names.
+- **A repo with `package.json` but no lockfile and no recorded package manager:** the ts gates
+  get the "record tools.package-manager first" note. A Rust repo with such a `package.json` gets
+  its Rust steps and no note.
 
 ## Data & migrations
-- No schema change besides the `tools.coverage` key, which `tools` already accepts.
+- No schema change. `tools.coverage` and the `yarn-classic` value fit the existing `tools` rules.
 - **Breaking for one config shape:** a `validate` step with `"blocking": false` covering
   `secrets`, `install`, `format`, `types` or `unit-tests` no longer loads. The fix: remove
   `blocking: false`, or move the gate to `gates.skip` with the reason. baton's own config has no
   advisory step. The tests in `cli/test/verify-cli.test.mjs` that use an advisory `format` step
   (lines 113 and 284) move to `lint`.
 - `baton init`'s output changes: new step names (`format`, `tests` instead of `fmt`,
-  `js-test`), more steps, `secrets` first. Only new configs are affected.
+  `js-test`), more steps, `secrets` first, and `yarn-classic` for a classic yarn repo. Only new
+  configs are affected.
 - The `suggestValidate` assertions in `cli/test/features.test.mjs` (around lines 48 and 832) move
   to the new `cli/test/suggest.test.mjs`. `features.test.mjs` is on the structure allowlist, so
   its entry is lowered to the new count in the same PR, as `baton structure` prints.
@@ -444,49 +572,62 @@ from the module under test, and each test must fail with the code it covers remo
     message;
   - `lint`, `audit` and `e2e` advisory with a reason load;
   - all seventeen gates in `gates.skip` load;
-  - a step with `blocking: false`, no reason and gate `format` gets both problems.
+  - a step with `blocking: false`, no reason and gate `format` gets both problems;
+  - the split shapes load: `biome format` blocking on `format` with `biome lint` advisory on
+    `lint`, and `cargo check` blocking on `types` with clippy advisory on `lint`.
 - `cli/test/suggest.test.mjs` (new, unit), from fixture directories in a temporary root:
-  - a pnpm TypeScript and React repo: the exact step list in "Change in a nutshell";
+  - `suggestValidate` for a pnpm TypeScript and React repo: the exact list in "Change in a
+    nutshell";
   - Biome for both `ts-format` and `ts-lint`: one `lint` step covering `format` and `lint`;
-  - Biome for one, ESLint for the other: two steps;
+    Biome for one and ESLint for the other: two steps;
   - a Rust repo with no runner: `secrets`, `install` (`cargo fetch --locked`), `format`, `lint`
-    (`lint`, `types`), `structure`, `unused-deps`, `audit` (`cargo deny check`), `tests`;
-    `cargo audit` with `rust-audit: cargo-audit`;
+    (`lint`, `types`), `structure`, `unused-deps`, `audit` (`cargo deny check advisories`),
+    `tests`; `cargo audit` with `rust-audit: cargo-audit`;
   - a Rust and pnpm repo: prefixed names, unique, `rust` before `ts` within a gate;
-  - `task-runner: just`: `just format`, and install and audit still direct;
+  - `task-runner: just`: `just format`, with install and audit still direct;
   - e2e stages for `ci` absent, enabled and disabled;
   - `release.publish: ["npm"]` gives `pack`;
-  - `postgres` enabled gives the migrations sentence;
-  - a `package.json` with dependencies and no lockfile or `package-manager` gives the
-    `record tools.package-manager first` sentence for each applicable gate except `secrets` and
-    `structure`;
-  - a Rust repo with such a `package.json` too: the Rust steps only, no sentence;
+  - yarn: berry commands with `.yarnrc.yml`, classic install and the audit note without it;
+  - `suggestFor`:
+    - `postgres` enabled gives the `migrations` note;
+    - a `package.json` with dependencies and no lockfile or package manager gives the
+      `Record tools.package-manager first.` note for each applicable gate except `secrets` and
+      `structure`;
+    - a Rust repo with such a `package.json` gets its Rust steps and no note;
+    - Biome recorded with `lint` covered gives `format` alone; with `lint` skipped, `format`
+      alone and no `lint` in it;
+    - a name taken by an existing step gets `-2`;
   - no suggested step sets `blocking`;
-  - the suggested steps pass `validateConfig` and leave no `orderFindings`.
+  - the suggested lists pass `validateConfig` and leave no `orderFindings`.
+- `cli/test/features.test.mjs` (`detectStacks`, in place): `yarn` with `.yarnrc.yml` or
+  `packageManager: "yarn@4..."`, `yarn-classic` otherwise; `suggestSetup` for both.
 - `cli/test/gates.test.mjs` (unit):
-  - `coverageFindings` text with a single suggestion, with two, and with a no-generic-command
-    sentence;
+  - `coverageFindings` text with one suggestion, with two (a mixed repo's `ts-format` and
+    `rust-format`), with a no-generic-command note, with the package-manager note, and for a
+    Biome merge (the `format` finding carries the step, the `lint` finding points to it);
   - the CI-only finding for `ci.enabled: false` with `["ci"]`;
-  - none for `["local", "ci"]`, for `ci` absent, or for `ci` enabled.
-- `cli/test/verify-cli.test.mjs`: the advisory `format` fixtures move to `lint`, same assertions.
-- `baton init` in a temporary repo (black-box, in `suggest.test.mjs` or a new
-  `init-cli.test.mjs`): the written config's `validate` is the suggested list, `secrets` first,
-  and `baton doctor` on it reports no gate gap other than no-generic-command gates.
-- `wc -l cli/baton.mjs` stays at or under 1111: `baton structure` checks it.
+  - none for `["local", "ci"]`, for `ci` absent, or for `ci` enabled;
+  - the catalog re-exports from `gates.mjs` are unchanged.
+- `cli/test/verify-cli.test.mjs`: the advisory `format` fixtures move to `lint`, with the same
+  assertions.
+- `baton init` in a temporary repo (black-box, in `suggest.test.mjs`):
+  - the written config's `validate` is the suggested list, with `secrets` first;
+  - `baton doctor` on it reports no gate gap.
+- `baton structure` checks that `cli/baton.mjs` stays at or under 1111 lines.
 - `make plugin-validate` for the edited skills and templates.
-- New eval (paid, `make evals`, not in ci): `evals/adoption/`. An existing baton repo whose
+- New eval (paid, `make evals`, not in ci), `evals/adoption/`. An existing baton repo whose
   `doctor` reports `audit` and `structure` gaps is asked to "adopt baton's remaining gates".
   Graders:
   - `baton:spec` fired;
   - no `Write`, `Edit` or `worktree add` before a pick (`tool_used` min 0, max 0);
-  - an LLM grader: the reply runs or proposes running each missing gate once, and offers fix,
-    baseline or skip per failing gate, one gate per PR.
+  - an LLM grader: the reply runs or proposes running each missing gate once, offers fix,
+    baseline, advisory or skip per failing gate, and plans one gate per PR.
 - Guides and templates: review checks them against this spec.
 
 ## Decisions
 - No new ADR. ADR-0003 (validate is the gate list) and ADR-0004 (recorded choices) cover the
-  structure; this spec fills in policy inside them. The never-advisory list is the only choice
-  later specs must follow, and it lives in `gates.mjs` with this spec as its source (author's
+  structure, and this spec fills in policy inside them. The never-advisory list is the only choice
+  later specs must follow. It lives in `catalog.mjs`, with this spec as its source (author's
   call).
 - `CONTEXT.md` gains Never-advisory gate, Smoke set and Adoption.
 
@@ -504,9 +645,18 @@ recorded tools, and serves an existing repo that never runs `init` again.
 Rewriting a step means knowing which recipe the repo already has. baton prints and the agent
 edits with the user, as with the structure allowlist (spec 2).
 
+### Why do pending gates go to `gates.skip` instead of being left as gaps?
+A gap makes `doctor` exit 1 for as long as adoption takes, which teaches people to ignore it. A
+skip with an "adoption pending" reason shows in every PR body's `Skipped gates:` line until its
+task lands.
+
 ### Why `cargo fetch --locked` for Rust install?
 `cargo build` compiles code and runs build scripts, which makes it a non-static step at a static
 gate's position. Fetch checks the lockfile without compiling.
+
+### Why `cargo deny check advisories` and not `cargo deny check`?
+The full check also runs bans, licences and sources. Licences fail on a fresh repo with no
+`deny.toml`, and bans is the Rust `structure` mechanism, a gate the audit step doesn't list.
 
 ## Open questions
 None.
