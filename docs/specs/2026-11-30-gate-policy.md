@@ -66,7 +66,8 @@ It checks that each `pnpm run` recipe exists in `package.json`, and offers to ad
 with the Gate tools example command. Each step then runs once:
 - a step that passes stays;
 - for a failing one the user picks fix now, baseline, advisory (not for a never-advisory gate) or
-  skip until its adoption task. A skip is recorded as
+  skip until its adoption task. A skip removes the `unused-deps` step (a covered gate can't also
+  be skipped) and records
   `"gates": { "skip": { "unused-deps": "adoption pending: fails its first run (templates/adoption.md)" } }`.
 
 The same repo later adds Playwright, and the user enables the `e2e` stack. `baton doctor` says:
@@ -108,8 +109,8 @@ Invalid <path>:
    for each never-advisory gate a step covers with `"blocking": false`. The other twelve gates
    accept an advisory step with a reason, as today. `gates.skip` accepts all seventeen, as today.
 2. `baton init` writes `validate` from `suggestValidate`. It suggests:
-   - one step for each applicable gate that has a generic command (Interfaces), in catalog order
-     of each step's first gate;
+   - the steps for each applicable gate that has a generic command, one per present ecosystem
+     (Interfaces), in catalog order of each step's first gate;
    - no step for a gate that doesn't apply.
 3. `baton doctor`'s uncovered-gate finding keeps its text and appends one of:
    - `. Suggested: <step JSON>`, with two steps for one gate separated by `; `;
@@ -118,8 +119,10 @@ Invalid <path>:
    - `. Suggested: the step for gate '<first gate>' covers it.`, for the later gates of a merged
      step.
 
-   When one finding has both (a mixed repo's `lint`: clippy, and the Biome step suggested under
-   `format`), it prints the step JSON first, then `; the step for gate 'format' covers it.`
+   When one finding has both kinds, it prints the step JSON first, then
+   `; the step for gate '<first gate>' covers it.` Examples in a Rust and pnpm repo: the `lint`
+   finding with Biome (clippy, then the pointer to `format`), and the `types` finding (the
+   `ts-types` step, then the pointer to `lint`, whose clippy step covers `types`).
 
    The suggestion is built from:
    - the recorded `tools`, `ci`, `release.publish` and `git`;
@@ -307,7 +310,8 @@ n/a. CLI output, templates and guides stay English.
   - `steps` are suggested steps;
   - `notes` are `{ gate, text }` entries, where `text` is one of the two sentences in Goal 3.
 
-  It reads `remote` and `baseBranch` from `config.git`.
+  It reads `remote` and `baseBranch` from `config.git`, defaulting to `origin` and `main` when a
+  key is missing.
 - `suggestValidate({ root, config, packageManager })` returns the `steps` of
   `suggestFor(applicableGates({ root, config }), ...)` for a config with no steps.
 
@@ -319,8 +323,9 @@ Inputs:
 
 A recipe call `R(name)` is:
 - `make <name>` or `just <name>` with that runner;
-- in the `ts` ecosystem, with `package-scripts` or no runner recorded: `<pm> run <name>`
-  (`npm run`, `pnpm run`, `yarn run`, `bun run`);
+- in the `ts` ecosystem, with `package-scripts` or no runner recorded: `<bin> run <name>`, where
+  `<bin>` is the package manager's binary: `npm`, `pnpm`, `yarn` (for both `yarn` and
+  `yarn-classic`) or `bun`;
 - in the `rust` ecosystem, with no runner or `package-scripts`: the Rust command in the table
   below.
 
@@ -384,8 +389,9 @@ For yarn classic's audit it reads instead:
 `. No generic command: yarn classic's audit exit code ignores --level, so add a recipe that fails only on high and critical advisories, or skip it in gates.skip with a reason.`
 
 ### `baton init` (`cli/baton.mjs:219`)
-- The `validate:` line passes the skeleton's stacks and `release` to `suggestValidate`, with no
-  `tools`.
+- The `validate:` line passes `root`, the detected `packageManager`, and a config of the
+  skeleton's `stacks`, `release` and `git: { remote: DEFAULT_CONFIG.git.remote, baseBranch }`
+  (the detected base branch, as today) to `suggestValidate`, with no `tools`.
 - The import changes module.
 - No line is added.
 
@@ -437,7 +443,10 @@ The steps:
        gate);
      - skip with a reason.
 
-     The default offered is to skip until its adoption task:
+     A skip takes the gate out of its step's `gates`, and removes the step when no gate is left,
+     because a gate can't be both covered and skipped (`cli/lib/config.mjs:218-219`). A merged
+     step is split first, as in the baseline table. The default offered is to skip until its
+     adoption task:
      `adoption pending: fails its first run (templates/adoption.md)`. Once the adoption spec
      exists, its PR rewrites each reason to name the spec's path. Nothing is skipped without the
      user's pick.
@@ -477,6 +486,8 @@ The steps:
     - with `ci.enabled: false`, set an existing `e2e` step's stages to `["local"]`;
     - run `baton doctor` and add the suggested steps;
     - for a note, ask for the command or the skip reason;
+    - a skip takes the gate out of its step (removing the step when no gate is left, splitting a
+      merged step first);
     - check that every recipe exists and does what its gate needs. An `e2e` recipe runs only
       `--grep @smoke`. Offer to add or fix a recipe with the Gate tools example command.
   - **Existing repo.** A repo with code runs each step once and follows
@@ -590,13 +601,16 @@ from the module under test, and each test must fail with the code it covers remo
     (`lint`, `types`), `structure`, `unused-deps`, `audit` (`cargo deny check advisories`),
     `tests`; `cargo audit` with `rust-audit: cargo-audit`;
   - a Rust and pnpm repo: prefixed names, unique, `rust` before `ts` within a gate;
+  - `git.baseBranch: 'develop'`: the secrets step scans `origin/develop..HEAD`;
   - `task-runner: just`: `just format` for a pnpm repo and for a Rust repo, with install and
     audit still direct;
   - a Rust and pnpm repo with Biome: the `lint` finding prints the clippy step, then
-    `; the step for gate 'format' covers it.`;
+    `; the step for gate 'format' covers it.`, and the `types` finding prints the `ts-types`
+    step, then `; the step for gate 'lint' covers it.`;
   - e2e stages for `ci` absent, enabled and disabled;
   - `release.publish: ["npm"]` gives `pack`;
-  - yarn: berry commands with `.yarnrc.yml`, classic install and the audit note without it;
+  - yarn: berry commands with `.yarnrc.yml`, classic install and the audit note without it, and
+    `yarn run format` in both;
   - `suggestFor`:
     - `postgres` enabled gives the `migrations` note;
     - a `package.json` with dependencies and no lockfile or package manager gives the
