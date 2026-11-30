@@ -120,6 +120,24 @@
       "verified": "2026-10-22"
     },
     {
+      "id": "tailwind.v4-engine-floor",
+      "file": "stacks/react.md",
+      "anchor": "Safari 16.4, Chrome 111, Firefox 128",
+      "pkg": "npm:tailwindcss",
+      "requires": ">=4.0 <5",
+      "verified": "2026-11-30",
+      "note": "tailwindcss.com/docs/compatibility: v4.0 core depends on Chrome 111, Safari 16.4, Firefox 128; latest 4.3.5"
+    },
+    {
+      "id": "biome.rule-coverage",
+      "file": "stacks/typescript.md",
+      "anchor": "### Lint under Biome",
+      "pkg": "npm:@biomejs/biome",
+      "requires": ">=2.6.9 <2.7",
+      "verified": "2026-11-30",
+      "note": "table checked against biomejs.dev rule docs at 2.6.9 (noFloatingPromises and noTailwindArbitraryValue nursery, noTsIgnore in suspicious); a minor can promote nursery rules, so recheck on 2.7; earliest version not checked"
+    },
+    {
       "id": "playwright.fail-on-flaky",
       "file": "stacks/e2e.md",
       "anchor": "--fail-on-flaky-tests",
