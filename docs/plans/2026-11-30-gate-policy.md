@@ -2,7 +2,7 @@
 
 - Spec: [docs/specs/2026-11-30-gate-policy.md](../specs/2026-11-30-gate-policy.md)
 - Date: 2026-11-30
-- Status: draft
+- Status: in backlog (#252-#259)
 
 ## Overview
 The plan has eight tasks: four CLI tasks and four docs tasks.
@@ -115,7 +115,7 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
 
 ## Tasks
 
-### T1: Gate catalog module and the never-advisory rule
+### T1: Gate catalog module and the never-advisory rule  (#252)
 - Priority: 1
 - Depends on: none
 - Owns:
@@ -164,8 +164,8 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
 - Notes: the messages are literals in the tests. The catalog keeps its order, which `doctor`'s
   order check relies on.
 
-### T2: Tell yarn berry from yarn classic
-- Priority: 2
+### T2: Tell yarn berry from yarn classic  (#253)
+- Priority: 1
 - Depends on: none
 - Owns:
   - `cli/lib/detect.mjs`
@@ -192,7 +192,7 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
 - Notes: the rule matches `skills/deps/SKILL.md:15-16`. Don't edit `features.test.mjs`
   (allowlisted; T4 owns it).
 
-### T3: Suggestion module
+### T3: Suggestion module  (#257)
 - Priority: 1
 - Depends on: T1, T2
 - Owns:
@@ -249,7 +249,7 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
 - Notes: the Rust `cargo check` command comes from the spec's Commands table. The Biome split
   commands are guide text (Contract), not suggestions: `R(format)` and `R(lint)` call recipes.
 
-### T4: Wire suggestions into `baton init` and `baton doctor`
+### T4: Wire suggestions into `baton init` and `baton doctor`  (#258)
 - Priority: 1
 - Depends on: T1, T2, T3
 - Owns:
@@ -300,7 +300,7 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
   and 832) into `init-cli.test.mjs` or drop them where `suggest.test.mjs` covers them. The
   `detectStacks` assertions there stay.
 
-### T5: Decision brief items, adoption template, spec trigger and eval
+### T5: Decision brief items, adoption template, spec trigger and eval  (#254)
 - Priority: 2
 - Depends on: none
 - Owns:
@@ -326,7 +326,7 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
 - Notes: the eval's scaffold uses `evals/_fixtures/baton-repo.sh` with `validate` missing
   `audit` and `structure`. Load `writing-skills` before editing the skill.
 
-### T6: Init, plan and verify skills
+### T6: Init, plan and verify skills  (#255)
 - Priority: 2
 - Depends on: none
 - Owns:
@@ -351,7 +351,7 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
 - Notes: load `writing-skills` first. `skills/init/SKILL.md` is long; keep the edit to the
   validate topic, the after-brief list and one existing-repo line.
 
-### T7: TypeScript and Rust Gate tools tables
+### T7: TypeScript and Rust Gate tools tables  (#259)
 - Priority: 3
 - Depends on: T3
 - Owns:
@@ -374,7 +374,7 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
 - Notes: any new version-sensitive fact (llvm-cov's doctest support, node:test's experimental
   coverage flag) is checked against current docs before it is written.
 
-### T8: Common and e2e guides
+### T8: Common and e2e guides  (#256)
 - Priority: 3
 - Depends on: none
 - Owns:

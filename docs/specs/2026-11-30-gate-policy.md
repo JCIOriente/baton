@@ -685,4 +685,12 @@ The full check also runs bans, licences and sources. Licences fail on a fresh re
 None.
 
 ## Implementation status
-- [ ] plan
+- [x] plan: [docs/plans/2026-11-30-gate-policy.md](../plans/2026-11-30-gate-policy.md)
+- [ ] #252 Gate catalog module and the never-advisory rule
+- [ ] #253 Tell yarn berry from yarn classic
+- [ ] #254 Decision brief items, adoption template, spec trigger and eval
+- [ ] #255 Init, plan and verify skills
+- [ ] #256 Common and e2e guides
+- [ ] #257 Suggestion module
+- [ ] #258 Wire suggestions into `baton init` and `baton doctor`
+- [ ] #259 TypeScript and Rust Gate tools tables
