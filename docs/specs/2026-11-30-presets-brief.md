@@ -59,12 +59,13 @@ After the answers, it writes `docs/adr/0005-web-frontend-preset.md` and records:
   "web-frontend": {
     "choices": { "ui": "react", "bundler": "vite", "components": "shadcn", "primitives": "radix",
                  "styling": "tailwind", "server-state": "tanstack-query", "forms": "react-hook-form-zod",
-                 "tests": "vitest-testing-library-msw", "e2e": "playwright", "dead-code": "knip" },
+                 "tests": "testing-library-msw" },
     "platforms": ["safari >= 16.4"],
     "adr": "docs/adr/0005-web-frontend-preset.md"
   }
 },
-"tools": { "ts-format": "prettier", "ts-lint": "eslint", "package-manager": "pnpm",
+"tools": { "ts-format": "prettier", "ts-lint": "eslint", "ts-tests": "vitest", "ts-e2e": "playwright",
+           "ts-dead-code": "knip", "secrets": "gitleaks", "package-manager": "pnpm",
            "task-runner": "package-scripts", "commit-hook": "on" },
 "ci": { "enabled": true }
 ```
@@ -73,8 +74,8 @@ Every later session's context shows it:
 
 ```text
 Recorded choices (a change is a new brief and ADR):
-- preset web-frontend (stacks/react.md, Preset): ui react, bundler vite, components shadcn, primitives radix, styling tailwind, server-state tanstack-query, forms react-hook-form-zod, tests vitest-testing-library-msw, e2e playwright, dead-code knip; platforms safari >= 16.4; ADR docs/adr/0005-web-frontend-preset.md
-- tools: ts-format prettier, ts-lint eslint, package-manager pnpm, task-runner package-scripts, commit-hook on
+- preset web-frontend (stacks/react.md, Preset): ui react, bundler vite, components shadcn, primitives radix, styling tailwind, server-state tanstack-query, forms react-hook-form-zod, tests testing-library-msw; platforms safari >= 16.4; ADR docs/adr/0005-web-frontend-preset.md
+- tools: ts-format prettier, ts-lint eslint, ts-tests vitest, ts-e2e playwright, ts-dead-code knip, secrets gitleaks, package-manager pnpm, task-runner package-scripts, commit-hook on
 - CI: enabled
 ```
 
@@ -195,6 +196,18 @@ review of the first proposal:
   adoption):** split. Picked by the owner's delegation ("whatever you decide regarding
   workflow"), so the split itself is the author's call.
 
+Amended on 2026-11-30, during implementation. Each was picked by an Opus reviewer and a Codex
+reviewer independently, except the last, which the owner picked when they split:
+- **Unrecorded-stack trigger:** only for an enabled stack. A detected but not enabled stack is
+  the separate `baton:spec` trigger in Goal 5. Two sentences here said otherwise and are
+  corrected.
+- **Gate tools in a preset:** recorded only in `tools`; a preset's `choices` hold libraries
+  only, so a tool is never recorded twice. The examples are corrected.
+- **Key names:** `secrets` is unprefixed; tests keys are plural (`ts-tests`, `rust-tests`).
+- **Plain-JavaScript repos:** use the `ts-` keys (owner's pick; Codex preferred a `js-` prefix).
+- **Follow-up #244:** the shared eval fixture records a custom preset, and `provenance.json` gains
+  facts for the Biome table and Tailwind's floor.
+
 Everything else below that the owner didn't pick is marked **(author's call)**. That includes
 the three-key shape (`presets`, `tools`, `ci`), which came from the builder check and the Codex
 review of this spec.
@@ -253,7 +266,9 @@ New optional top-level key `presets`, an object keyed by preset name (kebab-case
 New optional top-level key `tools`: an object of kebab-case keys to strings, one per repo. The
 keys come from the Gate tools tables (`ts-format`, `ts-lint`, `rust-audit`, `package-manager`,
 `task-runner`, `commit-hook`, ...). A tool one language needs carries that language's prefix, and
-`package-manager`, `task-runner` and `commit-hook` carry none. Two presets in one repo share one
+`package-manager`, `task-runner`, `commit-hook` and `secrets` carry none. A plain-JavaScript repo
+uses the `ts-` keys. A gate tool is recorded only here, never in a preset's `choices`, which hold
+libraries only (amended 2026-11-30, see Approaches). Two presets in one repo share one
 `tools` map, so a repo-wide pick exists once (author's call). The ADR of the brief that set or
 last changed a key holds its reasoning.
 
@@ -301,8 +316,9 @@ For each unrecorded stack, the context prints one line, even when none of the ke
 
 This is the trigger the skills read. A context line was chosen over a `doctor` finding so that it
 reaches every session and needs no change to `cli/baton.mjs`, which is over the size limit
-(author's call). The block prints after the "Detected but not enabled" line, so a detected-only
-`react` shows both lines.
+(author's call). The block prints after the "Detected but not enabled" line. Only an enabled
+stack gets the trigger line; a detected but not enabled stack the work needs is the separate
+`baton:spec` trigger in Goal 5 (amended 2026-11-30, see Approaches).
 
 ### Stack guides
 Each Preset section is a table of concern, recommended, also offered, and engine floor or note.
@@ -483,11 +499,11 @@ baton's own repo enables `node` for a CLI, so the last task records (author's ca
 "presets": {
   "cli": {
     "stacks": ["javascript", "node"],
-    "choices": { "runtime": "node", "tests": "node-test" },
+    "choices": { "runtime": "node" },
     "adr": "docs/specs/2026-11-16-gates-core.md"
   }
 },
-"tools": { "js-format": "biome", "js-lint": "biome", "package-manager": "npm", "task-runner": "make", "commit-hook": "off" },
+"tools": { "ts-format": "biome", "ts-lint": "biome", "ts-tests": "node-test", "package-manager": "npm", "task-runner": "make", "commit-hook": "off", "secrets": "gitleaks" },
 "ci": { "enabled": true }
 ```
 
@@ -503,8 +519,8 @@ the Biome reasoning.
   - the context block for a known preset, a custom preset, missing platforms, `tools` alone, CI
     enabled and none, and a control character rejected before it can print;
   - the unrecorded-stack line: printed for enabled `react` with no entry; gone once an entry or a
-    custom preset covers it; absent for `javascript` alone; printed beside "Detected but not
-    enabled" for a detected-only `react`.
+    custom preset covers it; absent for `javascript` alone; absent for a detected but not enabled
+    `react`.
 
   Expected text is written as literals in the test, never built from the module under test. Each
   test must fail with the code it covers removed.
@@ -555,4 +571,11 @@ stack, detection and gate applicability. That is the follow-up issue.
 None.
 
 ## Implementation status
-- [ ] plan
+- [x] plan: [docs/plans/2026-11-30-presets-brief.md](../plans/2026-11-30-presets-brief.md)
+- [x] #227 record presets, tools and ci in the config and the session context (PR #241)
+- [x] #228 TypeScript and React guides: Gate tools and the web-frontend Preset (PR #242)
+- [x] #229 Rust and Node guides: Gate tools and the rust-service and node-service Presets (PR #240)
+- [x] #230 decision brief template, `baton:spec` trigger and evals (PR #243)
+- [x] #231 init, plan, implement and review read the recorded choices (PR #239)
+- [x] #232 baton records its own cli preset (PR #247)
+- [x] #244 eval fixture preset and provenance facts (PR #246)
