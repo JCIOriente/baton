@@ -11,6 +11,40 @@
     "i18n",
     "e2e"
   ],
+  "presets": {
+    "web-frontend": {
+      "choices": {
+        "ui": "react",
+        "bundler": "vite",
+        "components": "shadcn",
+        "primitives": "radix",
+        "styling": "tailwind",
+        "server-state": "tanstack-query",
+        "forms": "react-hook-form-zod",
+        "tests": "testing-library-msw"
+      },
+      "platforms": [
+        "safari >= 16.4",
+        "chrome >= 111",
+        "firefox >= 128"
+      ],
+      "adr": "docs/adr/0005-web-frontend-preset.md"
+    }
+  },
+  "tools": {
+    "ts-format": "prettier",
+    "ts-lint": "eslint",
+    "ts-tests": "vitest",
+    "ts-e2e": "playwright",
+    "ts-dead-code": "knip",
+    "secrets": "gitleaks",
+    "package-manager": "pnpm",
+    "task-runner": "package-scripts",
+    "commit-hook": "on"
+  },
+  "ci": {
+    "enabled": true
+  },
   "tasks": {
     "provider": "github",
     "repo": null,
