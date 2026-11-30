@@ -48,6 +48,19 @@ never as something they agreed to.
 1. **Read context.** Check existing specs (configured `docs.specs` dir), related code and recent
    commits. Claims about current behavior cite `path:line`. Anything you could not confirm goes
    under Open questions, not into the design as fact.
+   **Run the decision brief first** (`${CLAUDE_PLUGIN_ROOT}/templates/decision-brief.md`),
+   before steps 3-4, when any of these holds:
+   - the session context prints, for a stack the work needs,
+     `No recorded preset for stack <stack>: baton:spec and baton:init run the decision brief (templates/decision-brief.md) first.`
+     (the same holds when `.baton/config.json` enables `react`, `node` or `rust` and no
+     `presets` entry covers it);
+   - the work needs a preset stack (`react`, `node` as a service, `rust`) that isn't in
+     `stacks`;
+   - the user asks to change a recorded choice.
+
+   Its picks are a pick like the approaches (Order): nothing is recorded before them. After
+   them, record in this spec's worktree (step 6) the ADR, the `presets`, `tools` and `ci`
+   entries and, for a stack that wasn't enabled, the `stacks` entry.
 2. **Check the scope first.** If the request spans several independent subsystems, say so
    before asking detail questions. Propose a split into sub-projects, each with its own
    spec -> plan -> implementation cycle and a build order. Then spec only the first one.
