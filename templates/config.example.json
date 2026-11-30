@@ -21,8 +21,7 @@
         "styling": "tailwind",
         "server-state": "tanstack-query",
         "forms": "react-hook-form-zod",
-        "component-tests": "testing-library",
-        "network-mocks": "msw"
+        "tests": "testing-library-msw"
       },
       "platforms": [
         "safari >= 16.4",
