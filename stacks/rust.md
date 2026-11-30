@@ -7,7 +7,9 @@ Project conventions override this. For database code also read `rust-tokio-postg
 
 `rust-service` is the Rust service preset. It uses the Gate tools table below. The decision
 brief (`templates/decision-brief.md`) asks what the stack is for and its target platforms
-before any row is accepted. Exact versions come from `baton:deps`, never from this guide.
+before any row is accepted. Exact versions come from `baton:deps`, never from this guide. A
+gate tool is recorded only in `tools`, under its Gate tools key; the preset's `choices` hold
+libraries only.
 
 | Concern | Recommended | Also offered | Engine floor or note |
 |---|---|---|---|
@@ -17,8 +19,8 @@ before any row is accepted. Exact versions come from `baton:deps`, never from th
 | logging | tracing | none | spans per request (Web) |
 | database | tokio-postgres on PostgreSQL | none | `rust-tokio-postgres.md` and `postgres.md` |
 | errors | thiserror in libraries, anyhow at the edges | none | Errors |
-| audit | cargo-deny | none | picked once, in Gate tools `rust-audit` |
-| unused-deps | cargo-machete | none | Gate tools, `rust-unused-deps` |
+| audit | cargo-deny | none | gate tool, recorded in `tools` as `rust-audit` |
+| unused-deps | cargo-machete | none | gate tool, recorded in `tools` as `rust-unused-deps` |
 
 SQLx is not offered: baton has no SQLx guide yet, and the tokio-postgres guide doesn't fit it.
 A repo that uses SQLx records it as a deviation, with its reason, in the project conventions
@@ -184,8 +186,9 @@ The tool that runs each catalog gate in a Rust repo. The decision brief records 
 | dead-code | `rust-dead-code` | compiler warnings, through the lint step | none | the lint step's command |
 | unused-deps | `rust-unused-deps` | cargo-machete | none | `cargo machete` |
 | audit | `rust-audit` | cargo-deny (Dependencies) | cargo-audit, never both | `cargo deny check` |
-| unit-tests, integration-tests | `rust-test` | `cargo test` | none | `cargo test --all-features` |
+| unit-tests, integration-tests | `rust-tests` | `cargo test` | none | `cargo test --all-features` |
 | secrets | `secrets` | gitleaks | none | `gitleaks git --redact .` |
 
 Compiler warnings don't catch an unused public item of a library crate: review checks those.
-The secrets key has no prefix because one scan covers the whole repo.
+The `secrets` key has no prefix because it is repo-wide: one gitleaks scan covers the whole
+repo, whatever its stacks.
