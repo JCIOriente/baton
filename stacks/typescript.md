@@ -137,7 +137,7 @@ companion until Biome marks it stable.
 | No floating promises | `@typescript-eslint/no-floating-promises` | `noFloatingPromises`, nursery | typescript-eslint |
 | Other type-aware rules (`no-misused-promises`, `await-thenable`, `no-unsafe-*`) | typescript-eslint `recommendedTypeChecked` | a few, nursery (`noMisusedPromises`, `useAwaitThenable`, `noUnsafeReturn`) | typescript-eslint |
 | No `any` | `@typescript-eslint/no-explicit-any` | `noExplicitAny` | none |
-| No `@ts-ignore` | `@typescript-eslint/ban-ts-comment` | `noTsIgnore` | none |
+| No `@ts-ignore`, `@ts-expect-error` with a reason | `@typescript-eslint/ban-ts-comment` (`allow-with-description`) | partial: `noTsIgnore` bans `@ts-ignore` but accepts a bare `@ts-expect-error` | `@typescript-eslint/ban-ts-comment`, or check the reason in review |
 | No non-null `!` | `@typescript-eslint/no-non-null-assertion` | `noNonNullAssertion` | none |
 | `import type` | `@typescript-eslint/consistent-type-imports` | `useImportType` | none |
 | Named exports | `import/no-default-export` | `noDefaultExport` | none |
@@ -146,5 +146,5 @@ companion until Biome marks it stable.
 | A feature only through its public entry (React) | `import/no-restricted-paths` zones with `except` for the entry | `noRestrictedImports` `patterns`, with a negated pattern for the entry | none |
 | Rules of hooks, exhaustive deps | `eslint-plugin-react-hooks` | `useHookAtTopLevel`, `useExhaustiveDependencies` | none |
 | React Compiler rules (`purity`, `refs`, `immutability`, `set-state-in-render`, ...) | `eslint-plugin-react-hooks` recommended | none | `eslint-plugin-react-hooks` |
-| Accessibility | `eslint-plugin-jsx-a11y` | `a11y` group, a few rules nursery (`useControlLabel`) | none |
+| Accessibility | `eslint-plugin-jsx-a11y` | `a11y` group, a few rules nursery (`useControlLabel`) | `eslint-plugin-jsx-a11y`, for the rules Biome has only in nursery or lacks |
 | Tailwind arbitrary values (Preset, styling) | `eslint-plugin-tailwindcss` `no-arbitrary-value` | `noTailwindArbitraryValue`, nursery | `eslint-plugin-tailwindcss` |
