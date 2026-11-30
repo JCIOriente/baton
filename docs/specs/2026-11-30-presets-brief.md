@@ -232,7 +232,7 @@ floors matter. Guides and CLI output stay English.
 - **Custom preset:** any other name under `presets`, for a stack used for something no preset
   fits (a Node CLI or library), or for a set the user brings. It lists the stacks it covers.
 - **Recorded choice:** an entry under `presets`, the `tools` map or `ci`. A preset entry records
-  every concern of its Preset section, the kept ones too. A later change to a guide's
+  every library concern of its Preset section, the kept ones too. A later change to a guide's
   recommendation therefore never changes a repo without a new brief (author's call). It changes
   only through a new brief and a new ADR.
 - **Covered stack:** a stack that a preset entry lists in `stacks`, or that it owns (for the
