@@ -13,7 +13,7 @@ row is accepted. Exact versions come from `baton:deps`, never from this guide.
 | Concern | Recommended | Also offered | Engine floor or note |
 |---|---|---|---|
 | language | TypeScript, strict | none | the TypeScript guide |
-| http | Express | none | HTTP |
+| http | Express | none | Express 5 (async errors reach the error handler); HTTP |
 | validation | Zod at the boundary | none | requests and config (Structure, HTTP) |
 | tests | Vitest | none | Testing |
 | dead-code | knip | none | TypeScript Gate tools |
