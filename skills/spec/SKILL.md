@@ -1,6 +1,6 @@
 ---
 name: spec
-description: Use before building a new feature, module or behavior change in a baton repo, when an idea or request is still ambiguous, or when the user asks to "design", "spec" or "think through" something.
+description: Use before building a new feature, module or behavior change in a baton repo, when an idea or request is still ambiguous, when the user asks to adopt baton's gates or close `baton doctor`'s gate gaps, or when the user asks to "design", "spec" or "think through" something.
 argument-hint: "[topic]"
 ---
 
