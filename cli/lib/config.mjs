@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { GATES, STAGES } from './gates.mjs';
 import { git, repoRoot } from './git.mjs';
+import { validatePresets } from './presets.mjs';
 import { BatonError, deepMerge, isPlainObject } from './util.mjs';
 
 export const CONFIG_DIR = '.baton';
@@ -152,6 +153,7 @@ export function validateConfig(config) {
   if (typeof config.hooks?.worktreeOnly !== 'boolean') problems.push('hooks.worktreeOnly must be a boolean');
   problems.push(...validateRelease(config));
   problems.push(...validateStructure(config.structure));
+  problems.push(...validatePresets(config));
   return problems;
 }
 

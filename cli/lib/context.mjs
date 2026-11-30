@@ -5,6 +5,7 @@ import { detectStacks } from './detect.mjs';
 import { DEFAULT_STAGES, normalizeStep } from './gates.mjs';
 import { currentBranch, currentTop, issueFromBranch } from './git.mjs';
 import { guardStatus, isDisposableClone, isMainCheckout } from './git-guard.mjs';
+import { presetContextLines } from './presets.mjs';
 
 // Agents skip optional skills often, so the rules that must never be skipped are always in context.
 export const ALWAYS_RULES = [
@@ -64,6 +65,7 @@ export function buildContext({ root, top = root, found, config }, { pluginRoot, 
   if (notEnabled.length) {
     lines.push(`Detected but not enabled: ${notEnabled.join(', ')}. Suggest adding them to "stacks" in .baton/config.json if the project uses them.`);
   }
+  lines.push(...presetContextLines(config));
   const conventions = config.conventions.map((c) => join(top, c)).filter((p) => existsSync(p));
   if (conventions.length) {
     lines.push('', 'Project conventions (these override the stack guides when they conflict):');
