@@ -118,6 +118,10 @@ For the ecosystems the project uses (JS: npm, pnpm, yarn; Rust: cargo):
   JS: `npm ci`, `pnpm install --frozen-lockfile`, `yarn install --immutable` (classic:
   `--frozen-lockfile`). Rust: `cargo build --locked`, `cargo test --locked`.
 - An audit command is part of `validate`, so `baton verify` and CI run the same check.
+- The audit step blocks at high severity at PR time. The level is never lowered. For npm and
+  yarn classic, an advisory may have no patched version that `overrides` / `resolutions` can
+  reach. Then the audit step may be advisory, with a reason that names the advisory and the
+  removal condition ("drop when <package> ships a fix for GHSA-..."), which review sees.
 - An ignored advisory lives only in the ecosystem's committed ignore list (pnpm:
   `auditConfig.ignoreGhsas` in `pnpm-workspace.yaml`, GHSA IDs, the list `pnpm audit --ignore`
   writes; yarn berry: `npmAuditIgnoreAdvisories` in `.yarnrc.yml`; Rust: `deny.toml`, see the
@@ -137,6 +141,9 @@ For the ecosystems the project uses (JS: npm, pnpm, yarn; Rust: cargo):
 - New behavior and bug fixes come with tests. A bug fix starts with a test that fails.
 - Test behavior through public interfaces, not implementation details.
 - Tests are deterministic: no real clocks, random seeds or network unless the test is about them.
+- No coverage gate: no threshold and no ratchet, since a percentage rewards tests without
+  assertions. A repo that wants the report runs its tests step in the runner's coverage form,
+  with no threshold.
 
 ## Worktrees folder
 
