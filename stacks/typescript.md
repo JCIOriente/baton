@@ -48,10 +48,10 @@ Applies to all TypeScript code (frontend and backend). Project conventions overr
 - Generated code lives in one folder, listed in `structure.exclude`.
 - Tests sit beside the file and split by behavior: `<File>.<behavior>.test.ts`. Review checks
   the split by behavior. The `structure` gate checks only the size of each test file.
-- Layers import only downward, enforced by the linter. Biome: `overrides` per layer folder with
-  `noRestrictedImports` patterns. ESLint: `import/no-restricted-paths` zones, or
-  `eslint-plugin-boundaries`. Plain `no-restricted-imports` can't say "from layer X", so it
-  isn't the directional rule.
+- Layers import only downward, enforced by the linter. The default is ESLint's
+  `import/no-restricted-paths` zones (`eslint-plugin-boundaries` also works). Biome:
+  `overrides` per layer folder with `noRestrictedImports` patterns. Plain
+  `no-restricted-imports` can't say "from layer X", so it isn't the directional rule.
 - Each enforcing rule has a fixture, a recipe to copy: a file that breaks the rule, kept out of
   the normal lint run, plus a small script that lints it and fails if the linter passes. The
   script runs as its own `validate` step with `gates: ["structure"]`, beside the
@@ -98,4 +98,53 @@ guide.
 ## Lint
 
 typescript-eslint with type-aware rules (`recommendedTypeChecked`). Don't disable rules
-inline without a reason in the same comment.
+inline without a reason in the same comment. Gate tools below names the lint tool, and under
+Biome the companion for each rule it doesn't cover.
+
+## Gate tools
+
+The tool that runs each catalog gate. The decision brief (`templates/decision-brief.md`) offers
+each row's alternatives and records the pick under its `tools` key in `.baton/config.json`, as
+the tool's name in kebab-case (`prettier`, `biome`, `pnpm`). A recorded pick overrides the
+default. A row with nothing offered needs no pick, and a row a Preset also lists (`tests`,
+`e2e`, `dead-code`) is recorded in that preset entry. Commands are examples: the `validate`
+steps hold the real ones, and versions come from `baton:deps`.
+
+| Gate | `tools` key | Default | Also offered | Example command |
+|---|---|---|---|---|
+| install | `package-manager` | pnpm, frozen install | npm | `pnpm install --frozen-lockfile`, `npm ci` |
+| format | `ts-format` | Prettier | Biome | `prettier --check .` |
+| lint | `ts-lint` | ESLint with typescript-eslint type-aware rules, plus `noUnusedLocals` and `noUnusedParameters` in tsconfig. React adds `eslint-plugin-react-hooks` and `eslint-plugin-jsx-a11y` | Biome, with the companions below | `eslint . --max-warnings 0` |
+| structure | `ts-structure` | `baton structure`, plus `import/no-restricted-paths` with the fixture recipe (Layout) | Biome `noRestrictedImports` overrides | `baton structure` |
+| types | `ts-types` | `tsc --noEmit` | none | `tsc --noEmit` |
+| dead-code, unused-deps | `ts-dead-code` | knip, files and exports | none | `knip` |
+| audit | `ts-audit` | the package manager's audit at high severity | none | `pnpm audit --audit-level high`, `npm audit --audit-level=high` |
+| unit-tests, integration-tests | `ts-tests` | Vitest | `node:test`, for a package with no bundler or JSX | `vitest run` |
+| build | `ts-build` | the bundler's production build (Vite for the web frontend) | none | `vite build` |
+| e2e | `ts-e2e` | Playwright | none | `playwright test` |
+| secrets | `secrets` | gitleaks | none | `gitleaks git --no-banner --redact .` |
+
+Two repo-wide picks run no gate: `task-runner` (`package-scripts`, `just` or `make`) and
+`commit-hook` (`on` runs format and lint on staged files, or `off`).
+
+### Lint under Biome
+
+The rules the TypeScript and React guides require, checked against Biome's rule docs
+(biomejs.dev) on 2026-11-30. A nursery rule is experimental and off until enabled: keep its
+companion until Biome marks it stable.
+
+| Rule | ESLint (default) | Biome | Beside Biome |
+|---|---|---|---|
+| No floating promises | `@typescript-eslint/no-floating-promises` | `noFloatingPromises`, nursery | typescript-eslint |
+| Other type-aware rules (`no-misused-promises`, `await-thenable`, `no-unsafe-*`) | typescript-eslint `recommendedTypeChecked` | a few, nursery (`noMisusedPromises`, `useAwaitThenable`, `noUnsafeReturn`) | typescript-eslint |
+| No `any` | `@typescript-eslint/no-explicit-any` | `noExplicitAny` | none |
+| No `@ts-ignore` | `@typescript-eslint/ban-ts-comment` | `noTsIgnore` | none |
+| No non-null `!` | `@typescript-eslint/no-non-null-assertion` | `noNonNullAssertion` | none |
+| `import type` | `@typescript-eslint/consistent-type-imports` | `useImportType` | none |
+| Named exports | `import/no-default-export` | `noDefaultExport` | none |
+| No `eval`, `new Function`, string timers | `no-eval`, `no-new-func`, `no-implied-eval` | `noGlobalEval`; `noImpliedEval`, nursery | ESLint `no-new-func`, `no-implied-eval` |
+| Layers import downward | `import/no-restricted-paths` | `noRestrictedImports` overrides | none |
+| Rules of hooks, exhaustive deps | `eslint-plugin-react-hooks` | `useHookAtTopLevel`, `useExhaustiveDependencies` | none |
+| React Compiler rules (`purity`, `refs`, `immutability`, `set-state-in-render`, ...) | `eslint-plugin-react-hooks` recommended | none | `eslint-plugin-react-hooks` |
+| Accessibility | `eslint-plugin-jsx-a11y` | `a11y` group, a few rules nursery (`useControlLabel`) | none |
+| Tailwind arbitrary values (Preset, styling) | `eslint-plugin-tailwindcss` `no-arbitrary-value` | `noTailwindArbitraryValue`, nursery | `eslint-plugin-tailwindcss` |
