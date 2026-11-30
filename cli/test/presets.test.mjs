@@ -159,13 +159,13 @@ test('context prints a known preset line with guide, platforms and ADR', (t) => 
 test('context prints a custom preset with covers', (t) => {
   const lines = context(t, {
     presets: {
-      cli: { stacks: ['javascript', 'node'], choices: { runtime: 'node', tests: 'node-test' }, adr: 'docs/specs/gates.md' },
+      cli: { stacks: ['javascript', 'node'], choices: { runtime: 'node', 'cli-args': 'parseargs' }, adr: 'docs/specs/gates.md' },
       'rust-service': { choices: { runtime: 'tokio' }, adr: 'docs/adr/0007-rust.md' },
     },
   });
   const at = lines.indexOf(HEADER);
   assert.deepEqual(lines.slice(at + 1, at + 3), [
-    '- preset cli (custom, covers javascript, node): runtime node, tests node-test; ADR docs/specs/gates.md',
+    '- preset cli (custom, covers javascript, node): runtime node, cli-args parseargs; ADR docs/specs/gates.md',
     '- preset rust-service (stacks/rust.md, Preset): runtime tokio; ADR docs/adr/0007-rust.md',
   ]);
 });
@@ -197,11 +197,21 @@ test('javascript alone prints no trigger line', (t) => {
 
 // The trigger is for enabled stacks only (Goal 4: a config without a preset stack prints as
 // before), so a detected stack that isn't enabled sits beside an enabled one's trigger line.
-test('detected-only react prints both the detected line and the trigger line', (t) => {
+test("enabled react's trigger line prints after the Detected line of a detected-only node", (t) => {
   const lines = context(t, { stacks: ['typescript', 'react'] }, { 'package.json': JSON.stringify({ dependencies: { react: '19', express: '5' } }) });
   const detected = lines.findIndex((l) => /^Detected but not enabled: .*\bnode\b/.test(l));
   const at = lines.indexOf(trigger('react'));
   assert.ok(detected > 0 && at > detected, lines.join('\n'));
+  assert.equal(lines.includes(trigger('node')), false, lines.join('\n'));
+});
+
+test('a detected-only react that is not enabled prints no trigger line', (t) => {
+  const lines = context(t, { stacks: ['typescript'] }, { 'package.json': JSON.stringify({ dependencies: { react: '19' } }) });
+  assert.ok(
+    lines.some((l) => /^Detected but not enabled: .*\breact\b/.test(l)),
+    lines.join('\n'),
+  );
+  assert.equal(lines.includes(trigger('react')), false, lines.join('\n'));
 });
 
 test("one covered stack leaves the other's trigger line", (t) => {
