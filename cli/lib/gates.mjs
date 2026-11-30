@@ -1,6 +1,6 @@
 import { STATIC_GATES } from './catalog.mjs';
 
-export { applicableGates, GATES, STATIC_GATES } from './catalog.mjs';
+export { applicableGates, GATES, NEVER_ADVISORY, STATIC_GATES } from './catalog.mjs';
 
 export const STAGES = Object.freeze(['commit', 'local', 'ci']);
 export const DEFAULT_STAGES = Object.freeze(['local', 'ci']);
