@@ -27,15 +27,38 @@ disable-model-invocation: true
      command really exists. Add a `cwd` for packages:
      `{ "name": "web-test", "run": "pnpm test", "cwd": "apps/web" }`. The suggested `secrets`
      step needs [gitleaks](https://github.com/gitleaks/gitleaks). For a public repo, keep it.
-     **Keep local and CI checks identical** by giving them one entry point: put the checks in a
-     single script (`make ci`, `just ci` or a `ci` package script), have `validate` run that
-     script, and have the CI workflow run the same script. Two separate lists drift apart.
+     **One step per check, and `baton verify` is the only entry point** for the commit hook,
+     local runs and CI (ADR-0003). A recipe step (`R(name)` in the Gate tools tables) calls the
+     repo runner's recipe: `make <name>`, `just <name>` or `<bin> run <name>` (`npm`, `pnpm`,
+     `yarn`, `bun`). Secrets, install, audit, structure and publish run directly, and so do Rust
+     commands in a repo without a runner. A `make ci` that runs the same recipes may stay as a
+     convenience; `validate` never runs it in place of the steps.
      Unless `ci.enabled` is `false`, offer `${CLAUDE_PLUGIN_ROOT}/templates/ci.yml` as
      `.github/workflows/ci.yml` (replace
      `<base-branch>` with `git.baseBranch` and `{{version}}` with `version` from
      `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`; uncomment the tool-install slot for
      what `validate` needs). It runs `baton verify`, so CI uses the same entry point.
      Modules that others depend on can add their own downstream checks here.
+     After the brief, reconcile the skeleton with the recorded `tools` and `ci`:
+     - Rewrite each step a recorded tool changes, following "Suggested steps" under the Gate
+       tools table of `${CLAUDE_PLUGIN_ROOT}/stacks/<language>.md`: the merge, the runner, the
+       direct commands.
+     - With `ci.enabled: false`, set an existing `e2e` step's `stages` to `["local"]`, and for
+       doctor's `runs only in stage ci, but ci.enabled is false` finding, move the step to
+       `local` or skip its gate with a reason.
+     - Run `baton doctor` and add each step it prints after `. Suggested: ` (two steps are
+       joined by `; `). When the suggestion is `the step for gate '<g>' covers it`, add the
+       gate to that step's `gates` instead of adding a step.
+     - For a note (`. No generic command: ...`), ask the user for the command or the skip
+       reason. For `. Record tools.package-manager first.`, record it and rerun `baton doctor`.
+     - A skip takes the gate out of its step's `gates`: split a merged step first, and remove a
+       step with no gate left. A covered gate can't also be in `gates.skip`.
+     - Check that every recipe a step calls exists and does what its gate needs. The `e2e`
+       recipe runs only the smoke set, `playwright test --grep @smoke` ("Smoke set" in
+       `stacks/e2e.md`). Offer to add or fix a recipe with the Gate tools example command.
+
+     **Existing repo:** a repo with code runs each step's command once, and for each one that
+     fails follows `${CLAUDE_PLUGIN_ROOT}/templates/adoption.md`, where the user picks per gate.
    - **structure**: show `structure.maxLines` as the brief set it (500 unless the user changed
      it). The structure gate fails a file over that many lines.
    - **workflow**: phases and gates (`requireSpec`, `requireTdd`, `requireReview`,
