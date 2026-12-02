@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import * as catalog from '../lib/catalog.mjs';
 import { hasDependencies } from '../lib/detect.mjs';
-import { applicableGates, coverageFindings, DEFAULT_STAGES, GATES, normalizeStep, orderFindings, STAGES, STATIC_GATES } from '../lib/gates.mjs';
+import { applicableGates, coverageFindings, DEFAULT_STAGES, GATES, NEVER_ADVISORY, normalizeStep, orderFindings, STAGES, STATIC_GATES } from '../lib/gates.mjs';
 
 const repo = (files = {}) => {
   const root = mkdtempSync(join(tmpdir(), 'gates-'));
@@ -24,6 +25,40 @@ test('catalog order and static set', () => {
   assert.deepEqual([...STATIC_GATES], ['secrets', 'install', 'format', 'lint', 'structure', 'types', 'generated', 'dead-code', 'unused-deps', 'audit']);
   assert.deepEqual([...STAGES], ['commit', 'local', 'ci']);
   assert.deepEqual([...DEFAULT_STAGES], ['local', 'ci']);
+});
+
+test('catalog exports are re-exported from gates.mjs', () => {
+  assert.equal(GATES, catalog.GATES);
+  assert.equal(STATIC_GATES, catalog.STATIC_GATES);
+  assert.equal(NEVER_ADVISORY, catalog.NEVER_ADVISORY);
+  assert.equal(applicableGates, catalog.applicableGates);
+  assert.deepEqual([...NEVER_ADVISORY], ['secrets', 'install', 'format', 'types', 'unit-tests']);
+  assert.ok(Object.isFrozen(NEVER_ADVISORY));
+  const source = readFileSync(new URL('../lib/catalog.mjs', import.meta.url), 'utf8');
+  assert.doesNotMatch(source, /from '\.\/(gates|suggest)\.mjs'/);
+});
+
+test('CATCHES has a text for every gate', () => {
+  assert.deepEqual(catalog.CATCHES, {
+    secrets: 'committed credentials',
+    install: 'lockfile drift, a second package manager',
+    format: 'any formatting diff',
+    lint: 'lint errors, unused imports and variables, restricted imports',
+    structure: 'file over the size limit, wrong import direction, crate or package boundary',
+    types: 'type or compile errors',
+    generated: 'a committed generated file differs from a fresh run',
+    migrations: 'migrations fail on an empty database; schema and query cache disagree',
+    'dead-code': 'unused files and exports',
+    'unused-deps': 'declared but unused dependencies',
+    audit: 'known advisories, disallowed licences or sources',
+    'unit-tests': 'behavior without I/O',
+    'integration-tests': 'behavior through a real boundary (database, HTTP, IPC, the binary)',
+    build: 'production build or package',
+    budget: 'bundle size, translation count and similar numbers',
+    e2e: 'critical journeys in the real app',
+    publish: 'package dry-run, public-API break',
+  });
+  assert.ok(Object.isFrozen(catalog.CATCHES));
 });
 
 test('normalizeStep fills defaults', () => {

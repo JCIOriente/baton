@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { GATES, STAGES } from './gates.mjs';
+import { GATES, NEVER_ADVISORY, STAGES } from './gates.mjs';
 import { git, repoRoot } from './git.mjs';
 import { validatePresets } from './presets.mjs';
 import { BatonError, deepMerge, isPlainObject } from './util.mjs';
@@ -212,6 +212,11 @@ function validateGates(config) {
     if (v.blocking !== undefined && typeof v.blocking !== 'boolean') problems.push(`${at}: blocking must be a boolean`);
     if (v.blocking === false && (typeof v.reason !== 'string' || !v.reason.trim())) {
       problems.push(`${at}: reason is required when blocking is false`);
+    }
+    if (v.blocking === false && Array.isArray(v.gates)) {
+      for (const g of v.gates) {
+        if (NEVER_ADVISORY.includes(g)) problems.push(`${at}: gate '${g}' can't be advisory (secrets, install, format, types and unit-tests always block)`);
+      }
     }
     if (Array.isArray(v.gates)) {
       for (const g of v.gates) if (Object.hasOwn(skip, g)) problems.push(`${at}: gate '${g}' is both covered and skipped in gates.skip`);
