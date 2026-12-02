@@ -25,9 +25,12 @@ and 2 run before any approaches; their results are the options the user picks fr
 - Existing tools stay. A check the repo already runs and passes keeps blocking.
 
 ## 2. Run each missing gate once
-Run each missing gate once with its suggested or mapped command, and record pass or fail.
+Run each missing gate once with its suggested or mapped command, and record pass, fail or
+`not run`. The command is `doctor`'s suggestion or, when `doctor` can't run, the gate's row in
+the Gate tools table, with its level as written there. A gate is `not run` when its command can't start here (the tool, git or `baton` is
+missing or blocked), with the reason; the user runs it, or you run it once they unblock it.
 - A pass becomes a blocking step.
-- A fail goes to the user, with these options per gate:
+- A fail or a `not run` goes to the user, with these options per gate:
   - fix now;
   - baseline (step 3);
   - make the step advisory with a reason and a removal condition (never for a never-advisory
@@ -42,8 +45,25 @@ Run each missing gate once with its suggested or mapped command, and record pass
 the step when no gate is left: a gate can't be both covered and skipped
 (baton refuses a config that does both). A merged step is split first, as in the baseline table.
 
-Report the results as one table: gate, command, pass or fail, and for each fail the options with
-your lean. Then wait for the picks.
+**Send the picks message, even when no gate could run.** A gate that couldn't run is a row
+marked `not run`, never a reason to stop. Every fail or `not run` row lists all four options,
+numbered, even the ones you lean against. The message has these parts, in order:
+
+```text
+Inventory: {{existing checks and the gates they cover, kept as they are}}.
+
+| Gate | Command | First run | Options (lean first) |
+|---|---|---|---|
+| {{gate}} | `{{command}}` | pass | blocking step, no pick needed |
+| {{gate}} | `{{command}}` | fail: {{what failed}} / not run: {{why}}; run `{{command}}` once and send me the result, or unblock {{what}} and I run it | 1. fix now; 2. baseline: {{this gate's row in step 3}}; 3. advisory with a reason and a removal condition (for secrets, install, format, types, unit-tests: "not allowed"); 4. skip with `adoption pending: fails its first run (templates/adoption.md)`. Lean: {{number}}, because {{reason}} |
+
+Plan: one small adoption spec, then one task and one PR per pending gate, in catalog order
+({{gates in order}}), each replacing its `adoption pending` skip with its step.
+
+Which option for each gate? Nothing is written until you pick.
+```
+
+Then wait for the picks.
 
 ## 3. Baseline by gate
 The user picks. Nothing is raised to get green: no level lowered, no threshold loosened.
@@ -59,7 +79,9 @@ The user picks. Nothing is raised to get green: no level lowered, no threshold l
 
 ## 4. One gate per PR
 So a red gate has one cause.
-- The adoption is a small spec. Its plan has one task per pending gate, in catalog order.
+- The adoption is a small spec. Its plan has one task per pending gate, in catalog order:
+  secrets, install, format, lint, structure, types, generated, migrations, dead-code,
+  unused-deps, audit, unit-tests, integration-tests, build, budget, e2e, publish.
 - Each task replaces the gate's `adoption pending` skip with its step and config.
 - A merged step is one task, because one tool is one cause.
 
