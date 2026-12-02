@@ -43,7 +43,8 @@ claude plugin install baton@jcioriente
 Pin a release for a project by installing from a tag (see the
 [CHANGELOG](https://github.com/JCIOriente/baton/blob/main/CHANGELOG.md)).
 
-Requirements: Node >= 22, `git`, and `gh` (authenticated) for backlog commands. The suggested
+Requirements: Node >= 22, `git`, and `gh` (authenticated) for backlog commands. JS repos use npm, pnpm, yarn berry (v2+) or bun;
+yarn classic (v1) isn't supported. The suggested
 `secrets` validation step uses [gitleaks](https://github.com/gitleaks/gitleaks).
 
 ## Quick start
