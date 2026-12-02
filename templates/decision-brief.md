@@ -32,9 +32,9 @@ Every open decision for the presets in play, in this order:
 - the gate policy items, each stated with its pick:
   - **Audit.** Audit blocks every PR at high severity (`stacks/common.md`, Dependencies). Where
     Rust is in play, the only pick is the Rust audit tool (cargo-deny | cargo-audit,
-    `tools.rust-audit`). For npm and yarn classic, state the fallback: neither has an ignore
-    list, so an advisory with no patched version makes the audit step advisory, with a reason
-    and a removal condition.
+    `tools.rust-audit`). For npm, state the fallback: npm has no ignore list, so an advisory
+    with no patched version makes the audit step advisory, with a reason and a removal
+    condition.
   - **E2E**, when the `e2e` stack is enabled or the purpose (step 1) is a web or desktop UI.
     The smoke set (tests tagged `@smoke`, run by `playwright test --grep @smoke`) blocks in CI
     (in `local` without CI); the full suite runs on a schedule (#237). The pick is which
@@ -61,7 +61,7 @@ Targets: {{platforms, with the engine they imply}}. Every choice below runs ther
 Repo-wide tools ({{stacks/<language>.md}}, Gate tools):
 2. {{Concern}}: {{option}} | {{option}}. Lean: {{option}}, because {{reason}}.
 Gate policy:
-N. Audit: blocks every PR at high severity (stacks/common.md, Dependencies). {{Rust: cargo-deny | cargo-audit. Lean: ...}} {{npm, yarn classic: the advisory fallback}}
+N. Audit: blocks every PR at high severity (stacks/common.md, Dependencies). {{Rust: cargo-deny | cargo-audit. Lean: ...}} {{npm: the advisory fallback}}
 N. E2E (when in play): the @smoke set blocks in CI (local without CI), the full suite runs on a schedule. Smoke journeys: {{journeys}}. Lean: {{...}}
 N. Coverage: none | a report on the tests step ({{runner's coverage form}}). Lean: none, because a percentage rewards tests without assertions.
 N. Commit hook: on (format and lint on staged files) | off. Lean: on.

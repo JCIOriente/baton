@@ -53,7 +53,7 @@ The user picks. Nothing is raised to get green: no level lowered, no threshold l
 | format | none: one format-only commit, listed in `.git-blame-ignore-revs` |
 | structure | `baton structure --suggest-allowlist`, with the owner's approval |
 | types | strict flags turned on one at a time (`stacks/typescript.md`, Compiler) |
-| audit | the ecosystem's ignore list, each entry with a reason and a removal condition; npm and yarn classic: upgrade or overrides, else the advisory fallback (`stacks/common.md`, Dependencies) |
+| audit | the ecosystem's ignore list, each entry with a reason and a removal condition; npm: upgrade or overrides, else the advisory fallback (`stacks/common.md`, Dependencies) |
 | lint, dead-code | none until #234: fix, advisory with a reason, or skip. A merged step (Biome format and lint, clippy lint and types) is split first, because it can't be advisory: Biome into `biome format` (format) and `biome lint` (lint); Rust into `cargo check --all-targets --all-features --locked` (types) and clippy (lint only). With clippy covering `dead-code`, an advisory clippy step makes `dead-code` advisory too, and its reason says so |
 | unit-tests | none: the suite must pass. A failing baseline is reported (`baton start`), never hidden |
 
