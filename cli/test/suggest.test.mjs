@@ -122,7 +122,11 @@ test('git.baseBranch develop scans origin/develop..HEAD', () => {
 
 test('task-runner just for pnpm and for rust', () => {
   const tools = { 'task-runner': 'just' };
-  const ts = suggestFor(['install', 'format', 'lint', 'audit', 'unit-tests'], { root: pnpmReact(), config: { stacks: ['typescript'], tools }, packageManager: 'pnpm' });
+  const ts = suggestFor(['install', 'format', 'lint', 'audit', 'unit-tests'], {
+    root: pnpmReact(),
+    config: { stacks: ['typescript'], tools },
+    packageManager: 'pnpm',
+  });
   assert.deepEqual(ts.steps, [
     { name: 'install', gates: ['install'], run: 'pnpm install --frozen-lockfile' },
     { name: 'format', gates: ['format'], run: 'just format' },
@@ -130,7 +134,11 @@ test('task-runner just for pnpm and for rust', () => {
     { name: 'audit', gates: ['audit'], run: 'pnpm audit --audit-level high' },
     { name: 'tests', gates: ['unit-tests'], run: 'just tests' },
   ]);
-  const rust = suggestFor(['install', 'format', 'lint', 'types', 'audit', 'unit-tests'], { root: rustRepo(), config: { stacks: ['rust'], tools }, packageManager: null });
+  const rust = suggestFor(['install', 'format', 'lint', 'types', 'audit', 'unit-tests'], {
+    root: rustRepo(),
+    config: { stacks: ['rust'], tools },
+    packageManager: null,
+  });
   assert.deepEqual(rust.steps, [
     { name: 'install', gates: ['install'], run: 'cargo fetch --locked' },
     { name: 'format', gates: ['format'], run: 'just format' },
@@ -163,7 +171,11 @@ test('e2e stages for ci absent, enabled and disabled', () => {
 test('release.publish npm gives pack', () => {
   const npm = suggestFor(['publish'], { root: pnpmReact(), config: { release: { enabled: true, publish: ['npm'] } }, packageManager: 'npm' });
   assert.deepEqual(npm.steps, [{ name: 'pack', gates: ['publish'], run: 'npm pack --dry-run' }]);
-  const crates = suggestFor(['publish'], { root: rustRepo(), config: { stacks: ['rust'], release: { enabled: true, publish: ['crates'] } }, packageManager: null });
+  const crates = suggestFor(['publish'], {
+    root: rustRepo(),
+    config: { stacks: ['rust'], release: { enabled: true, publish: ['crates'] } },
+    packageManager: null,
+  });
   assert.deepEqual(crates.steps, [{ name: 'package', gates: ['publish'], run: 'cargo publish --dry-run' }]);
 });
 
@@ -204,10 +216,16 @@ test('postgres gives the migrations note', () => {
   const out = suggestFor(['migrations'], { root: rustRepo(), config: { stacks: ['rust', 'postgres'] }, packageManager: null });
   assert.deepEqual(out.steps, []);
   assert.deepEqual(out.notes, [
-    { gate: 'migrations', text: 'No generic command: add a step that checks migrations fail on an empty database; schema and query cache disagree, or skip it in gates.skip with a reason.' },
+    {
+      gate: 'migrations',
+      text: 'No generic command: add a step that checks migrations fail on an empty database; schema and query cache disagree, or skip it in gates.skip with a reason.',
+    },
   ]);
   assert.deepEqual(out.byGate, {
-    migrations: { steps: [], note: 'No generic command: add a step that checks migrations fail on an empty database; schema and query cache disagree, or skip it in gates.skip with a reason.' },
+    migrations: {
+      steps: [],
+      note: 'No generic command: add a step that checks migrations fail on an empty database; schema and query cache disagree, or skip it in gates.skip with a reason.',
+    },
   });
 });
 
@@ -220,9 +238,13 @@ test('package.json without a package manager gives the record note', () => {
     ['install', 'format', 'lint', 'types', 'unused-deps', 'audit', 'unit-tests'].map((gate) => ({ gate, text: PM_TEXT })),
   );
   const nested = repo({ 'web/package.json': pkg({ typescript: '5.0.0' }) });
-  assert.deepEqual(suggestFor(['format'], { root: nested, config: { stacks: ['typescript'] }, packageManager: null }).notes, [{ gate: 'format', text: PM_TEXT }]);
+  assert.deepEqual(suggestFor(['format'], { root: nested, config: { stacks: ['typescript'] }, packageManager: null }).notes, [
+    { gate: 'format', text: PM_TEXT },
+  ]);
   const none = suggestFor(['format'], { root: repo(), config: { stacks: [] }, packageManager: null });
-  assert.deepEqual(none.notes, [{ gate: 'format', text: 'No generic command: add a step that checks any formatting diff, or skip it in gates.skip with a reason.' }]);
+  assert.deepEqual(none.notes, [
+    { gate: 'format', text: 'No generic command: add a step that checks any formatting diff, or skip it in gates.skip with a reason.' },
+  ]);
 });
 
 test('rust repo with such a package.json gets no note', () => {
@@ -255,7 +277,13 @@ test('taken name gets -2', () => {
   const root = pnpmReact();
   const taken = (validate) => suggestFor(['format'], { root, config: { stacks: ['typescript'], validate }, packageManager: 'pnpm' }).steps;
   assert.deepEqual(taken([{ name: 'format', gates: ['lint'], run: 'x' }]), [{ name: 'format-2', gates: ['format'], run: 'pnpm run format' }]);
-  assert.deepEqual(taken([{ name: 'format', run: 'x' }, { name: 'format-2', run: 'y' }]), [{ name: 'format-3', gates: ['format'], run: 'pnpm run format' }]);
+  assert.deepEqual(
+    taken([
+      { name: 'format', run: 'x' },
+      { name: 'format-2', run: 'y' },
+    ]),
+    [{ name: 'format-3', gates: ['format'], run: 'pnpm run format' }],
+  );
   // An unnamed step's name is its run.
   assert.deepEqual(taken([{ run: 'format' }]), [{ name: 'format-2', gates: ['format'], run: 'pnpm run format' }]);
 });
@@ -281,7 +309,11 @@ const SAMPLES = () => [
   { root: pnpmReact(), config: { stacks: ['typescript', 'react'], tools: { 'ts-format': 'biome', 'ts-lint': 'biome' } }, packageManager: 'pnpm' },
   { root: rustRepo(), config: { stacks: ['rust'], release: { enabled: true, publish: ['crates'] } }, packageManager: null },
   { root: mixedRepo(), config: { stacks: ['rust', 'typescript', 'e2e'], ci: { enabled: false, reason: 'none' } }, packageManager: 'pnpm' },
-  { root: mixedRepo(), config: { stacks: ['rust', 'typescript'], tools: { 'ts-format': 'biome', 'ts-lint': 'biome', 'task-runner': 'just' } }, packageManager: 'pnpm' },
+  {
+    root: mixedRepo(),
+    config: { stacks: ['rust', 'typescript'], tools: { 'ts-format': 'biome', 'ts-lint': 'biome', 'task-runner': 'just' } },
+    packageManager: 'pnpm',
+  },
 ];
 
 test('no suggested step sets blocking', () => {
