@@ -27,8 +27,9 @@ and 2 run before any approaches; their results are the options the user picks fr
 ## 2. Run each missing gate once
 Run each missing gate once with its suggested or mapped command, and record pass, fail or
 `not run`. The command is `doctor`'s suggestion or, when `doctor` can't run, the gate's row in
-the Gate tools table, with its level as written there. A gate is `not run` when its command can't start here (the tool, git or `baton` is
-missing or blocked), with the reason; the user runs it, or you run it once they unblock it.
+the Gate tools table, with its level as written there. A gate is `not run` when its command
+can't start here (the tool, git or `baton` is missing or blocked), with the reason; the user
+runs it, or you run it once they unblock it.
 - A pass becomes a blocking step.
 - A fail or a `not run` goes to the user, with these options per gate:
   - fix now;
@@ -37,9 +38,12 @@ missing or blocked), with the reason; the user runs it, or you run it once they 
     gate);
   - skip with a reason.
 
-  The default offered is to skip until its adoption task, with the reason
-  `adoption pending: fails its first run (templates/adoption.md)`. Once the adoption spec
-  exists, its PR rewrites each such reason to name the spec's path.
+  The default offered is to skip until its adoption task, with the reason for its first run:
+  - a fail: `adoption pending: fails its first run (templates/adoption.md)`;
+  - a `not run`: `adoption pending: not run at adoption (<why>) (templates/adoption.md)`, or the
+    reason the user gives. Never the fail reason for a gate that didn't run.
+
+  Once the adoption spec exists, its PR rewrites each such reason to name the spec's path.
 
 **A skip takes the gate out of its step.** Remove the gate from the step's `gates`, and remove
 the step when no gate is left: a gate can't be both covered and skipped
@@ -55,7 +59,7 @@ Inventory: {{existing checks and the gates they cover, kept as they are}}.
 | Gate | Command | First run | Options (lean first) |
 |---|---|---|---|
 | {{gate}} | `{{command}}` | pass | blocking step, no pick needed |
-| {{gate}} | `{{command}}` | fail: {{what failed}} / not run: {{why}}; run `{{command}}` once and send me the result, or unblock {{what}} and I run it | 1. fix now; 2. baseline: {{this gate's row in step 3}}; 3. advisory with a reason and a removal condition (for secrets, install, format, types, unit-tests: "not allowed"); 4. skip with `adoption pending: fails its first run (templates/adoption.md)`. Lean: {{number}}, because {{reason}} |
+| {{gate}} | `{{command}}` | fail: {{what failed}} / not run: {{why}}; run `{{command}}` once and send me the result, or unblock {{what}} and I run it | 1. fix now; 2. baseline: {{this gate's row in step 3}}; 3. advisory with a reason and a removal condition (for secrets, install, format, types, unit-tests: "not allowed"); 4. skip with `adoption pending: fails its first run (templates/adoption.md)` for a fail, or `adoption pending: not run at adoption ({{why}}) (templates/adoption.md)` for a `not run`. Lean: {{number}}, because {{reason}} |
 
 Plan: one small adoption spec, then one task and one PR per pending gate, in catalog order
 ({{gates in order}}), each replacing its `adoption pending` skip with its step.
