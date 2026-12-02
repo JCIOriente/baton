@@ -94,10 +94,10 @@ export function suggestSetup({ packageManager }) {
     npm: 'npm ci',
     pnpm: 'pnpm install --frozen-lockfile',
     yarn: 'yarn install --immutable',
-    'yarn-classic': 'yarn install --frozen-lockfile',
+
     bun: 'bun install --frozen-lockfile',
   }[packageManager];
-  return [{ name: 'install', run: install }];
+  return install ? [{ name: 'install', run: install }] : [];
 }
 
 /** Suggest validation commands for the detected stacks. The user is expected to review them. */
@@ -108,8 +108,8 @@ export function suggestValidate({ stacks, packageManager }, { remote = 'origin',
     v.push({ name: 'clippy', run: 'cargo clippy --all-targets --all-features -- -D warnings', gates: ['lint', 'types'] });
     v.push({ name: 'cargo-test', run: 'cargo test --all', gates: ['unit-tests', 'integration-tests'] });
   }
-  if (packageManager) {
-    const pm = packageManager === 'npm' ? 'npm run' : packageManager === 'yarn-classic' ? 'yarn' : packageManager;
+  if (packageManager && packageManager !== 'yarn-classic') {
+    const pm = packageManager === 'npm' ? 'npm run' : packageManager;
     if (stacks.includes('typescript')) v.push({ name: 'typecheck', run: `${pm} typecheck`, gates: ['types'] });
     v.push({ name: 'lint', run: `${pm} lint`, gates: ['lint'] });
     v.push({ name: 'js-test', run: `${pm} test`, gates: ['unit-tests'] });
