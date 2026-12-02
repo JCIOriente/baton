@@ -27,8 +27,8 @@ anything left out falls back to the defaults. See
   `choices` hold libraries only. An enabled `react`, `node` or `rust` stack no entry covers
   prints a trigger line in the session context
 - `tools`: `{ "<key>": "<tool>" }`, the repo-wide tool picks, keyed as in the stack guides' Gate
-  tools tables (`ts-lint`, `rust-audit`, `package-manager`, `secrets`, ...). `package-manager` is `npm`,
-  `pnpm`, `yarn` (berry, v2+) or `bun`; yarn classic (v1) isn't supported
+  tools tables (`ts-lint`, `rust-audit`, `package-manager`, `secrets`, ...). `package-manager` is
+  `npm`, `pnpm`, `yarn` (berry, v2+) or `bun`; yarn classic (v1) isn't supported
 - `ci`: `{ enabled, reason? }`, whether the repo has CI; `reason` is required when it hasn't
 - `workflow.phases`: reorder or drop built-in phases, or add your own with
   `workflow.custom: { "<phase>": "docs/process/<phase>.md" }`

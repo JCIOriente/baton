@@ -109,8 +109,8 @@ unstated assumptions, overbuild, and change code they don't understand as a side
 - **Adding, upgrading or replacing a dependency goes through `baton:deps`. Never take a version
   from memory**, not even one the user named: it is looked up and vetted the same way.
 
-For the ecosystems the project uses (JS: npm, pnpm, yarn berry (v2+); Rust: cargo). Yarn means berry; yarn
-classic (v1) isn't supported:
+For the ecosystems the project uses (JS: npm, pnpm, yarn; Rust: cargo). Yarn means berry (v2+);
+yarn classic (v1) isn't supported:
 
 - One package manager per project directory, with one committed lockfile. A second manager's
   lockfile (a stray `package-lock.json` in a pnpm project) is removed, not ignored or left for
