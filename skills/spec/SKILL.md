@@ -64,7 +64,8 @@ never as something they agreed to.
    **Adoption:** when the user asks to adopt baton's gates or to close `baton doctor`'s gate
    gaps, read `${CLAUDE_PLUGIN_ROOT}/templates/adoption.md` and write the adoption spec from it.
    Its inventory and first runs are this step's reading; the user's pick for each failing gate
-   is the pick (Order).
+   is the pick (Order). Send its picks message even when a first run can't happen here: that
+   gate is `not run`, with the same options.
 2. **Check the scope first.** If the request spans several independent subsystems, say so
    before asking detail questions. Propose a split into sub-projects, each with its own
    spec -> plan -> implementation cycle and a build order. Then spec only the first one.
