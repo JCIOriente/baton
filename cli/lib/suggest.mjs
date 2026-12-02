@@ -40,14 +40,14 @@ export function suggestFor(gates, { root, config, packageManager }) {
   const taskRunner = config.tools?.['task-runner'];
   const ctx = { config, pm, wanted, runner: RUNNERS.includes(taskRunner) ? taskRunner : null };
 
-  // rank orders rust before ts within one gate.
+  // A stable sort keeps rust before ts within one gate.
   const candidates = [
-    ...repoWideSteps(ctx).map((s) => ({ ...s, rank: 0 })),
-    ...(hasRust ? rustSteps({ ...ctx, prefix: hasTs ? 'rust-' : '' }).map((s) => ({ ...s, rank: 1 })) : []),
-    ...(hasTs ? tsSteps({ ...ctx, prefix: hasRust ? 'ts-' : '' }).map((s) => ({ ...s, rank: 2 })) : []),
+    ...repoWideSteps(ctx),
+    ...(hasRust ? rustSteps({ ...ctx, prefix: hasTs ? 'rust-' : '' }) : []),
+    ...(hasTs ? tsSteps({ ...ctx, prefix: hasRust ? 'ts-' : '' }) : []),
   ];
   const position = (s) => GATES.indexOf(s.gates[0]);
-  candidates.sort((a, b) => position(a) - position(b) || a.rank - b.rank);
+  candidates.sort((a, b) => position(a) - position(b));
 
   const taken = new Set(existing.map((s) => s.name ?? s.run));
   const steps = candidates.map(({ name, gates: covers, stages, run }) => ({
