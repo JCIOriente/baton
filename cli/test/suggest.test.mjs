@@ -138,6 +138,12 @@ test('task-runner just for pnpm and for rust', () => {
     { name: 'audit', gates: ['audit'], run: 'cargo deny check advisories' },
     { name: 'tests', gates: ['unit-tests'], run: 'just tests' },
   ]);
+  // With both ecosystems, each calls its own prefixed recipe.
+  const mixed = suggestFor(['format'], { root: mixedRepo(), config: { stacks: ['rust', 'typescript'], tools }, packageManager: 'pnpm' });
+  assert.deepEqual(mixed.steps, [
+    { name: 'rust-format', gates: ['format'], run: 'just rust-format' },
+    { name: 'ts-format', gates: ['format'], run: 'just ts-format' },
+  ]);
   const make = suggestFor(['types'], { root: rustRepo(), config: { stacks: ['rust'], tools: { 'task-runner': 'make' } }, packageManager: null });
   assert.deepEqual(make.steps, [{ name: 'types', gates: ['types'], run: 'make types' }]);
   const scripts = suggestFor(['types'], { root: rustRepo(), config: { stacks: ['rust'], tools: { 'task-runner': 'package-scripts' } }, packageManager: null });
