@@ -43,9 +43,12 @@ disable-model-invocation: true
      - Rewrite each step a recorded tool changes, following "Suggested steps" under the Gate
        tools table of `${CLAUDE_PLUGIN_ROOT}/stacks/<language>.md`: the merge, the runner, the
        direct commands.
-     - With `ci.enabled: false`, set an existing `e2e` step's `stages` to `["local"]`.
+     - With `ci.enabled: false`, set an existing `e2e` step's `stages` to `["local"]`, and for
+       doctor's `runs only in stage ci, but ci.enabled is false` finding, move the step to
+       `local` or skip its gate with a reason.
      - Run `baton doctor` and add each step it prints after `. Suggested: ` (two steps are
-       joined by `; `).
+       joined by `; `). When the suggestion is `the step for gate '<g>' covers it`, add the
+       gate to that step's `gates` instead of adding a step.
      - For a note (`. No generic command: ...`), ask the user for the command or the skip
        reason. For `. Record tools.package-manager first.`, record it and rerun `baton doctor`.
      - A skip takes the gate out of its step's `gates`: split a merged step first, and remove a
