@@ -40,13 +40,13 @@ dependency:
   belongs to T4 alone. That file is on the structure allowlist and may only shrink.
 - `.baton/config.json` (the allowlist entry for `features.test.mjs`): T4 only.
 
-The spec and the `CONTEXT.md` terms merge with this plan's PR (#251), before any task.
-
-**Amendment, 2026-12-02 (yarn berry only).** The owner dropped yarn classic (v1) support. #252,
-#253, #254, #255 and #256 were built before it and are reworked to it before they merge; #257,
-#258 and #259 start from it. The
+The spec and the `CONTEXT.md` terms merge with this plan's PR (#251), before any task. The
 spec's Implementation status is ticked by the controller in one `docs(spec)` PR after the last
 task merges, as #248 did for spec 3a.
+
+**Amendment, 2026-12-02 (yarn berry only).** The owner dropped yarn classic (v1) support. #252
+(PR #261) and #255 (PR #262) merged before it and are unaffected. #253, #254 and #256 were built
+before it and are reworked to it before they merge. #257, #258 and #259 start from it.
 
 ### Runtime coupling (not only file ownership)
 - **The docs tasks quote names the CLI tasks produce.** The Contract section lists every one.
@@ -182,7 +182,7 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
     `'yarn-classic'`, by the Contract's yarn flavor rule. `'yarn-classic'` is a detection result
     only. The other values are unchanged.
   - Produces: `suggestSetup({ packageManager })` returns `yarn install --immutable` for `yarn`
-    and `[]` for `yarn-classic`, as for an unknown package manager.
+    and `[]` for `yarn-classic`, as for no package manager.
 - Acceptance:
   - [ ] `yarn.lock` with `.yarnrc.yml` gives `yarn`.
   - [ ] `yarn.lock` with `packageManager: "yarn@4.x"` gives `yarn`.
@@ -190,7 +190,9 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
   - [ ] `suggestSetup` gives `yarn install --immutable` for `yarn` and no step for
         `yarn-classic`. Nothing in `detect.mjs` spells a v1 command (`--frozen-lockfile` for
         yarn).
-  - [ ] `suggestValidate` is left in place for T4 to move.
+  - [ ] `suggestValidate` is left in place for T4 to move, but gives no package-manager step
+        for `yarn-classic`: only the steps that don't need it (the Rust steps and `secrets`). So
+        `baton init` on a classic repo writes no yarn step between T2's and T4's merges.
   - [ ] `baton verify` passes.
 - Tests first (`cli/test/detect.test.mjs`):
   - `yarn with .yarnrc.yml is berry`
@@ -198,6 +200,7 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
   - `yarn.lock alone is classic`
   - `yarn with packageManager yarn@1 is classic`
   - `suggestSetup gives berry's install and none for yarn-classic`
+  - `suggestValidate gives no package-manager step for yarn-classic`
 - Notes: the rule matches `skills/deps/SKILL.md:15-16`. Don't edit `features.test.mjs`
   (allowlisted; T4 owns it).
 

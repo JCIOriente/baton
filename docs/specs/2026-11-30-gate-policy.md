@@ -317,7 +317,7 @@ n/a. CLI output, templates and guides stay English.
   `'yarn-classic'` is a detection result only (Domain model).
 - `suggestSetup` gives:
   - `yarn install --immutable` for `yarn`;
-  - no step for `yarn-classic`, as for an unknown package manager.
+  - no step for `yarn-classic`, as for no package manager.
 - `suggestValidate` moves out (to `suggest.mjs`).
 
 ### Suggestions (`cli/lib/suggest.mjs`)
@@ -618,7 +618,8 @@ Gains **Never-advisory gate**, **Smoke set** and **Adoption**.
   configs are affected. An existing yarn classic config keeps its steps; `doctor`'s gap findings
   for it carry the yarn classic note.
 - The `suggestValidate` assertions in `cli/test/features.test.mjs` (around lines 48 and 832) move
-  to the new `cli/test/suggest.test.mjs`. `features.test.mjs` is on the structure allowlist, so
+  to the new `cli/test/init-cli.test.mjs`, or are dropped where `cli/test/suggest.test.mjs`
+  covers them. `features.test.mjs` is on the structure allowlist, so
   its entry is lowered to the new count in the same PR, as `baton structure` prints.
 
 ## Testing strategy
@@ -668,7 +669,8 @@ from the module under test, and each test must fail with the code it covers remo
 - `cli/test/detect.test.mjs` (new, unit; `features.test.mjs` is allowlisted and stays with the
   wiring task): `detectStacks` gives `yarn` with `.yarnrc.yml` or `packageManager: "yarn@4..."`,
   and `yarn-classic` for `yarn.lock` alone or with `packageManager: "yarn@1..."`; `suggestSetup`
-  gives `yarn install --immutable` for `yarn` and no step for `yarn-classic`.
+  gives `yarn install --immutable` for `yarn` and no step for `yarn-classic`; `suggestValidate`,
+  until it moves to `suggest.mjs`, gives no package-manager step for `yarn-classic`.
 - `cli/test/gates.test.mjs` (unit):
   - `coverageFindings` text with one suggestion, with two (a mixed repo's `ts-format` and
     `rust-format`), with a no-generic-command note, with the package-manager note, and for a
@@ -679,7 +681,7 @@ from the module under test, and each test must fail with the code it covers remo
   - the catalog re-exports from `gates.mjs` are unchanged.
 - `cli/test/verify-cli.test.mjs`: the advisory `format` fixtures move to `lint`, with the same
   assertions.
-- `baton init` in a temporary repo (black-box, in `suggest.test.mjs`):
+- `cli/test/init-cli.test.mjs` (new, black-box): `baton init` in a temporary repo:
   - the written config's `validate` is the suggested list, with `secrets` first;
   - `baton doctor` on it reports no gate gap;
   - in a yarn classic repo: no `setup` or `validate` step runs yarn, and the output ends with
