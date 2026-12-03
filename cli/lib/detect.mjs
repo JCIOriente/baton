@@ -18,7 +18,7 @@ function read(path) {
 }
 
 /** Find manifests at the root and one level down (covers simple monorepos: apps/*, crates/*). */
-function manifests(root, name) {
+export function manifests(root, name) {
   const found = [];
   if (existsSync(join(root, name))) found.push(join(root, name));
   for (const dir of ['.', 'apps', 'packages', 'crates', 'services']) {
