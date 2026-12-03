@@ -50,6 +50,9 @@ test('another ts-dead-code value gets a note, not a knip step', () => {
   const out = suggest(['dead-code', 'unused-deps'], tsRepo(), config, 'pnpm');
   assert.deepEqual(out.steps, [{ name: 'unused-deps', gates: ['unused-deps'], run: 'pnpm run unused-deps' }]);
   assert.deepEqual(out.notes, [{ gate: 'dead-code', text: DEAD_CODE_NOTE }]);
+  // Without Rust, a step covering lint isn't clippy: the note stays the generic one.
+  const linted = { ...config, validate: [{ name: 'eslint', gates: ['lint'], run: 'pnpm run eslint' }] };
+  assert.deepEqual(suggest(['lint', 'dead-code'], tsRepo(), linted, 'pnpm').notes, [{ gate: 'dead-code', text: DEAD_CODE_NOTE }]);
 });
 
 test('rust dead-code note when lint is covered', () => {
@@ -140,4 +143,24 @@ test('library path note lists candidate directories', () => {
   assert.deepEqual(empty.notes, [
     { gate: 'publish', text: "The library's own directory isn't recorded: set deployables[0].path to it (candidates: none found)." },
   ]);
+});
+
+test('release.publish keeps the registry steps for a library', () => {
+  const npm = { stacks: ['typescript'], release: { enabled: true, publish: ['npm'] }, ...library('.') };
+  assert.deepEqual(suggest(['publish'], tsRepo(), npm, 'pnpm').steps, [{ name: 'pack', gates: ['publish'], run: 'npm pack --dry-run' }]);
+  const crates = { stacks: ['rust'], release: { enabled: true, publish: ['crates'] }, ...library('.') };
+  assert.deepEqual(suggest(['publish'], rustRepo(), crates).steps, [{ name: 'package', gates: ['publish'], run: 'cargo publish --dry-run' }]);
+});
+
+test('no library publish step when publish is covered or skipped', () => {
+  const root = repo({ 'package.json': pkg(), 'Cargo.toml': CARGO, 'pnpm-lock.yaml': '' });
+  const base = { stacks: ['rust', 'typescript'], ...library('.') };
+  const covered = { ...base, validate: [{ name: 'dry-run', gates: ['publish'], run: 'make dry-run' }] };
+  const skipped = { ...base, gates: { skip: { publish: 'published by hand' } } };
+  for (const config of [covered, skipped]) {
+    const out = suggest(['publish'], root, config, 'pnpm');
+    assert.deepEqual(out.steps, []);
+    assert.deepEqual(out.notes, []);
+    assert.deepEqual(out.byGate, {});
+  }
 });
