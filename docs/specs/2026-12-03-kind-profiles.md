@@ -1,6 +1,6 @@
 # Engineering standard, kind profiles: deployables, kinds and test levels — Spec
 
-- Status: draft
+- Status: approved 2026-12-03 (Opus and Codex reviewers, under the owner's rule for autonomous runs)
 - Date: 2026-12-03
 - Owner: Arnold Gandarillas
 - Related: #137 (umbrella; this is spec 4a of its spec 4), [gates core spec](2026-11-16-gates-core.md),
@@ -329,7 +329,9 @@ Additions to the gate policy spec's rules (author's calls, agreed by both review
   its step lists (author's call). Clippy doesn't catch an unused public item of a library crate;
   the Rust guide already leaves that to review.
 - **Rust build.** `build`: `R(build)` with `cargo build --locked` as its body and fallback,
-  ordered at the `build` gate.
+  ordered at the `build` gate, whenever `build` is wanted and the repo has Rust. A repo with both
+  ecosystems (a `desktop-app`) gets both build steps, `rust-build` before `ts-build`, as for
+  every other gate.
 - **Publish for a library.** With `publish` wanted through `kind library`, the TS `pack` step
   (`npm pack --dry-run`) is suggested when a publishable `package.json` package manifest is in
   the deployable's path, and the Rust `package` step (`cargo publish --dry-run`) when a
