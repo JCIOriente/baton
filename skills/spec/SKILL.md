@@ -56,11 +56,16 @@ never as something they agreed to.
      `presets` entry covers it);
    - the work needs a preset stack (`react`, `node` as a service, `rust`) that isn't in
      `stacks`;
+   - the session context prints
+     `No recorded kind (detected <kind>: <evidence>): baton:spec and baton:init record it with the decision brief (templates/decision-brief.md).`
+     Only the kind runs then: step 1's kind question, then step 6's `deployables` record, unless
+     another trigger also holds;
    - the user asks to change a recorded choice.
 
    Its picks are a pick like the approaches (Order): nothing is recorded before them. After
    them, record in this spec's worktree (step 6) the ADR, the `presets`, `tools` and `ci`
-   entries and, for a stack that wasn't enabled, the `stacks` entry.
+   entries, the `deployables` entry and, for a stack that wasn't enabled, the `stacks` entry.
+   After a kind-only run, record only the `deployables` entry.
    **Adoption:** when the user asks to adopt baton's gates or to close `baton doctor`'s gate
    gaps, read `${CLAUDE_PLUGIN_ROOT}/templates/adoption.md` and write the adoption spec from it.
    Its inventory and first runs are this step's reading; the user's pick for each failing gate

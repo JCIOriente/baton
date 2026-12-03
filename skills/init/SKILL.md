@@ -18,9 +18,13 @@ disable-model-invocation: true
      `common` baseline always loads.
    - **decision brief**: for the enabled preset stacks (`react`, `node`, `rust`), run the brief
      from `${CLAUDE_PLUGIN_ROOT}/templates/decision-brief.md`, one message for all of them, and
-     record the picks as it says. The skeleton `baton init` wrote in step 2 (detected stacks,
-     suggested commands) is scaffolding for this review, not a recorded choice. **Write
-     `presets`, `tools` and `ci` only after the user picks, and commit nothing before step 9.**
+     record the picks as it says. With no preset stack, run only step 1's kind question and
+     step 6's `deployables` record. When `baton init` detected a kind, it printed
+     `Kind: <kind> (<evidence>). The decision brief confirms it.` and the brief confirms or
+     changes it; with none detected, ask the question with "detection now: none". The skeleton
+     `baton init` wrote in step 2 (detected stacks, suggested commands) is scaffolding for this
+     review, not a recorded choice. **Write `presets`, `tools`, `ci` and `deployables` only
+     after the user picks, and commit nothing before step 9.**
    - **setup**: commands for every new task worktree, e.g. dependency install. Add a `cwd` for
      monorepo packages.
    - **validate**: commands that must pass before a PR, in order, fastest first. Make sure every
@@ -53,6 +57,9 @@ disable-model-invocation: true
        reason. For `. Record tools.package-manager first.`, record it and rerun `baton doctor`.
      - A skip takes the gate out of its step's `gates`: split a merged step first, and remove a
        step with no gate left. A covered gate can't also be in `gates.skip`.
+     - After a changed kind, rerun `baton doctor` and handle its new gate gaps as above.
+     - Check that a `tests` step listing `integration-tests` runs that suite, not only the unit
+       tests.
      - Check that every recipe a step calls exists and does what its gate needs. The `e2e`
        recipe runs only the smoke set, `playwright test --grep @smoke` ("Smoke set" in
        `stacks/e2e.md`). Offer to add or fix a recipe with the Gate tools example command.
