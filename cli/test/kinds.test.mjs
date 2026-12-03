@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -57,7 +57,12 @@ test('validateDeployables reports each problem by its exact text', () => {
   assert.deepEqual(one({ path: '.', kind: 'website' }), [
     "deployables[0].kind: unknown kind 'website' (known: web-app, node-service, rust-service, desktop-app, library, cli)",
   ]);
-  for (const path of ['..', '/abs', './x', 'x/', 'a//b', 'a/./b', 'a\\b', '', 'a/..', 7]) {
+  assert.deepEqual(one({ path: '.', kind: 'cli', 'Bad\nKey': 1 }), ['deployables[0]."Bad\\nKey": unknown key (known: path, kind)']);
+  const known = '(known: web-app, node-service, rust-service, desktop-app, library, cli)';
+  assert.deepEqual(one({ path: '.', kind: { toString: 1 } }), [`deployables[0].kind: unknown kind {"toString":1} ${known}`]);
+  assert.deepEqual(one({ path: '.', kind: 'cli\nforged' }), [`deployables[0].kind: unknown kind "cli\\nforged" ${known}`]);
+  assert.deepEqual(one({ path: '.', kind: ['cli'] }), [`deployables[0].kind: unknown kind ["cli"] ${known}`]);
+  for (const path of ['..', '/abs', './x', 'x/', 'a//b', 'a/./b', 'a\\b', '', 'a/..', 7, 'a\nb', 'tab\there', 'del\x7f']) {
     assert.deepEqual(one({ path, kind: 'cli' }), [PATH_PROBLEM], `path ${JSON.stringify(path)}`);
   }
 });
@@ -90,6 +95,16 @@ test('detectKind picks the first matching rule', () => {
     [{ 'Cargo.toml': '[package]\nname = "s"\n[dependencies]\npoem = "3"\n' }, 'rust-service', 'poem found'],
     [{ 'Cargo.toml': '[package]\nname = "s"\n[dependencies]\nrocket = "0.5"\naxum = "0.8"\n' }, 'rust-service', 'axum found'],
     [{ 'package.json': { dependencies: { hono: '4', fastify: '5' } } }, 'node-service', 'fastify found'],
+    [{ 'Cargo.toml': '[package]\nname = "s"\n[dependencies]\nactix-web = "4"\n' }, 'rust-service', 'actix-web found'],
+    [{ 'package.json': { dependencies: { express: '5' } } }, 'node-service', 'express found'],
+    [{ 'package.json': { dependencies: { '@nestjs/core': '11' } } }, 'node-service', '@nestjs/core found'],
+    [{ 'package.json': { dependencies: { react: '19' } }, 'Cargo.toml': '[package]\nname = "s"\n[dependencies]\naxum = "0.8"\n' }, 'web-app', 'react found'],
+    [
+      { 'package.json': { dependencies: { express: '5' } }, 'Cargo.toml': '[package]\nname = "s"\n[dependencies]\naxum = "0.8"\n' },
+      'rust-service',
+      'axum found',
+    ],
+    [{ 'package.json': { bin: { s: 'server.mjs' }, dependencies: { express: '5' } } }, 'node-service', 'express found'],
     [{ 'package.json': { name: 'tool', bin: { tool: 'cli.mjs' } } }, 'cli', 'binary target found'],
     [{ 'Cargo.toml': '[package]\nname = "t"\n\n[[bin]]\nname = "t"\npath = "src/bin.rs"\n' }, 'cli', 'binary target found'],
     [
@@ -154,6 +169,24 @@ test('deployablePathFinding flags a missing path and a symlink out of the repo',
   assert.equal(finding('apps/api'), "deployables[0].path 'apps/api' is not a directory in this repo");
   assert.equal(finding('file.txt'), "deployables[0].path 'file.txt' is not a directory in this repo");
   assert.equal(finding('escape'), "deployables[0].path 'escape' is not a directory in this repo");
+  symlinkSync(`${root}-x`, join(root, 'sibling'));
+  mkdirSync(`${root}-x`);
+  assert.equal(finding('sibling'), "deployables[0].path 'sibling' is not a directory in this repo");
+  symlinkSync(join(root, 'loop'), join(root, 'loop'));
+  assert.equal(finding('loop'), "deployables[0].path 'loop' is not a directory in this repo");
+  assert.equal(finding('file.txt/x'), "deployables[0].path 'file.txt/x' is not a directory in this repo");
   assert.equal(deployablePathFinding({ root, config: {} }), null);
   assert.equal(deployablePathFinding({ root, config: { deployables: [] } }), null);
+});
+
+test('deployablePathFinding rethrows an error other than a missing path', { skip: process.getuid?.() === 0 }, () => {
+  const root = repo({ 'locked/web/index.ts': '' });
+  chmodSync(join(root, 'locked'), 0o000);
+  try {
+    assert.throws(() => deployablePathFinding({ root, config: { deployables: [{ path: 'locked/web', kind: 'web-app' }] } }), {
+      code: 'EACCES',
+    });
+  } finally {
+    chmodSync(join(root, 'locked'), 0o755);
+  }
 });

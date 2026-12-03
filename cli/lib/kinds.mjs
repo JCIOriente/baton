@@ -1,8 +1,8 @@
 // Deployables and their kinds (#137 spec 4a): the `deployables` key of .baton/config.json, kind
 // detection, the library manifest checks and the session-context lines.
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { existsSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
-import { manifests } from './detect.mjs';
+import { manifests, read, readJson } from './detect.mjs';
 
 export const KINDS = Object.freeze(['web-app', 'node-service', 'rust-service', 'desktop-app', 'library', 'cli']);
 
@@ -14,8 +14,13 @@ const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArr
 // A key that isn't kebab-case is shown quoted, so a control character in it can't break the line.
 const show = (key) => (KEBAB.test(key) ? key : JSON.stringify(key));
 
+// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what it rejects.
+const CONTROL = /[\x00-\x1f\x7f]/;
+
 const validPath = (path) =>
-  typeof path === 'string' && (path === '.' || (!path.includes('\\') && path.split('/').every((s) => s !== '' && s !== '.' && s !== '..')));
+  typeof path === 'string' &&
+  !CONTROL.test(path) &&
+  (path === '.' || (!path.includes('\\') && path.split('/').every((s) => s !== '' && s !== '.' && s !== '..')));
 
 /** Problems in `deployables`, each as `deployables...`. Absent or `[]` is not a problem. */
 export function validateDeployables(config) {
@@ -35,26 +40,12 @@ export function validateDeployables(config) {
   }
   for (const key of ENTRY_KEYS) if (!Object.hasOwn(entry, key)) problems.push(`${at}.${key}: required`);
   if (Object.hasOwn(entry, 'kind') && !KINDS.includes(entry.kind)) {
-    problems.push(`${at}.kind: unknown kind '${entry.kind}' (known: ${KINDS.join(', ')})`);
+    // Anything but a kebab-case string is shown as JSON: a newline or an object can't break or crash the line.
+    const kind = typeof entry.kind === 'string' && KEBAB.test(entry.kind) ? `'${entry.kind}'` : JSON.stringify(entry.kind);
+    problems.push(`${at}.kind: unknown kind ${kind} (known: ${KINDS.join(', ')})`);
   }
   if (Object.hasOwn(entry, 'path') && !validPath(entry.path)) problems.push(`${at}.path: ${PATH_PROBLEM}`);
   return problems;
-}
-
-function readJson(path) {
-  try {
-    return JSON.parse(readFileSync(path, 'utf8'));
-  } catch {
-    return null;
-  }
-}
-
-function read(path) {
-  try {
-    return readFileSync(path, 'utf8');
-  } catch {
-    return '';
-  }
 }
 
 const npmDeps = (pkg) => ({ ...pkg?.dependencies, ...pkg?.devDependencies });
@@ -79,6 +70,7 @@ const SERVICE_PACKAGES = ['express', 'fastify', 'hono', '@nestjs/core'];
 
 /** The kind the manifests suggest, by the spec's Detection order, or null with no manifest. */
 export function detectKind(root) {
+  // An unparseable package.json counts as one with no dependencies, as detectStacks reads it.
   const pkgs = manifests(root, 'package.json').map((p) => readJson(p) ?? {});
   const cargos = manifests(root, 'Cargo.toml').map((p) => ({ path: p, text: read(p) }));
   if (pkgs.length === 0 && cargos.length === 0) return null;
@@ -104,6 +96,7 @@ export function libraryManifests(root, path) {
   let npm = 'none';
   if (existsSync(join(dir, 'package.json'))) {
     const pkg = readJson(join(dir, 'package.json'));
+    // An unparseable package.json counts as publishable, which keeps the publish gate applicable.
     if (!isNpmWorkspaceRoot(pkg)) npm = pkg?.private === true ? 'private' : 'publishable';
   }
   let cargo = 'none';
@@ -154,7 +147,8 @@ export function deployablePathFinding({ root, config }) {
     const real = realpathSync(join(root, path));
     if (real !== top && !real.startsWith(top + sep)) return finding;
     return statSync(real).isDirectory() ? null : finding;
-  } catch {
-    return finding;
+  } catch (err) {
+    if (['ENOENT', 'ENOTDIR', 'ELOOP'].includes(err.code)) return finding;
+    throw err;
   }
 }
