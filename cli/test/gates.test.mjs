@@ -126,12 +126,123 @@ test('applicableGates: release.publish non-empty adds publish', () => {
   assert.ok(r.every((g) => g.why));
 });
 
-test('applicableGates: never-applicable gates are never returned', () => {
+test("applicableGates: without a kind or openapi, generated, dead-code, integration-tests and budget don't apply", () => {
   const all = names(repo({ 'package.json': '{"dependencies":{"a":"1"}}' }), {
     stacks: ['typescript', 'react', 'postgres', 'e2e'],
     release: { publish: ['npm'] },
   });
   for (const g of ['generated', 'dead-code', 'integration-tests', 'budget']) assert.ok(!all.includes(g), g);
+});
+
+const kind = (k, path = '.') => ({ deployables: [{ path, kind: k }] });
+const rows = (root, config = {}) => applicableGates({ root, config: { stacks: [], release: { publish: [] }, ...config } });
+
+test("applicableGates adds each kind's gates", () => {
+  const expected = {
+    'web-app': ['secrets', 'format', 'lint', 'structure', 'dead-code', 'unit-tests', 'integration-tests', 'build', 'e2e'],
+    'node-service': ['secrets', 'format', 'lint', 'structure', 'dead-code', 'unit-tests', 'integration-tests'],
+    'rust-service': ['secrets', 'format', 'lint', 'structure', 'dead-code', 'unit-tests', 'integration-tests'],
+    'desktop-app': ['secrets', 'format', 'lint', 'structure', 'dead-code', 'unit-tests', 'integration-tests', 'build', 'e2e'],
+    library: ['secrets', 'format', 'lint', 'structure', 'dead-code', 'unit-tests', 'publish'],
+    cli: ['secrets', 'format', 'lint', 'structure', 'dead-code', 'unit-tests', 'integration-tests'],
+  };
+  for (const [k, gates] of Object.entries(expected)) assert.deepEqual(names(repo(), kind(k)), gates, k);
+  assert.deepEqual(
+    rows(repo(), kind('web-app')).filter((g) => g.why !== 'always'),
+    [
+      { gate: 'dead-code', why: 'kind web-app' },
+      { gate: 'integration-tests', why: 'kind web-app' },
+      { gate: 'build', why: 'kind web-app' },
+      { gate: 'e2e', why: 'kind web-app' },
+    ],
+  );
+  assert.deepEqual(
+    rows(repo(), kind('library')).find((g) => g.gate === 'publish'),
+    { gate: 'publish', why: 'kind library' },
+  );
+  // A gate that already applied keeps today's why.
+  const today = rows(repo(), { ...kind('web-app'), stacks: ['react', 'e2e'] }).filter((g) => ['build', 'e2e'].includes(g.gate));
+  assert.deepEqual(today, [
+    { gate: 'build', why: 'stack react enabled' },
+    { gate: 'e2e', why: 'stack e2e enabled' },
+  ]);
+  assert.deepEqual(
+    rows(repo(), { ...kind('library'), release: { publish: ['npm'] } }).find((g) => g.gate === 'publish'),
+    { gate: 'publish', why: 'release.publish is set' },
+  );
+  // budget never applies by kind.
+  for (const k of Object.keys(expected)) assert.ok(!names(repo(), { ...kind(k), stacks: ['typescript', 'react', 'e2e', 'openapi'] }).includes('budget'), k);
+});
+
+test('build applies to a library only with typescript or rust', () => {
+  for (const k of ['library', 'cli']) {
+    for (const stack of ['typescript', 'rust', 'rust-tokio-postgres']) {
+      assert.deepEqual(
+        rows(repo(), { ...kind(k), stacks: [stack] }).find((g) => g.gate === 'build'),
+        { gate: 'build', why: `kind ${k}` },
+        `${k} ${stack}`,
+      );
+    }
+    for (const stacks of [[], ['javascript'], ['node']]) assert.ok(!names(repo(), { ...kind(k), stacks }).includes('build'), `${k} ${stacks}`);
+  }
+});
+
+test('publish skips a private library', () => {
+  const root = repo({
+    'npm-private/package.json': '{"name":"a","private":true}',
+    'cargo-private/Cargo.toml': '[package]\nname = "a"\npublish = false\n',
+    'npm-public/package.json': '{"name":"a"}',
+    'cargo-public/Cargo.toml': '[package]\nname = "a"\n',
+  });
+  const PRIVATE = ['secrets', 'install', 'format', 'lint', 'structure', 'dead-code', 'unused-deps', 'audit', 'unit-tests'];
+  assert.deepEqual(names(root, kind('library', 'npm-private')), PRIVATE);
+  assert.deepEqual(names(root, kind('library', 'cargo-private')), PRIVATE);
+  assert.deepEqual(names(root, kind('library', 'npm-public')), [...PRIVATE, 'publish']);
+  assert.deepEqual(names(root, kind('library', 'cargo-public')), [...PRIVATE, 'publish']);
+  // release.publish still applies it, with today's why.
+  assert.deepEqual(
+    rows(root, { ...kind('library', 'npm-private'), release: { publish: ['npm'] } }).find((g) => g.gate === 'publish'),
+    { gate: 'publish', why: 'release.publish is set' },
+  );
+});
+
+test('generated applies with the openapi stack and no kind', () => {
+  assert.deepEqual(rows(repo(), { stacks: ['openapi'] }), [
+    { gate: 'secrets', why: 'always' },
+    { gate: 'format', why: 'always' },
+    { gate: 'lint', why: 'always' },
+    { gate: 'structure', why: 'always' },
+    { gate: 'generated', why: 'stack openapi enabled' },
+    { gate: 'unit-tests', why: 'always' },
+  ]);
+  assert.deepEqual(
+    rows(repo(), { ...kind('node-service'), stacks: ['openapi'] }).find((g) => g.gate === 'generated'),
+    { gate: 'generated', why: 'stack openapi enabled' },
+  );
+});
+
+test("a config without deployables keeps today's gates", () => {
+  const root = repo({ 'package.json': '{"dependencies":{"a":"1"}}' });
+  const config = { stacks: ['typescript', 'react', 'postgres', 'e2e', 'openapi'], release: { publish: ['npm'] } };
+  const expected = [
+    { gate: 'secrets', why: 'always' },
+    { gate: 'install', why: 'a package.json with dependencies or a Cargo.toml exists' },
+    { gate: 'format', why: 'always' },
+    { gate: 'lint', why: 'always' },
+    { gate: 'structure', why: 'always' },
+    { gate: 'types', why: 'stack typescript enabled' },
+    { gate: 'generated', why: 'stack openapi enabled' },
+    { gate: 'migrations', why: 'stack postgres enabled' },
+    { gate: 'unused-deps', why: 'a package.json with dependencies or a Cargo.toml exists' },
+    { gate: 'audit', why: 'a package.json with dependencies or a Cargo.toml exists' },
+    { gate: 'unit-tests', why: 'always' },
+    { gate: 'build', why: 'stack react enabled' },
+    { gate: 'e2e', why: 'stack e2e enabled' },
+    { gate: 'publish', why: 'release.publish is set' },
+  ];
+  assert.deepEqual(applicableGates({ root, config }), expected);
+  assert.deepEqual(applicableGates({ root, config: { ...config, deployables: [] } }), expected);
+  assert.deepEqual(names(repo(), { deployables: [] }), BASE);
 });
 
 const GAP = "but no step covers it and gates.skip doesn't list it";
