@@ -18,11 +18,13 @@ disable-model-invocation: true
      `common` baseline always loads.
    - **decision brief**: for the enabled preset stacks (`react`, `node`, `rust`), run the brief
      from `${CLAUDE_PLUGIN_ROOT}/templates/decision-brief.md`, one message for all of them, and
-     record the picks as it says. With no preset stack, still ask step 1's kind question:
-     `baton init` printed `Kind: <kind> (<evidence>). The decision brief confirms it.` and the
-     brief confirms or changes it. The skeleton `baton init` wrote in step 2 (detected stacks,
-     suggested commands) is scaffolding for this review, not a recorded choice. **Write
-     `presets`, `tools`, `ci` and `deployables` only after the user picks, and commit nothing before step 9.**
+     record the picks as it says. With no preset stack, run only step 1's kind question and
+     step 6's `deployables` record. When `baton init` detected a kind, it printed
+     `Kind: <kind> (<evidence>). The decision brief confirms it.` and the brief confirms or
+     changes it; with none detected, ask the question with "detection now: none". The skeleton
+     `baton init` wrote in step 2 (detected stacks, suggested commands) is scaffolding for this
+     review, not a recorded choice. **Write `presets`, `tools`, `ci` and `deployables` only
+     after the user picks, and commit nothing before step 9.**
    - **setup**: commands for every new task worktree, e.g. dependency install. Add a `cwd` for
      monorepo packages.
    - **validate**: commands that must pass before a PR, in order, fastest first. Make sure every
