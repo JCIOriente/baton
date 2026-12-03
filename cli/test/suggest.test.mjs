@@ -346,3 +346,54 @@ test('no suggestion spells a v1 command, and suggest.mjs imports nothing from ga
     for (const s of steps) assert.doesNotMatch(s.run, /yarn install --frozen-lockfile|yarn audit/);
   }
 });
+
+test('clippy lists types only when types is wanted', () => {
+  const skipped = { stacks: ['rust'], gates: { skip: { types: 'checked elsewhere' } } };
+  assert.deepEqual(suggestFor(['lint', 'types'], { root: rustRepo(), config: skipped, packageManager: null }).steps, [{ name: 'lint', gates: ['lint'], run: CLIPPY }]);
+  const covered = { stacks: ['rust'], validate: [{ name: 'check', gates: ['types'], run: 'cargo check' }] };
+  assert.deepEqual(suggestFor(['lint', 'types'], { root: rustRepo(), config: covered, packageManager: null }).steps, [{ name: 'lint', gates: ['lint'], run: CLIPPY }]);
+});
+
+test('each ecosystem publishes only to its own registry', () => {
+  const config = (publish) => ({ stacks: ['rust', 'typescript'], release: { enabled: true, publish } });
+  const steps = (publish) => suggestFor(['publish'], { root: mixedRepo(), config: config(publish), packageManager: 'pnpm' }).steps;
+  assert.deepEqual(steps(['crates']), [{ name: 'rust-package', gates: ['publish'], run: 'cargo publish --dry-run' }]);
+  assert.deepEqual(steps(['npm']), [{ name: 'ts-pack', gates: ['publish'], run: 'npm pack --dry-run' }]);
+});
+
+test('the ts types step needs stack typescript', () => {
+  const out = suggestFor(['types'], { root: mixedRepo(), config: { stacks: ['rust', 'javascript'] }, packageManager: 'pnpm' });
+  assert.deepEqual(out.byGate.types, { steps: [{ name: 'rust-types', gates: ['types'], run: 'cargo check --all-targets --all-features --locked' }] });
+});
+
+test('npm and bun install and audit commands', () => {
+  const steps = (packageManager) => suggestFor(['install', 'audit'], { root: pnpmReact(), config: { stacks: ['typescript'] }, packageManager }).steps;
+  assert.deepEqual(steps('npm'), [
+    { name: 'install', gates: ['install'], run: 'npm ci' },
+    { name: 'audit', gates: ['audit'], run: 'npm audit --audit-level=high' },
+  ]);
+  assert.deepEqual(steps('bun'), [
+    { name: 'install', gates: ['install'], run: 'bun install --frozen-lockfile' },
+    { name: 'audit', gates: ['audit'], run: 'bun audit --audit-level=high' },
+  ]);
+});
+
+test('stack rust-tokio-postgres gives the Rust steps', () => {
+  const out = suggestFor(['format'], { root: rustRepo(), config: { stacks: ['rust-tokio-postgres', 'postgres'] }, packageManager: null });
+  assert.deepEqual(out.steps, [{ name: 'format', gates: ['format'], run: 'cargo fmt --all -- --check' }]);
+});
+
+test('suggestValidate ignores existing validate steps', () => {
+  const config = { stacks: ['typescript', 'react'], validate: [{ name: 'lint', gates: ['format', 'lint'], run: 'make lint' }] };
+  assert.deepEqual(suggestValidate({ root: pnpmReact(), config, packageManager: 'pnpm' }), NUTSHELL);
+});
+
+test('an unknown recorded package manager gives the record note', () => {
+  const config = { stacks: ['typescript'], tools: { 'package-manager': 'pnmp' } };
+  const out = suggestFor(['secrets', 'install', 'format'], { root: pnpmReact(), config, packageManager: 'pnpm' });
+  assert.deepEqual(out.steps, [SECRETS]);
+  assert.deepEqual(out.notes, [
+    { gate: 'install', text: PM_TEXT },
+    { gate: 'format', text: PM_TEXT },
+  ]);
+});

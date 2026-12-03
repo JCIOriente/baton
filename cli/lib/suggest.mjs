@@ -34,7 +34,9 @@ export function suggestFor(gates, { root, config, packageManager }) {
   const covered = new Set(existing.flatMap((s) => s.gates ?? []));
   const wanted = new Set(gates.filter((g) => !Object.hasOwn(skip, g) && !covered.has(g)));
 
-  const pm = config.tools?.['package-manager'] ?? packageManager;
+  const recorded = config.tools?.['package-manager'] ?? packageManager;
+  // An unrecognised recorded value (a typo) counts as none, so the note asks to record it.
+  const pm = [...PACKAGE_MANAGERS, 'yarn-classic'].includes(recorded) ? recorded : null;
   const hasTs = PACKAGE_MANAGERS.includes(pm);
   const hasRust = (config.stacks ?? []).some((s) => RUST_STACKS.includes(s));
   const taskRunner = config.tools?.['task-runner'];
