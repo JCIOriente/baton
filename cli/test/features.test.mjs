@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { classify, questions } from '../../hooks/fact-gate.mjs';
 import { DEFAULT_CONFIG, PUBLISH_TARGETS, reviewersFor } from '../lib/config.mjs';
-import { detectStacks, suggestSetup, suggestValidate } from '../lib/detect.mjs';
+import { detectStacks, suggestSetup } from '../lib/detect.mjs';
 import { PUBLISH_STEP_NAMES, releaseFindings, unblockable } from '../lib/tasks.mjs';
 import { deepMerge } from '../lib/util.mjs';
 
@@ -45,9 +45,6 @@ test('detectStacks: monorepo with React app, Rust API on tokio-postgres, Playwri
   assert.ok(!d.stacks.includes('javascript'));
   assert.equal(d.packageManager, 'pnpm');
   assert.deepEqual(suggestSetup(d), [{ name: 'install', run: 'pnpm install --frozen-lockfile' }]);
-  const v = suggestValidate(d, { remote: 'origin', baseBranch: 'develop' });
-  assert.equal(new Set(v.map((x) => x.name)).size, v.length, 'validation step names are unique');
-  assert.match(v.at(-1).run, /origin\/develop\.\.HEAD/);
 });
 
 test('fact gate: classifies targets and always asks for the user instruction', () => {
@@ -666,12 +663,13 @@ test('doctor lists applicable gates no step covers', async (t) => {
   const { status, findings } = doctor();
   assert.equal(status, 1);
   const deps = 'a package.json with dependencies or a Cargo.toml exists';
-  const uncovered = (gate, why) => `gate '${gate}' applies (${why}) but no step covers it and gates.skip doesn't list it`;
+  const pm = '. Record tools.package-manager first.';
+  const uncovered = (gate, why, tail = pm) => `gate '${gate}' applies (${why}) but no step covers it and gates.skip doesn't list it${tail}`;
   assert.deepEqual(kindMessages(findings, 'gates'), [
     uncovered('install', deps),
     uncovered('format', 'always'),
     uncovered('lint', 'always'),
-    uncovered('structure', 'always'),
+    uncovered('structure', 'always', '. Suggested: {"name":"structure","gates":["structure"],"run":"baton structure"}'),
     uncovered('unused-deps', deps),
     uncovered('audit', deps),
     uncovered('unit-tests', 'always'),
@@ -679,7 +677,7 @@ test('doctor lists applicable gates no step covers', async (t) => {
 });
 
 test('doctor reports the structure gap until a step covers it', async (t) => {
-  const gap = "gate 'structure' applies (always) but no step covers it and gates.skip doesn't list it";
+  const gap = `gate 'structure' applies (always) but no step covers it and gates.skip doesn't list it. Suggested: {"name":"structure","gates":["structure"],"run":"baton structure"}`;
   const base = [{ name: 'check', run: 'true', gates: ['secrets', 'format', 'lint', 'unit-tests'] }];
   const { doctor } = await gatesRepo(t, { validate: base });
   assert.deepEqual(kindMessages(doctor().findings, 'gates'), [gap]);
@@ -826,19 +824,6 @@ test('context prints gates, non-default stages and advisory reasons', async (t) 
     '- api-break [publish] (ci): `just api-check` advisory: needs a published baseline first',
     '- make ci: `make ci`',
   ]);
-});
-
-test('init suggestions carry gates', () => {
-  const v = suggestValidate({ stacks: ['rust', 'typescript'], packageManager: 'pnpm' });
-  assert.deepEqual(Object.fromEntries(v.map((s) => [s.name, s.gates])), {
-    fmt: ['format'],
-    clippy: ['lint', 'types'],
-    'cargo-test': ['unit-tests', 'integration-tests'],
-    typecheck: ['types'],
-    lint: ['lint'],
-    'js-test': ['unit-tests'],
-    secrets: ['secrets'],
-  });
 });
 
 test('hooks install names both scripts in its instructions', async (t) => {
