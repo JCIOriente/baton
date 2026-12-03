@@ -1,6 +1,7 @@
 {
   "project": "baton",
   "stacks": ["javascript", "node"],
+  "deployables": [{ "path": ".", "kind": "cli" }],
   "presets": {
     "cli": { "stacks": ["javascript", "node"], "choices": { "runtime": "node" }, "adr": "docs/specs/2026-11-16-gates-core.md" }
   },
@@ -41,6 +42,7 @@
   ],
   "gates": {
     "skip": {
+      "dead-code": "adoption pending: knip would be a new dependency, the owner's call (#283)",
       "unused-deps": "one devDependency (Biome), used by the lint step"
     }
   },
