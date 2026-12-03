@@ -51,6 +51,7 @@ Schema changes, backfills, compatibility.
 
 ## Testing strategy
 What proves this works: unit, integration (real DB), e2e. Includes permission-denial cases.
+Name the level (unit, integration, e2e, as defined in the common guide's Tests) that proves each acceptance criterion.
 
 ## Decisions
 ADRs created or relied on (docs/adr/...), and new terms added to CONTEXT.md.
