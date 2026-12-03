@@ -25,6 +25,9 @@ Requirements: Node >= 22, [Claude Code](https://code.claude.com), [gitleaks](htt
   `claude plugin eval . --scaffold --trust-plugin --ablation none --runs 1 --case <name>`.
   When baton picks the wrong skill in a real repo, add that prompt as a case.
 - Guides hold no project-specific rules.
+- Guides, templates and reviewer briefs name no baton issue or PR number (`#237`): they ship
+  to user repos, where that number points to the user's own tracker. Say what the rule is, not
+  which baton issue owns it.
 
 ## Adapting content from other projects
 
