@@ -1,10 +1,12 @@
 # Decision brief
 
-The brief that records a repo's stack and tool choices (`presets`, `tools` and `ci` in
-`.baton/config.json`). `baton:init` runs it after the stacks topic. `baton:spec` runs it before
+The brief that records a repo's stack and tool choices and its kind (`presets`, `tools`, `ci`
+and `deployables` in `.baton/config.json`). `baton:init` runs it after the stacks topic. `baton:spec` runs it before
 its own approaches when the session context prints
 `No recorded preset for stack <stack>: ...` for a stack the work needs, when the work needs a
-preset stack (`react`, `node` as a service, `rust`) that isn't enabled, or when the user asks to
+preset stack (`react`, `node` as a service, `rust`) that isn't enabled, when the session context prints
+`No recorded kind (detected <kind>: <evidence>): ...` (then only step 1's kind question and the
+`deployables` record of step 6 run, unless another trigger also holds), or when the user asks to
 change a recorded choice. The presets are the "Preset" sections of
 `${CLAUDE_PLUGIN_ROOT}/stacks/react.md` (`web-frontend`), `${CLAUDE_PLUGIN_ROOT}/stacks/node.md`
 (`node-service`) and `${CLAUDE_PLUGIN_ROOT}/stacks/rust.md` (`rust-service`); the tool rows are
@@ -20,6 +22,17 @@ until the user has picked (step 6).
 Ask what the stack is for: a service, a web UI, a desktop UI, a CLI, a library. That answer
 picks the preset. A `node` stack that isn't a service, or any stack no preset fits, gets a custom
 preset: its brief offers only the Gate tools rows and records the repo's existing tools as kept.
+
+The same question settles the kind (`web-app`, `node-service`, `rust-service`, `desktop-app`,
+`library`, `cli`), and step 3's message doesn't ask it again. State the recorded kind, if any, and
+what detection finds now, separately ("recorded: web-app; detection now: react found -> web-app"),
+and ask the user to confirm or change it. Without a recorded kind, the purpose answer maps to one
+of the six; "none of these" records `"deployables": []`. A recorded kind is never changed unless
+the user asks.
+
+The kind and the preset are separate records: the purpose answer picks the kind, and, for a
+preset stack, the preset as today. Their names differ on purpose: a `web-app` uses the
+`web-frontend` preset, and a `desktop-app` uses `web-frontend` and `rust-service`.
 
 ## 2. Target platforms
 Ask for the OS versions, browsers and WebView engines it must run on, alone in its message,
@@ -92,6 +105,8 @@ Record, in the worktree of the spec or init that ran the brief:
   under its Gate tools key (`ts-tests`, `rust-tests`, `ts-lint`, unprefixed `secrets`), never in
   a preset's `choices`, which hold libraries only. A Preset row that is a gate tool says the
   `tools` key it is recorded as;
+- `deployables`, the kind step 1 settled, with `path` `.` or the directory the user names
+  (`[]` for "none of these"); a recorded kind stays as it is unless the user asked to change it;
 - the stack added to `stacks` when it wasn't enabled;
 - `structure.maxLines` when it isn't 500;
 - each deviation from the preset in the project conventions file, with its reason.
