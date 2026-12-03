@@ -217,7 +217,8 @@ test('rust and pnpm with biome: lint and types findings carry steps then pointer
     { gate: 'types', why: 'stack typescript enabled' },
   ];
   const lines = gapLines(config, applicable, repo({ ...PNPM, 'Cargo.toml': '[package]\n' }));
-  assert.deepEqual(lines.slice(1), [
+  assert.deepEqual(lines, [
+    `gate 'format' applies (always) ${GAP}. Suggested: {"name":"rust-format","gates":["format"],"run":"cargo fmt --all -- --check"}; {"name":"ts-lint","gates":["format","lint"],"run":"pnpm run lint"}`,
     `gate 'lint' applies (always) ${GAP}. Suggested: {"name":"rust-lint","gates":["lint","types"],"run":"cargo clippy --all-targets --all-features -- -D warnings"}; the step for gate 'format' covers it.`,
     `gate 'types' applies (stack typescript enabled) ${GAP}. Suggested: {"name":"ts-types","gates":["types"],"run":"pnpm run types"}; the step for gate 'lint' covers it.`,
   ]);
