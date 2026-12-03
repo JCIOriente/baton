@@ -763,6 +763,9 @@ Amended on 2026-12-03, during implementation:
 - **Prefixed recipes** (the builder's call, during #257): with both ecosystems present and a
   `make` or `just` runner, a step calls its prefixed recipe (`just rust-format`), since one
   recipe can't serve both; a package script keeps the plain name. The `R(name)` rule says so.
+- **Finding a `package.json`** (the builder's call, during #257): the "no step from any
+  ecosystem" rule reuses `detectStacks`' manifest search, which also looks in `apps/`,
+  `packages/`, `crates/` and `services/`, rather than a second search one level down.
 
 ## FAQ
 ### Why is lint not on the never-advisory list?
@@ -809,4 +812,4 @@ None.
 - [x] #256 Common and e2e guides (PR #268)
 - [x] #257 Suggestion module (PR #270)
 - [x] #258 Wire suggestions into `baton init` and `baton doctor` (PR #272)
-- [x] #259 TypeScript and Rust Gate tools tables (PR #259)
+- [x] #259 TypeScript and Rust Gate tools tables (PR #273)
