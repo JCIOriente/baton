@@ -161,7 +161,7 @@ function rustSteps(ctx) {
   }
   if (wanted.has('unused-deps')) add('unused-deps', ['unused-deps'], R('unused-deps', 'cargo machete'));
   if (wanted.has('audit')) add('audit', ['audit'], config.tools?.['rust-audit'] === 'cargo-audit' ? 'cargo audit' : 'cargo deny check advisories');
-  if (wanted.has('unit-tests')) add('tests', testGates(wanted), R('tests', 'cargo test --all'));
+  if (wanted.has('unit-tests')) add('tests', testGates(wanted), R('tests', 'cargo test --workspace'));
   if (wanted.has('publish') && config.release?.publish?.includes('crates')) add('package', ['publish'], 'cargo publish --dry-run');
   return steps;
 }

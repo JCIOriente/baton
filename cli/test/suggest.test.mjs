@@ -54,7 +54,7 @@ const RUST_STEPS = [
   STRUCTURE,
   { name: 'unused-deps', gates: ['unused-deps'], run: 'cargo machete' },
   { name: 'audit', gates: ['audit'], run: 'cargo deny check advisories' },
-  { name: 'tests', gates: ['unit-tests'], run: 'cargo test --all' },
+  { name: 'tests', gates: ['unit-tests'], run: 'cargo test --workspace' },
 ];
 
 test('pnpm TypeScript React repo gives the nutshell list', () => {
@@ -108,7 +108,7 @@ test('rust and pnpm repo prefixes names, rust first', () => {
     { name: 'ts-unused-deps', gates: ['unused-deps'], run: 'pnpm run unused-deps' },
     { name: 'rust-audit', gates: ['audit'], run: 'cargo deny check advisories' },
     { name: 'ts-audit', gates: ['audit'], run: 'pnpm audit --audit-level high' },
-    { name: 'rust-tests', gates: ['unit-tests'], run: 'cargo test --all' },
+    { name: 'rust-tests', gates: ['unit-tests'], run: 'cargo test --workspace' },
     { name: 'ts-tests', gates: ['unit-tests'], run: 'pnpm run tests' },
   ]);
 });
