@@ -28,8 +28,22 @@ when the request doesn't say them. Which engine floors matter follows from the a
 ## 3. One message
 Every open decision for the presets in play, in this order:
 - the Preset rows that offer an alternative;
-- the `tools` decisions: format and lint, test runner, package manager, task runner, audit
-  tool, commit hook;
+- the `tools` decisions: format and lint, test runner, package manager, task runner;
+- the gate policy items, each stated with its pick:
+  - **Audit.** Audit blocks every PR at high severity (`stacks/common.md`, Dependencies). Where
+    Rust is in play, the only pick is the Rust audit tool (cargo-deny | cargo-audit,
+    `tools.rust-audit`). For npm, state the fallback: npm has no ignore list, so an advisory
+    with no patched version makes the audit step advisory, with a reason and a removal
+    condition.
+  - **E2E**, when the `e2e` stack is enabled or the purpose (step 1) is a web or desktop UI.
+    The smoke set (tests tagged `@smoke`, run by `playwright test --grep @smoke`) blocks in CI
+    (in `local` without CI); the full suite runs on a schedule (#237). The pick is which
+    critical journeys make up the smoke set, recorded in the ADR.
+  - **Coverage.** none | a report on the tests step (`tools.coverage`: `none` | `report`), in
+    the runner's coverage form from the Gate tools table. Lean: none, because a percentage
+    rewards tests without assertions (`reviewers/tests.md`).
+  - **Commit hook.** Lean: on (format and lint on staged files). Recorded as `on` only when
+    the user picks it, else `off`.
 - CI (yes, or no with the reason) and the file-size limit (`structure.maxLines`, 500 by
   default).
 
@@ -46,6 +60,11 @@ Targets: {{platforms, with the engine they imply}}. Every choice below runs ther
 1. {{Concern}}: {{option}} | {{option}}. Lean: {{option}}, because {{reason}}. {{floor vs targets}}
 Repo-wide tools ({{stacks/<language>.md}}, Gate tools):
 2. {{Concern}}: {{option}} | {{option}}. Lean: {{option}}, because {{reason}}.
+Gate policy:
+N. Audit: blocks every PR at high severity (stacks/common.md, Dependencies). {{Rust: cargo-deny | cargo-audit. Lean: ...}} {{npm: the advisory fallback}}
+N. E2E (when in play): the @smoke set blocks in CI (local without CI), the full suite runs on a schedule. Smoke journeys: {{journeys}}. Lean: {{...}}
+N. Coverage: none | a report on the tests step ({{runner's coverage form}}). Lean: none, because a percentage rewards tests without assertions.
+N. Commit hook: on (format and lint on staged files) | off. Lean: on.
 N. CI: GitHub Actions running `baton verify --stage ci` | none (give the reason). Lean: {{...}}
 N. File-size limit: 500 lines (default) | another number. Lean: {{...}}
 
@@ -53,9 +72,12 @@ Which way on each, and any recommended row to change? Nothing is recorded until 
 ```
 
 ## 4. Already settled
-A concern the repo already settles (in a manifest, lockfile or `validate` step) is stated as
-kept, not offered. Never propose replacing a tool the repo already uses, unless the user asked
-to change it.
+A concern the repo already settles is stated as kept, not offered. Read, beside manifests,
+lockfiles and `validate` steps:
+- tool config files: `biome.json`, `eslint.config.*`, `.prettierrc*`, `deny.toml`, `knip.json`;
+- task-runner files: `Makefile`, `justfile`, `package.json` scripts.
+
+Never propose replacing a tool the repo already uses, unless the user asked to change it.
 
 ## 5. Bring your own
 The user may change any row or describe another set. A set outside the three presets is

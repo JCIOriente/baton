@@ -1,6 +1,6 @@
 ---
 name: spec
-description: Use before building a new feature, module or behavior change in a baton repo, when an idea or request is still ambiguous, or when the user asks to "design", "spec" or "think through" something.
+description: Use before building a new feature, module or behavior change in a baton repo, when an idea or request is still ambiguous, when the user asks to adopt baton's gates or close `baton doctor`'s gate gaps, or when the user asks to "design", "spec" or "think through" something.
 argument-hint: "[topic]"
 ---
 
@@ -61,6 +61,11 @@ never as something they agreed to.
    Its picks are a pick like the approaches (Order): nothing is recorded before them. After
    them, record in this spec's worktree (step 6) the ADR, the `presets`, `tools` and `ci`
    entries and, for a stack that wasn't enabled, the `stacks` entry.
+   **Adoption:** when the user asks to adopt baton's gates or to close `baton doctor`'s gate
+   gaps, read `${CLAUDE_PLUGIN_ROOT}/templates/adoption.md` and write the adoption spec from it.
+   Its inventory and first runs are this step's reading; the user's pick for each failing gate
+   is the pick (Order). Send its picks message even when a first run can't happen here: that
+   gate is `not run`, with the same options and the template's `not run` skip reason.
 2. **Check the scope first.** If the request spans several independent subsystems, say so
    before asking detail questions. Propose a split into sub-projects, each with its own
    spec -> plan -> implementation cycle and a build order. Then spec only the first one.
