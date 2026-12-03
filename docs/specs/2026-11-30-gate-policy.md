@@ -356,7 +356,7 @@ current docs, and corrects this table and the Gate tools tables in the same PR:
 | structure | none | none | `structure`: `baton structure` |
 | types | `types`: `R(types)` (stack `typescript`) | `types`: `cargo check --all-targets --all-features --locked` | none |
 | unused-deps | `unused-deps`: `R(unused-deps)` (knip) | `unused-deps`: `cargo machete` | none |
-| audit | `audit`: npm `npm audit --audit-level=high`, pnpm `pnpm audit --audit-level high`, yarn `yarn npm audit --all --recursive --severity high`, bun `bun audit --audit-level=high` | `audit`: `cargo deny check advisories`, or `cargo audit` when `rust-audit` is `cargo-audit` | none |
+| audit | `audit`: npm `npm audit --audit-level=high`, pnpm `pnpm audit --audit-level high`, yarn `yarn npm audit --all --recursive --severity high`, bun `bun audit --audit-level=high` | `audit`: `cargo deny check advisories`, or `cargo audit` when `rust-audit` is `cargo-audit`. Neither tool has a severity threshold, so it blocks on every RustSec advisory (and on unmaintained ones under cargo-deny's defaults); ignores go in `deny.toml` or `audit.toml` | none |
 | unit-tests | `tests`: `R(tests)` | `tests`: `cargo test --workspace` | none |
 | build | `build`: `R(build)` | none | none |
 | e2e | `e2e`: `R(e2e)`, stages per Goal 5 | none | none |
