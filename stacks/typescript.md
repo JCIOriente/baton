@@ -133,20 +133,20 @@ is still experimental in `node:test`), `jest --coverage` or `bun test --coverage
 
 ### Suggested steps
 
-`baton init` and `baton doctor` suggest one `validate` step per check, named for it
-(`format`, `lint`, `tests`) and prefixed `ts-` when the repo also has Rust. The format, lint,
-types, unused-deps, tests, build and e2e steps call a recipe, `R(name)`: `just <name>` or
-`make <name>` when `task-runner` is `just` or `make`, else `<bin> run <name>` (`npm`, `pnpm`,
-`yarn` or `bun`), a package script that holds the row's command. With Rust also present, a just
-or make recipe is prefixed (`just ts-format`), while a package script keeps the plain name
-(`pnpm run types`). The secrets, install, audit, structure and publish (`npm pack --dry-run`)
-steps run their command directly, never through a recipe: install and audit must work before the
-runner's own dependencies are installed, and the audit level stays visible in the config. One
-step covers two gates only when one tool checks both in one command and both are being
-suggested (uncovered and not in `gates.skip`): with `ts-format` and `ts-lint` both `biome`, one `lint` step, `R(lint)` with
-`biome ci` as its body, covers `format` and `lint`. Format always blocks, so a repo whose lint
-step must be advisory splits that step: `biome format` in a blocking `format` step and
-`biome lint` in an advisory `lint` step.
+`baton init` and `baton doctor` suggest one `validate` step per check, named for it (`format`,
+`lint`, `tests`) and prefixed `ts-` when Rust steps are suggested too (`stacks` lists `rust` or
+`rust-tokio-postgres`). The format, lint, types, unused-deps, tests, build and e2e steps call a
+recipe, `R(name)`: `just <name>` or `make <name>` when `task-runner` is `just` or `make`, else
+`<bin> run <name>` (`npm`, `pnpm`, `yarn` or `bun`), a package script that holds the row's command.
+With Rust steps too, a just or make recipe is prefixed (`just ts-format`), while a package script
+keeps the plain name (`pnpm run types`). The secrets, install, audit, structure and publish
+(`npm pack --dry-run`) steps run their command directly, never through a recipe: install and audit
+must work before the runner's own dependencies are installed, and the audit level stays visible in
+the config. One step covers two gates only when one tool checks both in one command and both are
+being suggested (uncovered and not in `gates.skip`): with `ts-format` and `ts-lint` both `biome`,
+one `lint` step, `R(lint)` with `biome ci` as its body, covers `format` and `lint`. Format always
+blocks, so a repo whose lint step must be advisory splits that step: `biome format` in a blocking
+`format` step and `biome lint` in an advisory `lint` step.
 
 ### Lint under Biome
 
