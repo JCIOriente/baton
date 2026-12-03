@@ -530,4 +530,13 @@ one, and its `plugin` step may keep covering `build`.
 None.
 
 ## Implementation status
-- [ ] plan
+- [x] plan: [docs/plans/2026-12-03-kind-profiles.md](../plans/2026-12-03-kind-profiles.md)
+- [ ] #278 Kinds module and `deployables` validation
+- [ ] #284 Applicability by kind
+- [ ] #285 Suggestions for the kind gates
+- [ ] #286 Wire kinds into the context, `init` and `doctor`
+- [ ] #279 The six kind profiles
+- [ ] #280 Test levels in the guide, templates, skills and tests reviewer
+- [ ] #281 Decision brief, init and spec skills
+- [ ] #282 Suggested steps and user docs
+- [ ] #287 Record baton's own kind

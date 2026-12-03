@@ -2,7 +2,7 @@
 
 - Spec: [docs/specs/2026-12-03-kind-profiles.md](../specs/2026-12-03-kind-profiles.md)
 - Date: 2026-12-03
-- Status: approved 2026-12-03 (Opus and Codex reviewers, under the owner's rule for autonomous runs)
+- Status: in backlog (#278-#287), approved 2026-12-03 (Opus and Codex reviewers, under the owner's rule for autonomous runs)
 
 ## Overview
 Nine tasks: four CLI tasks, four docs tasks and the dogfood task.
@@ -25,8 +25,8 @@ Docs tasks, all startable at once:
 - **T8, the TypeScript and Rust Suggested steps, and the user docs.**
 
 Then **T9** records baton's own kind and skips `dead-code` (Goal 11). It waits for T4, T5
-(the profile its context line points to), T7 (the brief that line names) and the knip
-follow-up issue, which `baton:backlog` files with this plan's tasks.
+(the profile its context line points to) and T7 (the brief that line names). Its skip reason
+names the knip follow-up issue (#283, the owner's decision), which doesn't block it.
 
 **Zero file sharing (owner's rule).** No file belongs to two tasks that can run at the same
 time, not even as an additive touch:
@@ -150,13 +150,12 @@ T1 ──────────> T4
 T5 ──> T9
 T7 ──> T9
 T6, T8 (independent)
-backlog's knip follow-up issue ──> T9
 ```
 Can start immediately in parallel: T1, T5, T6, T7, T8. Then T2 and T3 in parallel.
 
 ## Tasks
 
-### T1: Kinds module and `deployables` validation
+### T1: Kinds module and `deployables` validation  (#278)
 - Priority: 1
 - Depends on: none
 - Owns: `cli/lib/kinds.mjs` (new), `cli/test/kinds.test.mjs` (new), `cli/lib/detect.mjs`,
@@ -193,7 +192,7 @@ Can start immediately in parallel: T1, T5, T6, T7, T8. Then T2 and T3 in paralle
 - Notes: follow `presets.mjs`'s shape for problem lists. `validateConfig` reads no files; the
   path's existence is `deployablePathFinding`'s job.
 
-### T2: Applicability by kind
+### T2: Applicability by kind  (#284)
 - Priority: 1
 - Depends on: T1
 - Owns: `cli/lib/catalog.mjs`, `cli/test/gates.test.mjs`
@@ -218,7 +217,7 @@ Can start immediately in parallel: T1, T5, T6, T7, T8. Then T2 and T3 in paralle
   - `a config without deployables keeps today's gates`
 - Notes: `catalog.mjs` must not import `suggest.mjs` or `gates.mjs` (no cycle).
 
-### T3: Suggestions for the kind gates
+### T3: Suggestions for the kind gates  (#285)
 - Priority: 1
 - Depends on: T1
 - Owns: `cli/lib/suggest.mjs`, `cli/test/suggest.test.mjs`, `cli/test/suggest-kinds.test.mjs`
@@ -256,7 +255,7 @@ Can start immediately in parallel: T1, T5, T6, T7, T8. Then T2 and T3 in paralle
   the controller, whose `docs(spec)` PR amends the spec and merges before this one (Runtime
   coupling).
 
-### T4: Wire kinds into the context, `init` and `doctor`
+### T4: Wire kinds into the context, `init` and `doctor`  (#286)
 - Priority: 1
 - Depends on: T1, T2, T3
 - Owns: `cli/lib/context.mjs`, `cli/baton.mjs`, `cli/lib/git.mjs`, `cli/test/init-cli.test.mjs`,
@@ -285,7 +284,7 @@ Can start immediately in parallel: T1, T5, T6, T7, T8. Then T2 and T3 in paralle
   - `doctor flags a deployables path that isn't a directory`
 - Notes: the context reads detection through a try/catch like `safeDetect`.
 
-### T5: The six kind profiles
+### T5: The six kind profiles  (#279)
 - Priority: 2
 - Depends on: none
 - Owns: `kinds/web-app.md`, `kinds/node-service.md`, `kinds/rust-service.md`,
@@ -306,7 +305,7 @@ Can start immediately in parallel: T1, T5, T6, T7, T8. Then T2 and T3 in paralle
 - Notes: keep each profile short (the three without a reference repo especially); name
   `cargo semver-checks` only as an example, spelled per its README.
 
-### T6: Test levels in the guide, templates, skills and tests reviewer
+### T6: Test levels in the guide, templates, skills and tests reviewer  (#280)
 - Priority: 2
 - Depends on: none
 - Owns: `stacks/common.md`, `templates/spec.md`, `templates/plan.md`, `skills/plan/SKILL.md`,
@@ -328,7 +327,7 @@ Can start immediately in parallel: T1, T5, T6, T7, T8. Then T2 and T3 in paralle
   the four eval cases, run before and after
 - Notes: this plan's own Tests first lines already carry levels, as the new template asks.
 
-### T7: Decision brief, init and spec skills
+### T7: Decision brief, init and spec skills  (#281)
 - Priority: 2
 - Depends on: none
 - Owns: `templates/decision-brief.md`, `skills/init/SKILL.md`, `skills/spec/SKILL.md`
@@ -351,7 +350,7 @@ Can start immediately in parallel: T1, T5, T6, T7, T8. Then T2 and T3 in paralle
   then the four eval cases, run before and after
 - Notes: `spec-new-feature` is run by both T6 and T7; whichever merges second reruns it.
 
-### T8: Suggested steps and user docs
+### T8: Suggested steps and user docs  (#282)
 - Priority: 2
 - Depends on: none
 - Owns: `stacks/typescript.md`, `stacks/rust.md`, `docs/configuration.md`, `README.md`
@@ -369,16 +368,16 @@ Can start immediately in parallel: T1, T5, T6, T7, T8. Then T2 and T3 in paralle
   `grep -q 'which fails on dead code' stacks/rust.md` fail before the change and pass after; `make test` (provenance) before and after
 - Notes: copy the Contract texts exactly.
 
-### T9: Record baton's own kind
+### T9: Record baton's own kind  (#287)
 - Priority: 2
-- Depends on: T4, T5, T7, and the knip follow-up issue
+- Depends on: T4, T5, T7 (the knip follow-up, #283, is named in the skip reason, not a blocker)
 - Owns: `.baton/config.json`
 - Touches: none
 - Interfaces: none
 - Acceptance:
   - [ ] `.baton/config.json` has `"deployables": [{ "path": ".", "kind": "cli" }]` and
         `gates.skip["dead-code"]` =
-        `adoption pending: knip would be a new dependency, the owner's call (#<follow-up>)`.
+        `adoption pending: knip would be a new dependency, the owner's call (#283)`.
   - [ ] `baton doctor` reports no gate gap; `build` no longer applies (plain JS), and the
         `plugin` step keeps covering it.
   - [ ] The session context shows the `Kind: cli (path: .)` line.
