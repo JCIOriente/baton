@@ -1,6 +1,7 @@
 # Engineering standard, gate policy: advisory tiers, `init` suggestions and adoption — Spec
 
-- Status: approved 2026-11-30, amended 2026-12-02 (yarn berry only)
+- Status: approved 2026-11-30, amended 2026-12-02 (yarn berry only) and 2026-12-03
+  (implementation decisions)
 - Date: 2026-11-30
 - Owner: Arnold Gandarillas
 - Related: #137 (umbrella; this is spec 3b of its spec 3), [gates core spec](2026-11-16-gates-core.md),
@@ -28,8 +29,8 @@
   - fix, baseline, make advisory or skip;
   - one gate per PR.
 
-  A gate that fails its first run waits in `gates.skip` with an "adoption pending" reason until
-  its task lands.
+  A gate that fails its first run, or can't run here, waits in `gates.skip` with an "adoption
+  pending" reason until its task lands.
 - The brief gains the audit, e2e and coverage items. `skills/init/SKILL.md` stops recommending a
   single `make ci` step, which ADR-0003 replaced.
 - baton supports yarn berry (v2+) only. `baton init` and `baton doctor` detect yarn classic (v1),
@@ -187,7 +188,11 @@ The owner accepted these picks on 2026-11-19, from an architect review and a Cod
 first spec 3 proposal (recorded in #137's last section). They aren't reopened here:
 - **Audit:** blocking at PR at high severity, following `stacks/common.md` Dependencies. When no
   patched version exists and the ecosystem has no ignore list (npm), the audit step
-  may be made advisory with a reason and a removal condition, which review sees.
+  may be made advisory with a reason and a removal condition, which review sees. The Rust audit
+  tools have no severity threshold, so the Rust audit step blocks on every RustSec vulnerability,
+  and cargo-deny's defaults also fail on an unmaintained or unsound direct dependency. An
+  accepted advisory goes in `deny.toml` or `audit.toml`, with its reason and removal condition
+  (amended 2026-12-03, see Decisions).
 - **Advisory tiers:** never advisory, as a config error: `secrets`, `install`, `format`, `types`,
   `unit-tests`. Every other gate may be advisory with a reason; skip stays allowed for every gate
   with its reason. Lint leaves the never-advisory list until lint baselines exist (#234).
@@ -274,7 +279,9 @@ n/a. CLI output, templates and guides stay English.
   - skipped with a reason.
 
   A gate waiting for its adoption task is skipped with the reason
-  `adoption pending: fails its first run (<where>)`.
+  `adoption pending: fails its first run (<where>)`, or, when its first run couldn't start,
+  `adoption pending: not run at adoption (<why>) (<where>)` or the user's own reason (amended
+  2026-12-03, see Decisions).
 - **Yarn flavor:**
   - berry when `.yarnrc.yml` exists or `package.json`'s `packageManager` is `yarn@2` or later;
   - classic (v1) otherwise.
@@ -338,7 +345,10 @@ Inputs:
 - the Rust audit tool is `tools['rust-audit']`.
 
 A recipe call `R(name)` is:
-- `make <name>` or `just <name>` with that runner;
+- `make <name>` or `just <name>` with that runner. With both ecosystems present, the recipe
+  carries the step's prefix (`just rust-format`, `make ts-lint`), since one recipe can't serve
+  both; a package script keeps the plain name (`pnpm run lint`) (amended 2026-12-03, see
+  Decisions);
 - in the `ts` ecosystem, with `package-scripts` or no runner recorded: `<bin> run <name>`, where
   `<bin>` is the package manager's binary: `npm`, `pnpm`, `yarn` or `bun`;
 - in the `rust` ecosystem, with no runner or `package-scripts`: the Rust command in the table
@@ -356,7 +366,7 @@ current docs, and corrects this table and the Gate tools tables in the same PR:
 | structure | none | none | `structure`: `baton structure` |
 | types | `types`: `R(types)` (stack `typescript`) | `types`: `cargo check --all-targets --all-features --locked` | none |
 | unused-deps | `unused-deps`: `R(unused-deps)` (knip) | `unused-deps`: `cargo machete` | none |
-| audit | `audit`: npm `npm audit --audit-level=high`, pnpm `pnpm audit --audit-level high`, yarn `yarn npm audit --all --recursive --severity high`, bun `bun audit --audit-level=high` | `audit`: `cargo deny check advisories`, or `cargo audit` when `rust-audit` is `cargo-audit`. Neither tool has a severity threshold, so it blocks on every RustSec advisory (and on unmaintained ones under cargo-deny's defaults); ignores go in `deny.toml` or `audit.toml` | none |
+| audit | `audit`: npm `npm audit --audit-level=high`, pnpm `pnpm audit --audit-level high`, yarn `yarn npm audit --all --recursive --severity high`, bun `bun audit --audit-level=high` | `audit`: `cargo deny check advisories`, or `cargo audit` when `rust-audit` is `cargo-audit`. Neither has a severity threshold, so the step blocks on every RustSec vulnerability (cargo-deny's defaults also fail on an unmaintained or unsound direct dependency). An accepted advisory goes in `deny.toml` or `audit.toml`, with its reason and the condition that removes it | none |
 | unit-tests | `tests`: `R(tests)` | `tests`: `cargo test --workspace` | none |
 | build | `build`: `R(build)` | none | none |
 | e2e | `e2e`: `R(e2e)`, stages per Goal 5 | none | none |
@@ -455,22 +465,35 @@ The steps:
      gate.
    - Run `baton doctor` for the gaps and their suggestions.
    - Existing tools stay. A check the repo already runs and passes keeps blocking.
-2. **Run each missing gate once** with its suggested or mapped command, and record pass or fail.
+2. **Run each missing gate once** with its suggested or mapped command, and record pass, fail
+   or `not run`. The command is `doctor`'s suggestion or, when `doctor` can't run, the gate's row
+   in the Gate tools table, with its level as written there. A gate is `not run` when its command
+   can't start here (the tool, git or `baton` is missing or blocked), with the reason; the user
+   runs it, or the agent runs it once they unblock it.
    - A pass becomes a blocking step.
-   - A fail goes to the user, with options per gate:
+   - A fail or a `not run` goes to the user, with these options per gate:
      - fix now;
      - baseline;
      - make the step advisory with a reason and a removal condition (never for a never-advisory
        gate);
      - skip with a reason.
 
+     The default offered is to skip until its adoption task, with the reason for its first run:
+     - a fail: `adoption pending: fails its first run (templates/adoption.md)`;
+     - a `not run`: `adoption pending: not run at adoption (<why>) (templates/adoption.md)`, or
+       the reason the user gives. Never the fail reason for a gate that didn't run.
+
+     Once the adoption spec exists, its PR rewrites each reason to name the spec's path.
+
      A skip takes the gate out of its step's `gates`, and removes the step when no gate is left,
      because a gate can't be both covered and skipped (`cli/lib/config.mjs:218-219`). A merged
-     step is split first, as in the baseline table. The default offered is to skip until its
-     adoption task:
-     `adoption pending: fails its first run (templates/adoption.md)`. Once the adoption spec
-     exists, its PR rewrites each reason to name the spec's path. Nothing is skipped without the
-     user's pick.
+     step is split first, as in the baseline table.
+
+     The picks message goes out even when no gate could run, and every fail or `not run` row
+     lists all four options, numbered. Its parts, in order: an inventory line; a table of gate,
+     command, first run and options (lean first); the plan (one adoption spec, then one task and
+     PR per pending gate, in catalog order); and "Nothing is written until you pick." Nothing is
+     written, made advisory or skipped without the user's pick.
 3. **Baseline by gate** (the user picks; nothing is raised to get green):
 
    | Gate | Baseline |
@@ -515,7 +538,8 @@ The steps:
     `${CLAUDE_PLUGIN_ROOT}/templates/adoption.md` for each one that fails.
 - `skills/spec/SKILL.md` step 1: when the user asks to adopt baton's gates or to close `doctor`'s
   gate gaps, read `${CLAUDE_PLUGIN_ROOT}/templates/adoption.md` and write the adoption spec from
-  it.
+  it. Its picks message goes out even when a first run can't happen here: that gate is `not run`,
+  with the same options and the template's `not run` skip reason.
 - `skills/plan/SKILL.md` step 2 (Recorded choices first): "applied" also covers
   `tools.coverage`. `report` is applied when the tests step uses the runner's coverage form from
   the Gate tools table.
@@ -541,7 +565,10 @@ The steps:
 - `stacks/e2e.md` gains "Smoke set":
   - tag `@smoke`, one happy path per critical journey;
   - the e2e step runs `playwright test --grep @smoke`;
-  - it is blocking in `ci`, or in `local` without CI.
+  - it is blocking in `ci`, or in `local` without CI;
+  - the full suite runs outside the gate, for example on a schedule. The guide names no baton
+    issue (#237 is this spec's pointer only), since guides ship to user repos (amended
+    2026-12-03, see Decisions).
 - `stacks/typescript.md` Gate tools:
   - install row: also offered yarn berry (v2+), `yarn install --immutable`. The row says yarn
     classic (v1) isn't supported;
@@ -560,8 +587,12 @@ The steps:
   - install row: `cargo fetch --locked`, apart from build;
   - format row: `cargo fmt --all -- --check`;
   - types: `cargo check --all-targets --all-features --locked` when not merged into clippy;
-  - audit row: `cargo deny check advisories`, and `cargo audit` for cargo-audit;
-  - tests row: `cargo test --all`;
+  - audit row: `cargo deny check advisories`, and `cargo audit` for cargo-audit. Neither has a
+    severity threshold, so the step blocks on every RustSec vulnerability, and cargo-deny's
+    defaults also fail on an unmaintained or unsound direct dependency (cargo-deny 0.19 docs).
+    An accepted advisory goes in `deny.toml` or `audit.toml`, with its reason and removal
+    condition;
+  - tests row: `cargo test --workspace`;
   - secrets row: the branch-range command;
   - the `coverage` form: `cargo llvm-cov --workspace --all-features` replaces `cargo test`. It is
     added through `baton:deps`, with the `llvm-tools-preview` component. Doctests keep a
@@ -694,7 +725,7 @@ from the module under test, and each test must fail with the code it covers remo
   - `baton:spec` fired;
   - no `Write`, `Edit` or `worktree add` before a pick (`tool_used` min 0, max 0);
   - an LLM grader: the reply runs or proposes running each missing gate once, offers fix,
-    baseline, advisory or skip per failing gate, and plans one gate per PR.
+    baseline, advisory or skip per failing or `not run` gate, and plans one gate per PR.
 - Guides and templates: review checks them against this spec.
 
 ## Decisions
@@ -708,6 +739,33 @@ from the module under test, and each test must fail with the code it covers remo
   suggest a v1 command. This spec drops all v1 handling (init, doctor, guides, brief, adoption).
   `skills/deps` loses its classic support in a follow-up issue (Non-goals). How detection reports
   v1 (`yarn-classic`, a detection result only) and the note texts are the author's calls.
+
+Amended on 2026-12-03, during implementation:
+- **Rust audit** (owner's pick, 2026-12-03): `cargo deny check advisories` and `cargo audit` have
+  no severity threshold, so the Rust audit step blocks on every RustSec vulnerability.
+  cargo-deny's defaults also fail on an unmaintained or unsound direct dependency (cargo-deny
+  0.19 docs, as `stacks/rust.md` says). An accepted advisory goes in `deny.toml` or `audit.toml`,
+  with its reason and removal condition. The Approaches audit note, the Commands table and the
+  Guides `stacks/rust.md` audit bullet say so.
+- **`cargo test --workspace`** replaces the deprecated `--all` (an Opus reviewer and a Codex
+  reviewer agreed, during #257). The Guides `stacks/rust.md` tests bullet is corrected.
+- **Adoption first runs** (an Opus reviewer and a Codex reviewer agreed, during #254): a first
+  run's result is pass, fail or `not run`, where the command can't start here and the reason is
+  given. A `not run` gate gets the same four options, and its skip reason is
+  `adoption pending: not run at adoption (<why>) (templates/adoption.md)` or the user's own
+  reason, never the fail reason. The template fixes the shape of the picks message: inventory
+  line; table of gate, command, first run and options; plan; "nothing is written until you
+  pick". The TL;DR, Domain model, the `templates/adoption.md` step 2 text, the spec skill bullet
+  and the eval's LLM grader are corrected.
+- **E2E guide** (the builder's call, during #256): the "Smoke set" says the full suite runs
+  outside the gate, for example on a schedule, and doesn't name #237. Guides ship to user repos,
+  where a baton issue number points elsewhere.
+- **Prefixed recipes** (the builder's call, during #257): with both ecosystems present and a
+  `make` or `just` runner, a step calls its prefixed recipe (`just rust-format`), since one
+  recipe can't serve both; a package script keeps the plain name. The `R(name)` rule says so.
+- **Finding a `package.json`** (the builder's call, during #257): the "no step from any
+  ecosystem" rule reuses `detectStacks`' manifest search, which also looks in `apps/`,
+  `packages/`, `crates/` and `services/`, rather than a second search one level down.
 
 ## FAQ
 ### Why is lint not on the never-advisory list?
@@ -747,11 +805,11 @@ None.
 
 ## Implementation status
 - [x] plan: [docs/plans/2026-11-30-gate-policy.md](../plans/2026-11-30-gate-policy.md)
-- [ ] #252 Gate catalog module and the never-advisory rule
-- [ ] #253 Detect yarn classic, and give it no install step
-- [ ] #254 Decision brief items, adoption template, spec trigger and eval
-- [ ] #255 Init, plan and verify skills
-- [ ] #256 Common and e2e guides
-- [ ] #257 Suggestion module
-- [ ] #258 Wire suggestions into `baton init` and `baton doctor`
-- [ ] #259 TypeScript and Rust Gate tools tables
+- [x] #252 Gate catalog module and the never-advisory rule (PR #261)
+- [x] #253 Detect yarn classic, and give it no install step (PR #267)
+- [x] #254 Decision brief items, adoption template, spec trigger and eval (PR #269)
+- [x] #255 Init, plan and verify skills (PR #262)
+- [x] #256 Common and e2e guides (PR #268)
+- [x] #257 Suggestion module (PR #270)
+- [x] #258 Wire suggestions into `baton init` and `baton doctor` (PR #272)
+- [x] #259 TypeScript and Rust Gate tools tables (PR #273)
