@@ -47,7 +47,7 @@
   "structure": {
     "allowlist": {
       "cli/baton.mjs": 1111,
-      "cli/test/features.test.mjs": 913,
+      "cli/test/features.test.mjs": 898,
       "cli/test/git-guard.test.mjs": 742,
       "cli/test/release-templates.test.mjs": 718,
       "cli/test/worktree-cli.test.mjs": 1088

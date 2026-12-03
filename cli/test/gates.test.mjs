@@ -134,26 +134,108 @@ test('applicableGates: never-applicable gates are never returned', () => {
   for (const g of ['generated', 'dead-code', 'integration-tests', 'budget']) assert.ok(!all.includes(g), g);
 });
 
-test('coverageFindings: an uncovered gate is reported', () => {
-  const f = coverageFindings({ validate: [{ name: 's', run: 'x', gates: ['secrets'] }], gates: { skip: {} } }, [
-    { gate: 'lint', why: 'always' },
-    { gate: 'secrets', why: 'always' },
-  ]);
-  assert.deepEqual(f, [{ kind: 'gates', message: "gate 'lint' applies (always) but no step covers it and gates.skip doesn't list it" }]);
-});
+const GAP = "but no step covers it and gates.skip doesn't list it";
+const PNPM = { 'pnpm-lock.yaml': '', 'package.json': '{"devDependencies":{"typescript":"5"}}' };
+const gapLines = (config, applicable, root) => coverageFindings({ validate: [], gates: { skip: {} }, ...config }, applicable, root).map((f) => f.message);
 
 test('coverageFindings: a skipped gate is not a gap', () => {
-  const f = coverageFindings({ validate: [], gates: { skip: { lint: 'r' } } }, [{ gate: 'lint', why: 'always' }]);
+  const f = coverageFindings({ validate: [], gates: { skip: { lint: 'r' } } }, [{ gate: 'lint', why: 'always' }], repo());
   assert.deepEqual(f, []);
 });
 
 test('coverageFindings: a step with no gate is reported', () => {
-  const f = coverageFindings({ validate: [{ name: 'ci', run: 'make ci' }], gates: { skip: {} } }, []);
+  const f = coverageFindings({ validate: [{ name: 'ci', run: 'make ci' }], gates: { skip: {} } }, [], repo());
   assert.deepEqual(f, [{ kind: 'gates', message: "step 'ci' covers no gate" }]);
 });
 
 test('coverageFindings: covering a non-applicable gate is fine', () => {
-  assert.deepEqual(coverageFindings({ validate: [{ name: 'b', run: 'x', gates: ['budget'] }], gates: { skip: {} } }, []), []);
+  assert.deepEqual(coverageFindings({ validate: [{ name: 'b', run: 'x', gates: ['budget'] }], gates: { skip: {} } }, [], repo()), []);
+});
+
+test('gap line carries one suggested step', () => {
+  const f = coverageFindings(
+    { stacks: ['typescript'], validate: [{ name: 's', run: 'x', gates: ['secrets'] }], gates: { skip: {} } },
+    [
+      { gate: 'format', why: 'always' },
+      { gate: 'secrets', why: 'always' },
+    ],
+    repo(PNPM),
+  );
+  assert.deepEqual(f, [
+    { kind: 'gates', message: `gate 'format' applies (always) ${GAP}. Suggested: {"name":"format","gates":["format"],"run":"pnpm run format"}` },
+  ]);
+});
+
+test('gap line carries two steps in a mixed repo', () => {
+  const lines = gapLines({ stacks: ['rust', 'typescript'] }, [{ gate: 'format', why: 'always' }], repo({ ...PNPM, 'Cargo.toml': '[package]\n' }));
+  assert.deepEqual(lines, [
+    `gate 'format' applies (always) ${GAP}. Suggested: {"name":"rust-format","gates":["format"],"run":"cargo fmt --all -- --check"}; {"name":"ts-format","gates":["format"],"run":"pnpm run format"}`,
+  ]);
+});
+
+test('gap line carries the no-generic-command note', () => {
+  const lines = gapLines({ stacks: ['postgres'] }, [{ gate: 'migrations', why: 'stack postgres enabled' }], repo());
+  assert.deepEqual(lines, [
+    `gate 'migrations' applies (stack postgres enabled) ${GAP}. No generic command: add a step that checks migrations fail on an empty database; schema and query cache disagree, or skip it in gates.skip with a reason.`,
+  ]);
+});
+
+test('gap line carries the package-manager note', () => {
+  const lines = gapLines({ stacks: ['javascript'] }, [{ gate: 'lint', why: 'always' }], repo({ 'package.json': '{"dependencies":{"a":"1"}}' }));
+  assert.deepEqual(lines, [`gate 'lint' applies (always) ${GAP}. Record tools.package-manager first.`]);
+});
+
+test('gap line carries the yarn classic note', () => {
+  const root = repo({ 'yarn.lock': '', 'package.json': '{"dependencies":{"a":"1"}}' });
+  const lines = gapLines({ stacks: ['javascript'] }, [{ gate: 'lint', why: 'always' }], root);
+  assert.deepEqual(lines, [
+    `gate 'lint' applies (always) ${GAP}. Yarn classic (v1) isn't supported: move to yarn berry (v2+), or add your own step, or skip it in gates.skip with a reason.`,
+  ]);
+});
+
+test('biome merge: format carries the step, lint points to it', () => {
+  const config = { stacks: ['typescript'], tools: { 'ts-format': 'biome', 'ts-lint': 'biome' } };
+  const lines = gapLines(
+    config,
+    [
+      { gate: 'format', why: 'always' },
+      { gate: 'lint', why: 'always' },
+    ],
+    repo(PNPM),
+  );
+  assert.deepEqual(lines, [
+    `gate 'format' applies (always) ${GAP}. Suggested: {"name":"lint","gates":["format","lint"],"run":"pnpm run lint"}`,
+    `gate 'lint' applies (always) ${GAP}. Suggested: the step for gate 'format' covers it.`,
+  ]);
+});
+
+test('rust and pnpm with biome: lint and types findings carry steps then pointer', () => {
+  const config = { stacks: ['rust', 'typescript'], tools: { 'ts-format': 'biome', 'ts-lint': 'biome' } };
+  const applicable = [
+    { gate: 'format', why: 'always' },
+    { gate: 'lint', why: 'always' },
+    { gate: 'types', why: 'stack typescript enabled' },
+  ];
+  const lines = gapLines(config, applicable, repo({ ...PNPM, 'Cargo.toml': '[package]\n' }));
+  assert.deepEqual(lines, [
+    `gate 'format' applies (always) ${GAP}. Suggested: {"name":"rust-format","gates":["format"],"run":"cargo fmt --all -- --check"}; {"name":"ts-lint","gates":["format","lint"],"run":"pnpm run lint"}`,
+    `gate 'lint' applies (always) ${GAP}. Suggested: {"name":"rust-lint","gates":["lint","types"],"run":"cargo clippy --all-targets --all-features -- -D warnings"}; the step for gate 'format' covers it.`,
+    `gate 'types' applies (stack typescript enabled) ${GAP}. Suggested: {"name":"ts-types","gates":["types"],"run":"pnpm run types"}; the step for gate 'lint' covers it.`,
+  ]);
+});
+
+const e2eStep = (stages) => ({ name: 'e2e', run: 'x', gates: ['e2e'], stages });
+
+test('ci-only step with ci disabled is reported', () => {
+  const f = coverageFindings({ ci: { enabled: false, reason: 'r' }, validate: [e2eStep(['ci'])], gates: { skip: {} } }, [], repo());
+  assert.deepEqual(f, [{ kind: 'gates', message: "step 'e2e' runs only in stage ci, but ci.enabled is false, so it never runs" }]);
+});
+
+test('ci-only step with ci absent or enabled is not reported', () => {
+  for (const ci of [undefined, { enabled: true }]) {
+    assert.deepEqual(coverageFindings({ ci, validate: [e2eStep(['ci'])], gates: { skip: {} } }, [], repo()), [], JSON.stringify(ci));
+  }
+  assert.deepEqual(coverageFindings({ ci: { enabled: false }, validate: [e2eStep(['local', 'ci'])], gates: { skip: {} } }, [], repo()), []);
 });
 
 test('orderFindings: secrets after tests is reported', () => {

@@ -8,8 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { CONFIG_DIR, CONFIG_FILE, configPath, DEFAULT_CONFIG, loadConfig, reviewerFocus, reviewersFor } from './lib/config.mjs';
 import { buildContext } from './lib/context.mjs';
-import { detectStacks, suggestSetup, suggestValidate } from './lib/detect.mjs';
-import { applicableGates, coverageFindings, normalizeStep, orderFindings, STAGES } from './lib/gates.mjs';
+import { detectStacks, suggestSetup } from './lib/detect.mjs';
+import { applicableGates, coverageFindings, normalizeStep, orderFindings, STAGES, suggestValidate, YARN_CLASSIC_NOTE } from './lib/gates.mjs';
 import {
   addWorktreesLine,
   aheadBehind,
@@ -208,15 +208,15 @@ function init(argv) {
   if (existsSync(path) && !values.force) {
     throw new BatonError(`${relative(top, path)} already exists`, { hint: 'Use --force to overwrite.' });
   }
-  const detected = detectStacks(top);
+  const { stacks, packageManager } = detectStacks(top);
   const baseBranch = detectBaseBranch(root);
   const config = {
     project: root.split('/').pop(),
-    stacks: detected.stacks,
+    stacks,
     tasks: { provider: 'github', repo: null },
     git: { baseBranch, branchPrefix: DEFAULT_CONFIG.git.branchPrefix, mergeStrategy: 'squash' },
-    setup: suggestSetup(detected),
-    validate: suggestValidate(detected, { remote: DEFAULT_CONFIG.git.remote, baseBranch }),
+    setup: suggestSetup({ packageManager }),
+    validate: suggestValidate({ root: top, packageManager, config: { stacks, release: DEFAULT_CONFIG.release, git: { ...DEFAULT_CONFIG.git, baseBranch } } }),
     workflow: DEFAULT_CONFIG.workflow,
     hooks: DEFAULT_CONFIG.hooks,
     release: DEFAULT_CONFIG.release,
@@ -230,7 +230,7 @@ function init(argv) {
   const ignored = addWorktreesLine(join(top, '.gitignore'));
   // The config just written, merged over defaults.
   if (values.labels) getProvider(deepMerge(DEFAULT_CONFIG, config), root).ensureLabels();
-  const added = ignored ? '\nAdded /.worktrees/ to .gitignore; commit it with .baton/config.json.' : '';
+  const added = `${ignored ? '\nAdded /.worktrees/ to .gitignore; commit it with .baton/config.json.' : ''}${packageManager === 'yarn-classic' ? `\n${YARN_CLASSIC_NOTE}` : ''}`;
   print(values.json ? config : `Wrote ${relative(top, path)}\n${JSON.stringify(config, null, 2)}${added}`);
 }
 
@@ -1044,7 +1044,7 @@ function doctor(argv) {
       if (existsSync(join(top, path))) files[path] = readFileSync(join(top, path), 'utf8');
     }
     findings.push(...releaseFindings({ config, files }));
-    findings.push(...coverageFindings(config, applicableGates({ root: top, config })));
+    findings.push(...coverageFindings(config, applicableGates({ root: top, config }), top));
     findings.push(...orderFindings(config.validate.map(normalizeStep)));
   }
 

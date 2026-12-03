@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { detectStacks, suggestSetup, suggestValidate } from '../lib/detect.mjs';
+import { detectStacks, suggestSetup } from '../lib/detect.mjs';
 
 function yarnRepo({ yarnrc = false, packageManager } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'baton-yarn-'));
@@ -38,13 +38,4 @@ test("suggestSetup gives berry's install and none for yarn-classic", () => {
 
 test('yarn with packageManager yarn@2 is berry', () => {
   assert.equal(detectStacks(yarnRepo({ packageManager: 'yarn@2.4.3' })).packageManager, 'yarn');
-});
-
-test('suggestValidate gives no package-manager step for yarn-classic', () => {
-  const runs = suggestValidate({ stacks: ['javascript', 'rust'], packageManager: 'yarn-classic' }).map((v) => v.run);
-  assert.ok(!runs.some((r) => r.includes('yarn')));
-  assert.ok(runs.includes('cargo fmt --all -- --check'));
-  assert.ok(runs.some((r) => r.startsWith('gitleaks')));
-  const js = suggestValidate({ stacks: ['javascript'], packageManager: 'yarn-classic' }).map((v) => v.name);
-  assert.deepEqual(js, ['secrets']);
 });
