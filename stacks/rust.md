@@ -215,5 +215,6 @@ dependencies are installed. Clippy runs the compiler, so one `lint` step covers 
 every gate it would cover is being suggested (uncovered and not in `gates.skip`). Types always
 blocks, so a repo whose clippy step must be advisory splits it: a blocking `types` step running
 `cargo check --all-targets --all-features --locked`, and an advisory `lint` step running clippy
-that covers `lint` only. A repo whose clippy step doesn't cover `dead-code` gets the note: Add
-'dead-code' to the gates of the step that runs clippy with -D warnings, which fails on dead code.
+that covers `lint` only. When `dead-code` has no suggested step and an existing step covers
+`lint`, the note is:
+Add 'dead-code' to the gates of the step that runs clippy with -D warnings, which fails on dead code.

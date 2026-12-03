@@ -135,7 +135,7 @@ is still experimental in `node:test`), `jest --coverage` or `bun test --coverage
 
 `baton init` and `baton doctor` suggest one `validate` step per check, named for it (`format`,
 `lint`, `tests`) and prefixed `ts-` when Rust steps are suggested too (`stacks` lists `rust` or
-`rust-tokio-postgres`). The format, lint, types, unused-deps, tests, build and e2e steps call a
+`rust-tokio-postgres`). The format, lint, types, unused-deps, dead-code, tests, build and e2e steps call a
 recipe, `R(name)`: `just <name>` or `make <name>` when `task-runner` is `just` or `make`, else
 `<bin> run <name>` (`npm`, `pnpm`, `yarn` or `bun`), a package script that holds the row's command.
 With Rust steps too, a just or make recipe is prefixed (`just ts-format`), while a package script
@@ -146,9 +146,9 @@ the config. One step covers two gates only when one tool checks both in one comm
 being suggested (uncovered and not in `gates.skip`): with `ts-format` and `ts-lint` both `biome`,
 one `lint` step, `R(lint)` with `biome ci` as its body, covers `format` and `lint`. Format always
 blocks, so a repo whose lint step must be advisory splits that step: `biome format` in a blocking
-`format` step and `biome lint` in an advisory `lint` step. Likewise one `dead-code` step, `R(dead-code)` with `knip`
-as its body, covers `dead-code` and `unused-deps` when both are suggested; with only `dead-code`
-suggested, the step covers that gate alone.
+`format` step and `biome lint` in an advisory `lint` step. Likewise one `dead-code` step,
+`R(dead-code)` with `knip` as its body, covers `dead-code` and `unused-deps` when both are
+suggested; with only `dead-code` suggested, the step covers that gate alone.
 
 ### Lint under Biome
 
