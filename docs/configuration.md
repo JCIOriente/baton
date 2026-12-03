@@ -29,6 +29,9 @@ anything left out falls back to the defaults. See
 - `tools`: `{ "<key>": "<tool>" }`, the repo-wide tool picks, keyed as in the stack guides' Gate
   tools tables (`ts-lint`, `rust-audit`, `package-manager`, `secrets`, ...). `package-manager` is
   `npm`, `pnpm`, `yarn` (berry, v2+) or `bun`; yarn classic (v1) isn't supported
+- `deployables`: `[{ path, kind }]`, zero or one entry: the repo-relative directory of what the
+  repo ships (`.` or a path of `/`-joined segments) and its kind, one of the kinds under Kinds
+  below. Several deployables (a monorepo) aren't supported yet
 - `ci`: `{ enabled, reason? }`, whether the repo has CI; `reason` is required when it hasn't
 - `workflow.phases`: reorder or drop built-in phases, or add your own with
   `workflow.custom: { "<phase>": "docs/process/<phase>.md" }`
@@ -44,6 +47,12 @@ anything left out falls back to the defaults. See
 
 `typescript`, `javascript`, `react`, `node`, `rust`, `rust-tokio-postgres`, `postgres`,
 `api`, `openapi`, `i18n`, `e2e`, plus the always-on `common` baseline.
+
+## Kinds
+
+A kind profile describes what the repo ships: `web-app`, `node-service`, `rust-service`,
+`desktop-app`, `library` or `cli`. Set it in `deployables`; the profile is `kinds/<kind>.md`, read
+with the stack guides.
 
 ## Releases
 
