@@ -349,9 +349,13 @@ test('no suggestion spells a v1 command, and suggest.mjs imports nothing from ga
 
 test('clippy lists types only when types is wanted', () => {
   const skipped = { stacks: ['rust'], gates: { skip: { types: 'checked elsewhere' } } };
-  assert.deepEqual(suggestFor(['lint', 'types'], { root: rustRepo(), config: skipped, packageManager: null }).steps, [{ name: 'lint', gates: ['lint'], run: CLIPPY }]);
+  assert.deepEqual(suggestFor(['lint', 'types'], { root: rustRepo(), config: skipped, packageManager: null }).steps, [
+    { name: 'lint', gates: ['lint'], run: CLIPPY },
+  ]);
   const covered = { stacks: ['rust'], validate: [{ name: 'check', gates: ['types'], run: 'cargo check' }] };
-  assert.deepEqual(suggestFor(['lint', 'types'], { root: rustRepo(), config: covered, packageManager: null }).steps, [{ name: 'lint', gates: ['lint'], run: CLIPPY }]);
+  assert.deepEqual(suggestFor(['lint', 'types'], { root: rustRepo(), config: covered, packageManager: null }).steps, [
+    { name: 'lint', gates: ['lint'], run: CLIPPY },
+  ]);
 });
 
 test('each ecosystem publishes only to its own registry', () => {
