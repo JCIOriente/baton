@@ -202,7 +202,7 @@ only).
 
 ### Suggested steps
 
-`baton init` and `baton doctor` suggest one `validate` step per check, named after the gate
+`baton init` and `baton doctor` suggest one `validate` step per check, named for it
 (`format`, `lint`, `tests`) and prefixed `rust-` when the repo also has TypeScript or
 JavaScript. With `task-runner` `just` or `make`, the format, lint, types, unused-deps and tests
 steps call a recipe, `R(name)`: `just <name>` or `make <name>`, prefixed when both ecosystems are
@@ -212,7 +212,7 @@ audit, structure and publish (`cargo publish --dry-run`) steps always run direct
 through a recipe: install and audit must work before the runner's own dependencies are
 installed. Clippy runs the compiler, so one `lint` step covers `lint` and `types` (and
 `dead-code` once that gate applies) instead of a separate `cargo check` step, but only when
-every gate it would cover is being suggested. Types always blocks, so a repo whose clippy step
+every gate it would cover is being suggested (uncovered and not in `gates.skip`). Types always blocks, so a repo whose clippy step
 must be advisory splits it: a blocking `types` step running
 `cargo check --all-targets --all-features --locked`, and an advisory `lint` step running clippy
 that covers `lint` only.
