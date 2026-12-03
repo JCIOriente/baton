@@ -244,3 +244,16 @@ test('config rejects an unknown key under structure', () => {
 test('config rejects a structure that is not an object', () => {
   assert.deepEqual(problems({ structure: [] }), ['structure: must be an object']);
 });
+
+test('validateConfig includes deployables problems', () => {
+  assert.deepEqual(problems({ deployables: [{ path: '.', kind: 'cli' }] }), []);
+  assert.deepEqual(problems({ deployables: [] }), []);
+  assert.deepEqual(problems({ deployables: [{ path: '.', kind: 'website' }] }), [
+    "deployables[0].kind: unknown kind 'website' (known: web-app, node-service, rust-service, desktop-app, library, cli)",
+  ]);
+  assert.deepEqual(problems({ deployables: 'cli' }), ['deployables must be an array']);
+});
+
+test('config has no default deployables', () => {
+  assert.equal(Object.hasOwn(DEFAULT_CONFIG, 'deployables'), false);
+});

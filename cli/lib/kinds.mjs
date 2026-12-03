@@ -1,0 +1,154 @@
+// Deployables and their kinds (#137 spec 4a): the `deployables` key of .baton/config.json, kind
+// detection, the library manifest checks and the session-context lines.
+import { existsSync, realpathSync, statSync } from 'node:fs';
+import { dirname, join, relative, sep } from 'node:path';
+import { manifests, read, readJson } from './detect.mjs';
+
+export const KINDS = Object.freeze(['web-app', 'node-service', 'rust-service', 'desktop-app', 'library', 'cli']);
+
+const ENTRY_KEYS = ['path', 'kind'];
+const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const PATH_PROBLEM = "must be '.' or a repo-relative directory: segments joined by '/', none empty, '.' or '..', and no backslash";
+
+const isPlainObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+// A key that isn't kebab-case is shown quoted, so a control character in it can't break the line.
+const show = (key) => (KEBAB.test(key) ? key : JSON.stringify(key));
+
+// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what it rejects.
+const CONTROL = /[\x00-\x1f\x7f]/;
+
+const validPath = (path) =>
+  typeof path === 'string' &&
+  !CONTROL.test(path) &&
+  (path === '.' || (!path.includes('\\') && path.split('/').every((s) => s !== '' && s !== '.' && s !== '..')));
+
+/** Problems in `deployables`, each as `deployables...`. Absent or `[]` is not a problem. */
+export function validateDeployables(config) {
+  const { deployables } = config;
+  if (deployables === undefined) return [];
+  if (!Array.isArray(deployables)) return ['deployables must be an array'];
+  if (deployables.length > 1) {
+    return ["deployables: only one deployable is supported (several deployables, a monorepo, aren't supported yet)"];
+  }
+  if (deployables.length === 0) return [];
+  const entry = deployables[0];
+  const at = 'deployables[0]';
+  if (!isPlainObject(entry)) return [`${at} must be an object`];
+  const problems = [];
+  for (const key of Object.keys(entry)) {
+    if (!ENTRY_KEYS.includes(key)) problems.push(`${at}.${show(key)}: unknown key (known: ${ENTRY_KEYS.join(', ')})`);
+  }
+  for (const key of ENTRY_KEYS) if (!Object.hasOwn(entry, key)) problems.push(`${at}.${key}: required`);
+  if (Object.hasOwn(entry, 'kind') && !KINDS.includes(entry.kind)) {
+    // Anything but a kebab-case string is shown as JSON: a newline or an object can't break or crash the line.
+    const kind = typeof entry.kind === 'string' && KEBAB.test(entry.kind) ? `'${entry.kind}'` : JSON.stringify(entry.kind);
+    problems.push(`${at}.kind: unknown kind ${kind} (known: ${KINDS.join(', ')})`);
+  }
+  if (Object.hasOwn(entry, 'path') && !validPath(entry.path)) problems.push(`${at}.path: ${PATH_PROBLEM}`);
+  return problems;
+}
+
+const npmDeps = (pkg) => ({ ...pkg?.dependencies, ...pkg?.devDependencies });
+const cargoDepends = (cargo, crate) => new RegExp(`^\\s*${crate}\\s*=`, 'm').test(cargo);
+const PACKAGE_TABLE = /^\s*\[package\]\s*(#.*)?$/m;
+const WORKSPACE_TABLE = /^\s*\[workspace(\.[^\]]*)?\]\s*(#.*)?$/m;
+
+const isNpmWorkspaceRoot = (pkg) => pkg?.workspaces !== undefined;
+const isCargoVirtualRoot = (cargo) => WORKSPACE_TABLE.test(cargo) && !PACKAGE_TABLE.test(cargo);
+
+/** The `[package]` table's body, or '' when there is none. */
+function packageTable(cargo) {
+  const lines = cargo.split('\n');
+  const start = lines.findIndex((l) => PACKAGE_TABLE.test(l));
+  if (start === -1) return '';
+  const end = lines.findIndex((l, i) => i > start && /^\s*\[/.test(l));
+  return lines.slice(start + 1, end === -1 ? undefined : end).join('\n');
+}
+
+const SERVICE_CRATES = ['axum', 'actix-web', 'poem', 'rocket'];
+const SERVICE_PACKAGES = ['express', 'fastify', 'hono', '@nestjs/core'];
+
+/** The kind the manifests suggest, by the spec's Detection order, or null with no manifest. */
+export function detectKind(root) {
+  // An unparseable package.json counts as one with no dependencies, as detectStacks reads it.
+  const pkgs = manifests(root, 'package.json').map((p) => readJson(p) ?? {});
+  const cargos = manifests(root, 'Cargo.toml').map((p) => ({ path: p, text: read(p) }));
+  if (pkgs.length === 0 && cargos.length === 0) return null;
+  const found = (kind, evidence) => ({ kind, evidence });
+
+  if (cargos.some((c) => cargoDepends(c.text, 'tauri')) || pkgs.some((p) => npmDeps(p)['@tauri-apps/api'])) {
+    return found('desktop-app', 'tauri found');
+  }
+  if (pkgs.some((p) => npmDeps(p).react)) return found('web-app', 'react found');
+  const crate = SERVICE_CRATES.find((name) => cargos.some((c) => cargoDepends(c.text, name)));
+  if (crate) return found('rust-service', `${crate} found`);
+  const pkg = SERVICE_PACKAGES.find((name) => pkgs.some((p) => npmDeps(p)[name]));
+  if (pkg) return found('node-service', `${pkg} found`);
+  const binary =
+    pkgs.some((p) => p.bin !== undefined) || cargos.some((c) => /^\s*\[\[bin\]\]/m.test(c.text) || existsSync(join(dirname(c.path), 'src', 'main.rs')));
+  if (binary) return found('cli', 'binary target found');
+  return found('library', 'manifest without an app framework or binary');
+}
+
+/** The npm and Cargo package manifests directly in `path`, each 'publishable', 'private' or 'none'. */
+export function libraryManifests(root, path) {
+  const dir = join(root, path);
+  let npm = 'none';
+  if (existsSync(join(dir, 'package.json'))) {
+    const pkg = readJson(join(dir, 'package.json'));
+    // An unparseable package.json counts as publishable, which keeps the publish gate applicable.
+    if (!isNpmWorkspaceRoot(pkg)) npm = pkg?.private === true ? 'private' : 'publishable';
+  }
+  let cargo = 'none';
+  if (existsSync(join(dir, 'Cargo.toml'))) {
+    const text = read(join(dir, 'Cargo.toml'));
+    if (!isCargoVirtualRoot(text)) cargo = /^\s*publish\s*=\s*false\b/m.test(packageTable(text)) ? 'private' : 'publishable';
+  }
+  return { npm, cargo };
+}
+
+/** True when either ecosystem's package manifest in `path` is publishable, or there is none. */
+export function isPublishable(root, path) {
+  const { npm, cargo } = libraryManifests(root, path);
+  return npm === 'publishable' || cargo === 'publishable' || (npm === 'none' && cargo === 'none');
+}
+
+/** The repo-relative POSIX directories of the package manifests the manifest search finds, sorted. */
+export function packageDirs(root) {
+  const dirs = new Set();
+  const add = (p) => dirs.add(relative(root, dirname(p)).split(sep).join('/') || '.');
+  for (const p of manifests(root, 'package.json')) if (!isNpmWorkspaceRoot(readJson(p))) add(p);
+  for (const p of manifests(root, 'Cargo.toml')) if (!isCargoVirtualRoot(read(p))) add(p);
+  return [...dirs].sort();
+}
+
+/** The session-context kind line: the recorded kind, the detected trigger, or nothing. Reads no files. */
+export function kindContextLines({ config, pluginRoot, detected }) {
+  const { deployables } = config;
+  if (Array.isArray(deployables) && deployables.length > 0) {
+    const { kind, path } = deployables[0];
+    return [`Kind: ${kind} (path: ${path}). Read its profile with the stack guides: ${pluginRoot}/kinds/${kind}.md`];
+  }
+  if (deployables === undefined && detected) {
+    return [
+      `No recorded kind (detected ${detected.kind}: ${detected.evidence}): baton:spec and baton:init record it with the decision brief (templates/decision-brief.md).`,
+    ];
+  }
+  return [];
+}
+
+/** The doctor finding when the recorded path isn't a directory inside the repo (symlinks resolved), or null. */
+export function deployablePathFinding({ root, config }) {
+  const path = config.deployables?.[0]?.path;
+  if (typeof path !== 'string') return null;
+  const finding = `deployables[0].path '${path}' is not a directory in this repo`;
+  try {
+    const top = realpathSync(root);
+    const real = realpathSync(join(root, path));
+    if (real !== top && !real.startsWith(top + sep)) return finding;
+    return statSync(real).isDirectory() ? null : finding;
+  } catch (err) {
+    if (['ENOENT', 'ENOTDIR', 'ELOOP'].includes(err.code)) return finding;
+    throw err;
+  }
+}

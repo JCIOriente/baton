@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-function readJson(path) {
+export function readJson(path) {
   try {
     return JSON.parse(readFileSync(path, 'utf8'));
   } catch {
@@ -9,7 +9,7 @@ function readJson(path) {
   }
 }
 
-function read(path) {
+export function read(path) {
   try {
     return readFileSync(path, 'utf8');
   } catch {
@@ -18,7 +18,7 @@ function read(path) {
 }
 
 /** Find manifests at the root and one level down (covers simple monorepos: apps/*, crates/*). */
-function manifests(root, name) {
+export function manifests(root, name) {
   const found = [];
   if (existsSync(join(root, name))) found.push(join(root, name));
   for (const dir of ['.', 'apps', 'packages', 'crates', 'services']) {
