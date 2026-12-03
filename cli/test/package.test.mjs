@@ -38,6 +38,13 @@ test('package files include every path the CLI reads at runtime', () => {
   has('provenance.json');
 });
 
+test('package files include kinds/', () => {
+  const files = pack();
+  for (const kind of ['web-app', 'node-service', 'rust-service', 'desktop-app', 'library', 'cli']) {
+    assert.ok(files.includes(`kinds/${kind}.md`), `kinds/${kind}.md is packed`);
+  }
+});
+
 test('package excludes tests, evals, docs and skills', () => {
   const files = pack();
   for (const dir of ['cli/test/', 'tests/', 'evals/', 'docs/', 'skills/']) {
