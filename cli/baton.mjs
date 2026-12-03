@@ -16,6 +16,7 @@ import {
   branchName,
   currentBranch,
   currentTop,
+  detectBaseBranch,
   ensureExcluded,
   GITIGNORE_FORMS,
   git,
@@ -232,13 +233,6 @@ function init(argv) {
   if (values.labels) getProvider(deepMerge(DEFAULT_CONFIG, config), root).ensureLabels();
   const added = `${ignored ? '\nAdded /.worktrees/ to .gitignore; commit it with .baton/config.json.' : ''}${packageManager === 'yarn-classic' ? `\n${YARN_CLASSIC_NOTE}` : ''}`;
   print(values.json ? config : `Wrote ${relative(top, path)}\n${JSON.stringify(config, null, 2)}${added}`);
-}
-
-function detectBaseBranch(root) {
-  const head = git(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], { cwd: root, allowFail: true });
-  if (head.code === 0) return head.stdout.replace(/^origin\//, '');
-  const local = git(['symbolic-ref', '--short', 'HEAD'], { cwd: root, allowFail: true });
-  return local.code === 0 ? local.stdout : 'main';
 }
 
 function labels(argv) {
