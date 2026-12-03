@@ -270,10 +270,10 @@
       "id": "node.test-coverage-experimental",
       "file": "stacks/typescript.md",
       "anchor": "`node --test --experimental-test-coverage`",
-      "pkg": "github:nodejs/node",
+      "pkg": "npm:@types/node",
       "requires": ">=24 <27",
       "verified": "2026-12-03",
-      "note": "nodejs.org/api docs at v26.14.0 mark test-runner coverage Stability 1 (Experimental) under the --experimental-test-coverage flag; also checked with node 24.22.1 --help"
+      "note": "nodejs.org/api docs at v26.14.0 mark test-runner coverage Stability 1 (Experimental) under the --experimental-test-coverage flag; also checked with node 24.22.1 --help; tracked through @types/node, whose major follows the Node line a repo targets"
     },
     {
       "id": "llvm-cov.doctests-unstable",
