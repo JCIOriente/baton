@@ -205,7 +205,7 @@ only).
 `baton init` and `baton doctor` suggest one `validate` step per check, named for it (`format`,
 `lint`, `tests`) and prefixed `rust-` when TypeScript or JavaScript steps are suggested too (a
 supported package manager is recorded or detected). With `task-runner` `just` or `make`, the
-format, lint, types, unused-deps and tests steps call a recipe, `R(name)`: `just <name>` or
+format, lint, types, unused-deps, tests and build steps call a recipe, `R(name)`: `just <name>` or
 `make <name>`, prefixed when both ecosystems get steps (`just rust-format`). The recipe body is the
 row's command. With no runner or `package-scripts`, those steps run the row's cargo command
 directly. The secrets, install, audit, structure and publish (`cargo publish --dry-run`) steps
@@ -215,4 +215,6 @@ dependencies are installed. Clippy runs the compiler, so one `lint` step covers 
 every gate it would cover is being suggested (uncovered and not in `gates.skip`). Types always
 blocks, so a repo whose clippy step must be advisory splits it: a blocking `types` step running
 `cargo check --all-targets --all-features --locked`, and an advisory `lint` step running clippy
-that covers `lint` only.
+that covers `lint` only. When `dead-code` has no suggested step and an existing step covers
+`lint`, the note is:
+Add 'dead-code' to the gates of the step that runs clippy with -D warnings, which fails on dead code.

@@ -30,8 +30,8 @@ A task is like a baton: exactly one holder at a time, handed off explicitly.
 - **Nothing is learned privately.** `baton:retro` turns review and verification evidence into
   conventions and ADRs through reviewed PRs.
 
-The plugin has no unrelated skills and no connectors. Stack guides and reviewers load only in
-repos that enable them.
+The plugin has no unrelated skills and no connectors. Stack guides, kind profiles and
+reviewers load only in repos that enable them.
 
 ## Install
 
