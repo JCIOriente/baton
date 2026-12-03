@@ -18,4 +18,4 @@ A CLI is a command-line program the repo ships. Read it with the TypeScript guid
 - `dead-code`, `integration-tests` and `build` (TypeScript or Rust). The tools are in the stack's Gate tools table.
 - `publish` when `release.publish` is set. An internal CLI isn't published.
 
-Check that the `tests` step really runs the integration suite: a step that lists `integration-tests` but runs only the unit tests passes without proving a boundary.
+Check that the `tests` step really runs the integration suite: a step that lists `integration-tests` but runs only the unit tests passes without proving a boundary, or add a separate step that covers `integration-tests`.

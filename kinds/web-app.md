@@ -15,8 +15,8 @@ A web app is a browser frontend the repo ships. Read it with the React guide (`s
 
 ## Gates
 
-- `dead-code`, `integration-tests`, `build` and `e2e`. The tools are in the stack's Gate tools table.
+- `dead-code`, `integration-tests`, `build` and `e2e`. The tools are in the TypeScript guide's Gate tools table.
 - `generated` when the `openapi` stack is enabled: it covers the generated client.
 - `budget`: a bundle budget may cover it.
 
-Check that the `tests` step really runs the integration suite: a step that lists `integration-tests` but runs only the unit tests passes without proving a boundary.
+Check that the `tests` step really runs the integration suite: a step that lists `integration-tests` but runs only the unit tests passes without proving a boundary, or add a separate step that covers `integration-tests`.

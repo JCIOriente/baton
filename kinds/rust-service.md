@@ -18,4 +18,4 @@ A Rust service is a backend written in Rust. Read it with the Rust guide (`stack
 - `integration-tests`: `cargo test`, see the Rust guide's Gate tools table.
 - `migrations` when the `postgres` stack is enabled.
 
-Check that the `tests` step really runs the integration suite: a step that lists `integration-tests` but runs only the unit tests passes without proving a boundary.
+Check that the `tests` step really runs the integration suite: a step that lists `integration-tests` but runs only the unit tests passes without proving a boundary, or add a separate step that covers `integration-tests`.

@@ -15,9 +15,9 @@ A desktop app is a native window app, a Rust backend with a React frontend. Read
 
 ## Gates
 
-- `dead-code`, `integration-tests`, `build` and `e2e`. The tools are in the stacks' Gate tools tables.
+- `dead-code`, `integration-tests`, `build` and `e2e`. The tools are in the Rust guide's Gate tools table (and the TypeScript guide's for the frontend).
 - `e2e` may be skipped with a reason where the platform can't run it (Tauri's WebDriver doesn't run on macOS).
 - Generated bindings may cover `generated`.
 - In CI run an OS matrix: the primary OS is required, the others advisory.
 
-Check that the `tests` step really runs the integration suite: a step that lists `integration-tests` but runs only the unit tests passes without proving a boundary.
+Check that the `tests` step really runs the integration suite: a step that lists `integration-tests` but runs only the unit tests passes without proving a boundary, or add a separate step that covers `integration-tests`.

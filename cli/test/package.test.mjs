@@ -45,6 +45,17 @@ test('package files include kinds/', () => {
   }
 });
 
+test('kind profiles keep the contract sections and the integration-suite reminder', () => {
+  const kinds = ['web-app', 'node-service', 'rust-service', 'desktop-app', 'library', 'cli'];
+  for (const kind of kinds) {
+    const text = read(`kinds/${kind}.md`);
+    const at = ['## Layout', '## Test levels', '## Gates'].map((h) => text.split('\n').indexOf(h));
+    assert.ok(at[0] >= 0 && at[0] < at[1] && at[1] < at[2], `${kind}: sections in order`);
+    if (kind === 'library') continue;
+    assert.match(text, /really runs the integration suite.*or add a separate step that covers `integration-tests`/, `${kind}: integration-suite reminder`);
+  }
+});
+
 test('package excludes tests, evals, docs and skills', () => {
   const files = pack();
   for (const dir of ['cli/test/', 'tests/', 'evals/', 'docs/', 'skills/']) {
