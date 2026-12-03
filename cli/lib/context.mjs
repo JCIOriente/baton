@@ -5,6 +5,7 @@ import { detectStacks } from './detect.mjs';
 import { DEFAULT_STAGES, normalizeStep } from './gates.mjs';
 import { currentBranch, currentTop, issueFromBranch } from './git.mjs';
 import { guardStatus, isDisposableClone, isMainCheckout } from './git-guard.mjs';
+import { detectKind, kindContextLines } from './kinds.mjs';
 import { presetContextLines } from './presets.mjs';
 
 // Agents skip optional skills often, so the rules that must never be skipped are always in context.
@@ -65,7 +66,10 @@ export function buildContext({ root, top = root, found, config }, { pluginRoot, 
   if (notEnabled.length) {
     lines.push(`Detected but not enabled: ${notEnabled.join(', ')}. Suggest adding them to "stacks" in .baton/config.json if the project uses them.`);
   }
-  lines.push(...presetContextLines(config));
+  const presetLines = presetContextLines(config);
+  const kindLines = kindContextLines({ config, pluginRoot, detected: config.deployables === undefined ? safeDetectKind(top) : null });
+  // The kind line joins the preset block, or opens its own when there is none.
+  lines.push(...presetLines, ...(kindLines.length && !presetLines.length ? [''] : []), ...kindLines);
   const conventions = config.conventions.map((c) => join(top, c)).filter((p) => existsSync(p));
   if (conventions.length) {
     lines.push('', 'Project conventions (these override the stack guides when they conflict):');
@@ -118,5 +122,13 @@ function safeDetect(root) {
     return detectStacks(root).stacks;
   } catch {
     return [];
+  }
+}
+
+function safeDetectKind(root) {
+  try {
+    return detectKind(root);
+  } catch {
+    return null;
   }
 }

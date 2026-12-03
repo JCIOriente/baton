@@ -40,6 +40,7 @@ import {
   parseSpecRef,
   renderHandoff,
 } from './lib/handoff.mjs';
+import { deployablePathFinding } from './lib/kinds.mjs';
 import { factsVsInstalled, installedVersions, loadProvenance, upstreamFindings } from './lib/provenance.mjs';
 import { getProvider } from './lib/providers/github.mjs';
 import { runStructure } from './lib/structure.mjs';
@@ -1040,6 +1041,8 @@ function doctor(argv) {
     findings.push(...releaseFindings({ config, files }));
     findings.push(...coverageFindings(config, applicableGates({ root: top, config }), top));
     findings.push(...orderFindings(config.validate.map(normalizeStep)));
+    const path = deployablePathFinding({ root: top, config });
+    if (path) findings.push({ kind: 'deployables', message: path });
   }
 
   // The guard stands down in CI and cloud sessions; a bare repo has no main checkout to protect.
