@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { GATES, NEVER_ADVISORY, STAGES } from './gates.mjs';
 import { git, repoRoot } from './git.mjs';
+import { validateDeployables } from './kinds.mjs';
 import { validatePresets } from './presets.mjs';
 import { BatonError, deepMerge, isPlainObject } from './util.mjs';
 
@@ -154,6 +155,7 @@ export function validateConfig(config) {
   problems.push(...validateRelease(config));
   problems.push(...validateStructure(config.structure));
   problems.push(...validatePresets(config));
+  problems.push(...validateDeployables(config));
   return problems;
 }
 
