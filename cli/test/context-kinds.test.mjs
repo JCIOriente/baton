@@ -51,6 +51,14 @@ test('context prints the recorded kind line', (t) => {
   assert.ok(!lines.some((l) => l.startsWith('No recorded kind')), lines.join('\n'));
 });
 
+test('context opens a block for the kind line without preset lines', (t) => {
+  const root = repo(t, { stacks: [], deployables: [{ path: '.', kind: 'web-app' }] }, { 'package.json': REACT });
+  const lines = contextLines(root);
+  const at = lines.findIndex((l) => l.startsWith('Kind: web-app'));
+  assert.ok(at > 0, lines.join('\n'));
+  assert.equal(lines[at - 1], '', lines.join('\n'));
+});
+
 test('context prints the trigger line when deployables is absent', (t) => {
   const root = repo(t, { stacks: ['react'] }, { 'package.json': REACT });
   const lines = contextLines(root);
