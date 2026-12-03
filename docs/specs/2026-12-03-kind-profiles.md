@@ -1,6 +1,6 @@
 # Engineering standard, kind profiles: deployables, kinds and test levels — Spec
 
-- Status: approved 2026-12-03 (Opus and Codex reviewers, under the owner's rule for autonomous runs)
+- Status: implemented 2026-12-03 (PRs #290, #292-#299); approved 2026-12-03 (Opus and Codex reviewers, under the owner's rule for autonomous runs)
 - Date: 2026-12-03
 - Owner: Arnold Gandarillas
 - Related: #137 (umbrella; this is spec 4a of its spec 4), [gates core spec](2026-11-16-gates-core.md),
@@ -82,6 +82,11 @@ No recorded kind (detected rust-service: axum found): baton:spec and baton:init 
    - `deployables[0].<key>: required`, for a missing `path` or `kind`;
    - `deployables[0].kind: unknown kind '<k>' (known: web-app, node-service, rust-service, desktop-app, library, cli)`;
    - `deployables[0].path: must be '.' or a repo-relative directory: segments joined by '/', none empty, '.' or '..', and no backslash`.
+
+   A path with a control character gets the path problem too, and a key or a kind that isn't a
+   kebab-case string is printed JSON-quoted (`deployables[0]."Bad\nKey": ...`,
+   `unknown kind {"toString":1}`), as `presets.mjs` prints keys, so no value can break a problem
+   or context line (amended 2026-12-03, see Decisions).
 2. `applicableGates` adds, for a recorded kind, the rows of the Applicability table (Domain
    model). A gate the kind's rule makes apply has a `why` naming the kind (`kind web-app`); a gate
    that already applied keeps today's `why`. With `deployables` absent or `[]`,
@@ -103,6 +108,9 @@ No recorded kind (detected rust-service: axum found): baton:spec and baton:init 
    - nothing when `deployables` is `[]`, or absent with nothing detected.
 7. `baton doctor` reports `deployables[0].path '<path>' is not a directory in this repo` when
    the recorded path doesn't resolve to a directory inside the repo root (symlinks resolved).
+   A missing path, a non-directory segment or a symlink loop is that finding; any other error
+   (a permissions error) is raised, not reported as a missing directory (amended 2026-12-03, see
+   Decisions).
 8. `kinds/` holds six profiles, one per kind, each with the sections Layout, Test levels and
    Gates (Interfaces, Kind profiles). `package.json` `files` includes `kinds`, and
    `cli/test/package.test.mjs` checks it is packed.
@@ -399,8 +407,9 @@ is written, as the gate policy spec did for its Commands table.
   by the kind profile's Layout as well as the stack's.
 - `reviewers/tests.md` gains a check: a test whose name, path or plan entry claims a level or a
   boundary its body contradicts (a test named for the database that mocks the database client). It is a finding when the
-  task or spec relies on that level for an acceptance criterion, and a note otherwise (author's
-  call, from the Opus reviewer).
+  task or spec relies on that level for an acceptance criterion, and a `[minor]` finding otherwise,
+  since the reviewer's report has no notes (author's call, from the Opus reviewer; amended
+  2026-12-03, see Decisions).
 - `skills/implement/SKILL.md:57` becomes "Place new files by the stack guide's Layout section and
   the kind profile's Layout."
 - `skills/review/SKILL.md`: the guide paths passed to reviewers include the kind profile from
@@ -483,7 +492,8 @@ Each item names its level.
   table, `build` for `library` with and without `typescript`, `publish` for a private library,
   `generated` with `openapi` and no kind, and unchanged results for a config with no
   `deployables`.
-- `cli/test/suggest.test.mjs` (unit): the knip merge (both wanted), knip alone (unused-deps
+- `cli/test/suggest-kinds.test.mjs` (unit; the plan's split, so `suggest.test.mjs` stays under
+  the size guard): the knip merge (both wanted), knip alone (unused-deps
   covered), another `ts-dead-code` value (note), the Rust dead-code note (and none when `lint` is
   skipped), the Rust build step with and without a runner, library `pack` and `package` steps
   with `cwd` for a path other than `.`, none for a private library, and the `LIBRARY_PATH_TEXT`
@@ -507,6 +517,21 @@ Each item names its level.
   context); the kind list is a fixed catalog like ADR-0003's gates. Spec 4b must keep
   `deployables` additive, which this spec states (author's call).
 - `CONTEXT.md` gains Deployable, Kind, Kind profile and Test level.
+- During implementation (2026-12-03), each agreed by an Opus and a Codex reviewer under the
+  owner's rule, or a task ruling the reviews accepted:
+  - The tests reviewer reports the level mismatch no acceptance criterion relies on as a
+    `[minor]` finding, the spec's "note" (#280).
+  - The kind-gate suggestion tests live in `cli/test/suggest-kinds.test.mjs`, as the plan said,
+    not `suggest.test.mjs` (#285).
+  - `validateDeployables` rejects control characters in `path` and JSON-quotes a non-kebab key or
+    kind, after the security and JS reviews found a crash on an object `kind` and a forged
+    problem line (#278).
+  - `deployablePathFinding` reports ENOENT, ENOTDIR and ELOOP and raises other errors (#278).
+  - `plan-approved-spec` scored 0.667 before and after #280, a pre-existing eval problem filed
+    as #291, not a blocker for #280.
+  - Review minors reported after a task's fix round are collected in #289, with one that needs a
+    spec decision: a publishable library whose ecosystem isn't an enabled stack gets the generic
+    `publish` note instead of a step.
 
 ## FAQ
 ### Why `kinds/` and not a Kind section in each stack guide?
@@ -531,12 +556,12 @@ None.
 
 ## Implementation status
 - [x] plan: [docs/plans/2026-12-03-kind-profiles.md](../plans/2026-12-03-kind-profiles.md)
-- [ ] #278 Kinds module and `deployables` validation
-- [ ] #284 Applicability by kind
-- [ ] #285 Suggestions for the kind gates
-- [ ] #286 Wire kinds into the context, `init` and `doctor`
-- [ ] #279 The six kind profiles
-- [ ] #280 Test levels in the guide, templates, skills and tests reviewer
-- [ ] #281 Decision brief, init and spec skills
-- [ ] #282 Suggested steps and user docs
-- [ ] #287 Record baton's own kind
+- [x] #278 Kinds module and `deployables` validation
+- [x] #284 Applicability by kind
+- [x] #285 Suggestions for the kind gates
+- [x] #286 Wire kinds into the context, `init` and `doctor`
+- [x] #279 The six kind profiles
+- [x] #280 Test levels in the guide, templates, skills and tests reviewer
+- [x] #281 Decision brief, init and spec skills
+- [x] #282 Suggested steps and user docs
+- [x] #287 Record baton's own kind
