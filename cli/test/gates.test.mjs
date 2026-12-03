@@ -126,7 +126,7 @@ test('applicableGates: release.publish non-empty adds publish', () => {
   assert.ok(r.every((g) => g.why));
 });
 
-test('applicableGates: never-applicable gates are never returned', () => {
+test("applicableGates: without a kind or openapi, generated, dead-code, integration-tests and budget don't apply", () => {
   const all = names(repo({ 'package.json': '{"dependencies":{"a":"1"}}' }), {
     stacks: ['typescript', 'react', 'postgres', 'e2e'],
     release: { publish: ['npm'] },

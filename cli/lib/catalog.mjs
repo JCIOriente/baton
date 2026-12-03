@@ -56,7 +56,7 @@ export function applicableGates({ root, config }) {
     install: () => deps && 'a package.json with dependencies or a Cargo.toml exists',
     audit: () => deps && 'a package.json with dependencies or a Cargo.toml exists',
     'unused-deps': () => deps && 'a package.json with dependencies or a Cargo.toml exists',
-    types: () => has('typescript', 'rust', 'rust-tokio-postgres') && `stack ${has('typescript', 'rust', 'rust-tokio-postgres')} enabled`,
+    types: () => has(...COMPILED) && `stack ${has(...COMPILED)} enabled`,
     migrations: () => has('postgres') && 'stack postgres enabled',
     generated: () => has('openapi') && 'stack openapi enabled',
     'dead-code': () => byKind('dead-code'),
