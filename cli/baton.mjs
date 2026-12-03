@@ -16,6 +16,7 @@ import {
   branchName,
   currentBranch,
   currentTop,
+  detectBaseBranch,
   ensureExcluded,
   GITIGNORE_FORMS,
   git,
@@ -39,6 +40,7 @@ import {
   parseSpecRef,
   renderHandoff,
 } from './lib/handoff.mjs';
+import { deployablePathFinding, detectKind } from './lib/kinds.mjs';
 import { factsVsInstalled, installedVersions, loadProvenance, upstreamFindings } from './lib/provenance.mjs';
 import { getProvider } from './lib/providers/github.mjs';
 import { runStructure } from './lib/structure.mjs';
@@ -210,13 +212,15 @@ function init(argv) {
   }
   const { stacks, packageManager } = detectStacks(top);
   const baseBranch = detectBaseBranch(root);
+  const detected = detectKind(top);
+  const base = { stacks, ...(detected && { deployables: [{ path: '.', kind: detected.kind }] }) }; // Detected, and read by suggestValidate.
   const config = {
     project: root.split('/').pop(),
-    stacks,
+    ...base,
     tasks: { provider: 'github', repo: null },
     git: { baseBranch, branchPrefix: DEFAULT_CONFIG.git.branchPrefix, mergeStrategy: 'squash' },
     setup: suggestSetup({ packageManager }),
-    validate: suggestValidate({ root: top, packageManager, config: { stacks, release: DEFAULT_CONFIG.release, git: { ...DEFAULT_CONFIG.git, baseBranch } } }),
+    validate: suggestValidate({ root: top, packageManager, config: { ...base, release: DEFAULT_CONFIG.release, git: { ...DEFAULT_CONFIG.git, baseBranch } } }),
     workflow: DEFAULT_CONFIG.workflow,
     hooks: DEFAULT_CONFIG.hooks,
     release: DEFAULT_CONFIG.release,
@@ -230,15 +234,9 @@ function init(argv) {
   const ignored = addWorktreesLine(join(top, '.gitignore'));
   // The config just written, merged over defaults.
   if (values.labels) getProvider(deepMerge(DEFAULT_CONFIG, config), root).ensureLabels();
-  const added = `${ignored ? '\nAdded /.worktrees/ to .gitignore; commit it with .baton/config.json.' : ''}${packageManager === 'yarn-classic' ? `\n${YARN_CLASSIC_NOTE}` : ''}`;
+  const kind = detected ? `\nKind: ${detected.kind} (${detected.evidence}). The decision brief confirms it.` : '';
+  const added = `${kind}${ignored ? '\nAdded /.worktrees/ to .gitignore; commit it with .baton/config.json.' : ''}${packageManager === 'yarn-classic' ? `\n${YARN_CLASSIC_NOTE}` : ''}`;
   print(values.json ? config : `Wrote ${relative(top, path)}\n${JSON.stringify(config, null, 2)}${added}`);
-}
-
-function detectBaseBranch(root) {
-  const head = git(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], { cwd: root, allowFail: true });
-  if (head.code === 0) return head.stdout.replace(/^origin\//, '');
-  const local = git(['symbolic-ref', '--short', 'HEAD'], { cwd: root, allowFail: true });
-  return local.code === 0 ? local.stdout : 'main';
 }
 
 function labels(argv) {
@@ -1046,6 +1044,8 @@ function doctor(argv) {
     findings.push(...releaseFindings({ config, files }));
     findings.push(...coverageFindings(config, applicableGates({ root: top, config }), top));
     findings.push(...orderFindings(config.validate.map(normalizeStep)));
+    const path = deployablePathFinding({ root: top, config });
+    if (path) findings.push({ kind: 'deployables', message: path });
   }
 
   // The guard stands down in CI and cloud sessions; a bare repo has no main checkout to protect.

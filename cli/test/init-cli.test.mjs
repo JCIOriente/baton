@@ -51,11 +51,41 @@ test('init writes every applicable gate in catalog order', (t) => {
     { name: 'lint', gates: ['lint'], run: 'pnpm run lint' },
     { name: 'structure', gates: ['structure'], run: 'baton structure' },
     { name: 'types', gates: ['types'], run: 'pnpm run types' },
-    { name: 'unused-deps', gates: ['unused-deps'], run: 'pnpm run unused-deps' },
+    { name: 'dead-code', gates: ['dead-code', 'unused-deps'], run: 'pnpm run dead-code' },
     { name: 'audit', gates: ['audit'], run: 'pnpm audit --audit-level high' },
-    { name: 'tests', gates: ['unit-tests'], run: 'pnpm run tests' },
+    { name: 'tests', gates: ['unit-tests', 'integration-tests'], run: 'pnpm run tests' },
     { name: 'build', gates: ['build'], run: 'pnpm run build' },
+    { name: 'e2e', gates: ['e2e'], stages: ['ci'], run: 'pnpm run e2e' },
   ]);
+});
+
+test('init records the detected kind and doctor reports no gap', (t) => {
+  const root = repo(t, PNPM_REACT);
+  const res = baton(root, 'init');
+  assert.equal(res.status, 0, res.stderr);
+  const config = written(root);
+  assert.deepEqual(config.deployables, [{ path: '.', kind: 'web-app' }]);
+  const keys = Object.keys(config);
+  assert.equal(keys.indexOf('deployables'), keys.indexOf('stacks') + 1, keys.join(', '));
+  assert.ok(
+    config.validate.some((s) => s.gates.includes('e2e')),
+    JSON.stringify(config.validate),
+  );
+  assert.ok(res.stdout.includes('\nKind: web-app (react found). The decision brief confirms it.'), res.stdout);
+  const doctor = baton(root, 'doctor', '--json');
+  assert.ok(doctor.stdout.trim(), doctor.stderr);
+  assert.deepEqual(
+    JSON.parse(doctor.stdout).filter((f) => ['gates', 'deployables'].includes(f.kind)),
+    [],
+  );
+});
+
+test('init writes no deployables without a manifest', (t) => {
+  const root = repo(t, { 'README.md': 'x' });
+  const res = baton(root, 'init');
+  assert.equal(res.status, 0, res.stderr);
+  assert.ok(!Object.hasOwn(written(root), 'deployables'), res.stdout);
+  assert.ok(!res.stdout.includes('Kind:'), res.stdout);
 });
 
 test('init uses the detected base branch for secrets', (t) => {
