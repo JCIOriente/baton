@@ -256,6 +256,42 @@
       "requires": ">=4.9 <5",
       "verified": "2026-11-06",
       "note": "4.9.2 and 4.18.1: without a version, deprecated and peerDependencies describe latest (react-dom: react ^19.3.1; react-dom@18.3.1: ^18.3.1); a version that is not deprecated has no deprecated key (zod@4.1.12 prints only name); uuid@3.4.0 prints its deprecation. A version that does not exist exits 0 with latest's manifest: with version in --fields, uuid@99.0.0 prints version 14.0.3 and react-dom@99.0.0 latest's peers (react ^19.3.1); without it, uuid@99.0.0 prints only name"
+    },
+    {
+      "id": "vitest.coverage-provider",
+      "file": "stacks/typescript.md",
+      "anchor": "`@vitest/coverage-v8` by default",
+      "pkg": "npm:vitest",
+      "requires": ">=5.1 <6",
+      "verified": "2026-12-03",
+      "note": "vitest.dev/guide/coverage at v5.1.2: v8 is the default provider and its support package (@vitest/coverage-v8) is installed separately; earliest version not checked"
+    },
+    {
+      "id": "node.test-coverage-experimental",
+      "file": "stacks/typescript.md",
+      "anchor": "`node --test --experimental-test-coverage`",
+      "pkg": "npm:@types/node",
+      "requires": ">=24 <27",
+      "verified": "2026-12-03",
+      "note": "nodejs.org/api docs at v26.14.0 mark test-runner coverage Stability 1 (Experimental) under the --experimental-test-coverage flag; also checked with node 24.22.1 --help; tracked through @types/node, whose major follows the Node line a repo targets"
+    },
+    {
+      "id": "llvm-cov.doctests-unstable",
+      "file": "stacks/rust.md",
+      "anchor": "llvm-cov's doctest support is unstable",
+      "pkg": "crates:cargo-llvm-cov",
+      "requires": ">=0.9.2 <0.10",
+      "verified": "2026-12-03",
+      "note": "README at v0.9.2: doc tests are off by default, --doctests is unstable and needs nightly (taiki-e/cargo-llvm-cov#2); earliest version not checked"
+    },
+    {
+      "id": "cargo-deny.advisories-defaults",
+      "file": "stacks/rust.md",
+      "anchor": "Neither has a severity threshold",
+      "pkg": "crates:cargo-deny",
+      "requires": ">=0.19.4 <0.20",
+      "verified": "2026-12-03",
+      "note": "advisories config docs: severity-threshold removed, every vulnerability errors; unmaintained and unsound default to \"workspace\" (fail only for direct dependencies of workspace crates); checked with cargo-deny 0.19.4; earliest version not checked"
     }
   ]
 }

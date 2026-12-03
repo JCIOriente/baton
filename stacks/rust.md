@@ -179,16 +179,40 @@ The tool that runs each catalog gate in a Rust repo. The decision brief records 
 
 | Gate | `tools` key | Default | Also offered | Example command |
 |---|---|---|---|---|
-| install, build | `rust-build` | cargo with the lockfile | none | `cargo build --locked` |
-| format | `rust-format` | rustfmt | none | `cargo fmt --check` |
-| lint, types | `rust-lint` | clippy with `-D warnings` | none | `cargo clippy --all-targets --all-features -- -D warnings` |
+| install | `rust-build` | cargo fetch with the lockfile | none | `cargo fetch --locked` |
+| build | `rust-build` | cargo with the lockfile | none | `cargo build --locked` |
+| format | `rust-format` | rustfmt | none | `cargo fmt --all -- --check` |
+| lint, types | `rust-lint` | clippy with `-D warnings` | none | `cargo clippy --all-targets --all-features -- -D warnings`; types alone, when clippy doesn't cover it: `cargo check --all-targets --all-features --locked` |
 | structure | `rust-structure` | `baton structure` plus cargo-deny `[bans]` (Layout) | none | `baton structure`, `cargo deny check` |
 | dead-code | `rust-dead-code` | compiler warnings, through the lint step | none | the lint step's command |
 | unused-deps | `rust-unused-deps` | cargo-machete | none | `cargo machete` |
-| audit | `rust-audit` | cargo-deny (Dependencies) | cargo-audit, never both | `cargo deny check` |
-| unit-tests, integration-tests | `rust-tests` | `cargo test` | none | `cargo test --all-features` |
-| secrets | `secrets` | gitleaks | none | `gitleaks git --redact .` |
+| audit | `rust-audit` | cargo-deny (Dependencies) | cargo-audit, never both | `cargo deny check advisories`, cargo-audit `cargo audit`. Neither has a severity threshold, so the step blocks on every RustSec vulnerability (cargo-deny's defaults also fail on an unmaintained or unsound direct dependency). An accepted advisory goes in `deny.toml` or `audit.toml`, with its reason and the condition that removes it |
+| unit-tests, integration-tests | `rust-tests` | `cargo test` | none | `cargo test --workspace` |
+| secrets | `secrets` | gitleaks | none | `gitleaks git --no-banner --redact --log-opts="<remote>/<baseBranch>..HEAD"` |
 
 Compiler warnings don't catch an unused public item of a library crate: review checks those.
 The `secrets` key has no prefix because it is repo-wide: one gitleaks scan covers the whole
 repo, whatever its stacks.
+
+The repo-wide `coverage` key is `report` or `none`. With `report`, the tests step runs
+`cargo llvm-cov --workspace --all-features` in place of `cargo test`, with no threshold.
+cargo-llvm-cov is added through `baton:deps`, with the `llvm-tools-preview` rustup component.
+Doctests keep a `cargo test --doc` step, since llvm-cov's doctest support is unstable (nightly
+only).
+
+### Suggested steps
+
+`baton init` and `baton doctor` suggest one `validate` step per check, named for it (`format`,
+`lint`, `tests`) and prefixed `rust-` when TypeScript or JavaScript steps are suggested too (a
+supported package manager is recorded or detected). With `task-runner` `just` or `make`, the
+format, lint, types, unused-deps and tests steps call a recipe, `R(name)`: `just <name>` or
+`make <name>`, prefixed when both ecosystems get steps (`just rust-format`). The recipe body is the
+row's command. With no runner or `package-scripts`, those steps run the row's cargo command
+directly. The secrets, install, audit, structure and publish (`cargo publish --dry-run`) steps
+always run directly, never through a recipe: install and audit must work before the runner's own
+dependencies are installed. Clippy runs the compiler, so one `lint` step covers `lint` and `types`
+(and `dead-code` once that gate applies) instead of a separate `cargo check` step, but only when
+every gate it would cover is being suggested (uncovered and not in `gates.skip`). Types always
+blocks, so a repo whose clippy step must be advisory splits it: a blocking `types` step running
+`cargo check --all-targets --all-features --locked`, and an advisory `lint` step running clippy
+that covers `lint` only.

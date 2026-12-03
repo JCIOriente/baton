@@ -112,20 +112,41 @@ picks under the same `ts-` keys, and skips the rows for gates it doesn't run.
 
 | Gate | `tools` key | Default | Also offered | Example command |
 |---|---|---|---|---|
-| install | `package-manager` | pnpm, frozen install | npm | `pnpm install --frozen-lockfile`, `npm ci` |
-| format | `ts-format` | Prettier | Biome | `prettier --check .` |
-| lint | `ts-lint` | ESLint with typescript-eslint type-aware rules, plus `noUnusedLocals` and `noUnusedParameters` in tsconfig. React adds `eslint-plugin-react-hooks` and `eslint-plugin-jsx-a11y` | Biome, with the companions below | `eslint . --max-warnings 0` |
+| install | `package-manager` | pnpm, frozen install | npm, yarn berry (v2+), bun. Yarn classic (v1) isn't supported | `pnpm install --frozen-lockfile`, `npm ci`, `yarn install --immutable`, `bun install --frozen-lockfile` |
+| format | `ts-format` | Prettier | Biome | `prettier --check .`, Biome `biome format` |
+| lint | `ts-lint` | ESLint with typescript-eslint type-aware rules, plus `noUnusedLocals` and `noUnusedParameters` in tsconfig. React adds `eslint-plugin-react-hooks` and `eslint-plugin-jsx-a11y` | Biome, with the companions below | `eslint . --max-warnings 0`, Biome `biome lint`, or `biome ci` for one step covering format and lint |
 | structure | `ts-structure` | `baton structure`, plus `import/no-restricted-paths` with the fixture recipe (Layout) | Biome `noRestrictedImports` overrides | `baton structure` |
 | types | `ts-types` | `tsc --noEmit` | none | `tsc --noEmit` |
 | dead-code, unused-deps | `ts-dead-code` | knip, files and exports | none | `knip` |
-| audit | `ts-audit` | the package manager's audit at high severity | none | `pnpm audit --audit-level high`, `npm audit --audit-level=high` |
+| audit | `ts-audit` | the package manager's audit at high severity | none | `pnpm audit --audit-level high`, `npm audit --audit-level=high`, `yarn npm audit --all --recursive --severity high`, `bun audit --audit-level=high` |
 | unit-tests, integration-tests | `ts-tests` | Vitest | `node:test`, for a package with no bundler or JSX | `vitest run` |
 | build | `ts-build` | the bundler's production build (Vite for the web frontend) | none | `vite build` |
-| e2e | `ts-e2e` | Playwright | none | `playwright test` |
-| secrets | `secrets`, repo-wide: gitleaks scans the whole repo | gitleaks | none | `gitleaks git --no-banner --redact .` |
+| e2e | `ts-e2e` | Playwright | none | `playwright test --grep @smoke` |
+| secrets | `secrets`, repo-wide: gitleaks scans the whole repo | gitleaks | none | `gitleaks git --no-banner --redact --log-opts="<remote>/<baseBranch>..HEAD"` |
 
-Two repo-wide picks run no gate: `task-runner` (`package-scripts`, `just` or `make`) and
-`commit-hook` (`on` runs format and lint on staged files, or `off`).
+Three repo-wide picks run no gate: `task-runner` (`package-scripts`, `just` or `make`),
+`commit-hook` (`on` runs format and lint on staged files, or `off`) and `coverage` (`report` or
+`none`). With `report`, the tests step runs the test runner's coverage form, with no threshold:
+`vitest run --coverage` (its coverage provider, `@vitest/coverage-v8` by default, is a
+devDependency added through `baton:deps`), `node --test --experimental-test-coverage` (coverage
+is still experimental in `node:test`), `jest --coverage` or `bun test --coverage`.
+
+### Suggested steps
+
+`baton init` and `baton doctor` suggest one `validate` step per check, named for it (`format`,
+`lint`, `tests`) and prefixed `ts-` when Rust steps are suggested too (`stacks` lists `rust` or
+`rust-tokio-postgres`). The format, lint, types, unused-deps, tests, build and e2e steps call a
+recipe, `R(name)`: `just <name>` or `make <name>` when `task-runner` is `just` or `make`, else
+`<bin> run <name>` (`npm`, `pnpm`, `yarn` or `bun`), a package script that holds the row's command.
+With Rust steps too, a just or make recipe is prefixed (`just ts-format`), while a package script
+keeps the plain name (`pnpm run types`). The secrets, install, audit, structure and publish
+(`npm pack --dry-run`) steps run their command directly, never through a recipe: install and audit
+must work before the runner's own dependencies are installed, and the audit level stays visible in
+the config. One step covers two gates only when one tool checks both in one command and both are
+being suggested (uncovered and not in `gates.skip`): with `ts-format` and `ts-lint` both `biome`,
+one `lint` step, `R(lint)` with `biome ci` as its body, covers `format` and `lint`. Format always
+blocks, so a repo whose lint step must be advisory splits that step: `biome format` in a blocking
+`format` step and `biome lint` in an advisory `lint` step.
 
 ### Lint under Biome
 
