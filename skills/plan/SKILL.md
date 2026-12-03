@@ -18,6 +18,7 @@ spec and the stack guides, and nothing else.
 1. Read the spec and the relevant code. If the spec has gaps, go back to `baton:spec`. Don't
    paper over gaps in the plan.
 2. **Cut tasks along file and module boundaries.** Each task should:
+   - place new files by the stack guide's Layout and the kind profile's Layout
    - deliver one testable increment (a vertical slice is better than a layer)
    - fit in one focused session, roughly 1-4 hours of human work
    - own a declared set of files/modules. Two tasks that can run at the same time must not
@@ -49,7 +50,8 @@ spec and the stack guides, and nothing else.
 4. **Write acceptance criteria as checks**, e.g. "`POST /orgs` with a non-admin token returns
    403". Avoid criteria like "permissions work".
 5. **Name the tests first**, so TDD has a starting point: the test cases that must fail
-   before implementation and pass after.
+   before implementation and pass after. Each test carries its level (unit, integration or
+   e2e, as defined in the common guide's Tests).
 6. **Impact check for risky changes** (schema/migrations, auth/permissions, public API,
    shared modules): before cutting tasks, list the call paths, consumers, data and tests
    affected, plus how to roll it out and roll it back. Put this in the plan's Impact section.

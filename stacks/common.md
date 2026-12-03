@@ -145,6 +145,22 @@ yarn classic (v1) isn't supported:
   assertions. A repo with `tools.coverage: report` runs its tests step in the runner's coverage
   form (see the stack guide's Gate tools), with no threshold.
 
+### Test levels
+
+- **unit**: no I/O; the code under test with its collaborators faked at most at an I/O edge.
+  Beside the code. Gate `unit-tests`.
+- **integration**: crosses at least one real boundary with real collaborators: the database
+  (real Postgres), the HTTP router, IPC, the filesystem, the built binary, or UI components
+  rendered with a mocked network. What lies beyond the boundaries under test may be faked. A
+  router test against real Postgres crosses two and is one integration test. Gate
+  `integration-tests`.
+- **e2e**: the real app in a browser or window, critical journeys only. Gate `e2e`.
+
+A test's level is set by the boundary it really crosses, not by its folder. A test named for
+the database that mocks the database client claims a boundary it doesn't cross: if it crosses
+no other real boundary it is a unit test, and either way it doesn't prove the database
+behavior it names.
+
 ## Worktrees folder
 
 - Worktrees live in `.worktrees/` inside the repo. Tools that don't read git's ignore files
