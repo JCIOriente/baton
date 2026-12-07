@@ -1,6 +1,6 @@
 # Engineering standard, monorepos: several deployables, per-deployable gates and runs — Spec
 
-- Status: draft
+- Status: approved 2026-12-06 (Opus reviewer, under the owner's rule for autonomous runs; the owner ruled the two splits)
 - Date: 2026-12-06
 - Owner: Arnold Gandarillas
 - Related: #137 (umbrella; this is spec 4b of its spec 4), [kind profiles spec](2026-12-03-kind-profiles.md)
@@ -114,7 +114,9 @@ would fail with
 4. With two or more deployables, `applicableGates` returns one row per repo-level gate that
    applies (today's rule and `why`, no `deployable`), and one row
    `{ gate, why, deployable: <path> }` per deployable and per other gate that applies to it by the
-   rules of the Applicability section (Domain model).
+   rules of the Applicability section (Domain model); and, when `release.publish` is set and no
+   deployable qualifies for `publish`, one row `{ gate: 'publish', why: 'release.publish is set' }`
+   with no `deployable`.
 5. `coverageFindings` reports, for two or more deployables, each (deployable, gate) row no step
    covers and neither `gates.skip` nor that entry's `skip` lists, as
    `gate '<gate>' applies to deployable '<path>' (<why>) but no step covers it there and no skip lists it<suggestion>`,
@@ -446,7 +448,8 @@ After the presets lines, as 4a places its line:
 ## Testing strategy
 Each item names its level.
 - `cli/test/deployables.test.mjs` (new):
-  - unit: `ownerOf` (deepest wins, segment match: `web` vs `web-admin`, `.` alone, no owner);
+  - unit: `ownerOf` (deepest wins, segment match: `web` vs `web-admin`, `.` alone, no owner,
+    and with `.` recorded an unrecorded package directory belongs to `.`);
   - unit: `stepCoverage` for a `deployables` key, a nested `cwd`, a root `cwd`, no `cwd`, and a
     `cwd` outside every deployable (a repo step);
   - integration (filesystem, temporary directories): `deployableManifests` with pruning of a
@@ -454,15 +457,16 @@ Each item names its level.
     npm and Cargo: none; a `src-tauri/Cargo.lock` two levels down: none);
   - integration: `directionFindings` for each edge form of the Domain model (name match from each
     dependency section, `file:`, `link:`, `workspace:`, Cargo inline, table, target table and
-    `workspace = true`), an allowed edge, an edge inside one deployable (none), and a parent to a
-    nested child;
+    `workspace = true`), an allowed edge, an edge inside one deployable (none), a parent to a
+    nested child, and an unrecorded package under a `.` entry (an edge to `.`);
   - integration: `outsideDirs` with recorded and unrecorded package directories.
 - `cli/test/kinds.test.mjs` (unit): each Goal 1 problem by its exact text, including a cycle of
   three and a component with two cycles (one problem), and two entries that are valid; `kindContextLines` with two entries and with the
   outside line (five and seven directories).
 - `cli/test/config.test.mjs` (unit): the Goal 2 problems.
 - `cli/test/gates.test.mjs` and `cli/test/suggest-kinds.test.mjs` (unit): the 4a configs give 4a
-  results (Goal 3); one entry with its own `stacks` and `skip`; two deployables give repo-level rows once and per-deployable rows with
+  results (Goal 3); one entry with its own `stacks` and `skip`; the repo-level `publish` row when
+  `release.publish` is set and no deployable qualifies; two deployables give repo-level rows once and per-deployable rows with
   stacks in effect; coverage by key, by `cwd` and by a root step; an entry's `skip`; the
   suggestion names, `deployables`, `cwd` and the runner form; `RUST_PUBLISH_TEXT`.
 - `cli/test/verify-select.test.mjs` (new, unit): `runStage` selection by `--deployable`,
@@ -494,7 +498,7 @@ One lockfile per ecosystem means one install and one audit; a secret or an overs
 problem wherever it sits. Per-deployable copies would run the same command several times.
 
 ### Why does a step with no `cwd` and no `deployables` cover every deployable?
-That is how monorepo steps are often written (`cargo test --workspace`, `pnpm -r run tests`), and
+That is how monorepo steps are often written (`just tests` running every suite, `pnpm -r run tests` in a TypeScript-only workspace), and
 it keeps 4a configs valid. A step that covers less says so with `deployables`. baton can't tell
 from a command which deployables it really checks.
 
