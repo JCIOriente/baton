@@ -318,7 +318,7 @@ test('baton structure fails on an undeclared edge', (t) => {
   assert.equal(res.status, 1);
   assert.deepEqual(findings(res.stderr), ["✖ web/package.json: depends on deployable 'lib' (@acme/lib), which deployables[1].dependsOn doesn't list"]);
   assert.equal(JSON.parse(res.stdout).ok, false);
-  assert.match(summary(res.stderr), /1 failures$/);
+  assert.match(summary(res.stderr), /, 1 failures/);
   assert.deepEqual(JSON.parse(res.stdout).direction, [{ manifest: 'web/package.json', from: 'web', to: 'lib', dependency: '@acme/lib' }]);
 
   deployables[1].dependsOn = ['lib'];
