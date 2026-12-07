@@ -98,7 +98,10 @@ export function applicableGates({ root, config }) {
     return rowsFor({ stacks: only?.stacks ?? topStacks, kind: only?.kind, deps: hasDependencies(root) }, publish);
   }
 
-  const repoLevel = rowsFor({ stacks: topStacks, deps: hasDependencies(root) }, () => false).filter(({ gate }) => REPO_LEVEL_GATES.includes(gate));
+  const repoLevel = rowsFor(
+    { stacks: topStacks, deps: hasDependencies(root) || deployables.some((d) => hasOwnDependencies(root, d.path, deployables)) },
+    () => false,
+  ).filter(({ gate }) => REPO_LEVEL_GATES.includes(gate));
   const perDeployable = deployables.map((d) => {
     const publish = () =>
       PUBLISHING_KINDS.includes(d.kind) &&
