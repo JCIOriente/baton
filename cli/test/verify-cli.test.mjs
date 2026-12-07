@@ -236,7 +236,7 @@ test('verify on an old config keeps the step lines and shows no gate', (t) => {
  * A fake `gh` first on PATH that answers as user `me`, who already holds the claim on any issue.
  * Each call's arguments go to <dir>/gh.log as one JSON line; `pr create` answers with a PR URL.
  */
-function withFakeGh(dir) {
+function withFakeGh(dir, nodeArgs = []) {
   const log = join(dir, 'gh.log');
   const bin = join(dir, 'bin');
   mkdirSync(bin, { recursive: true });
@@ -263,7 +263,7 @@ else if (a[0] === 'pr' && a[1] === 'create') console.log('https://example.test/p
 `,
   );
   chmodSync(join(bin, 'gh'), 0o755);
-  return (cwd, ...args) => spawnSync(process.execPath, [cli, ...args], { cwd, env: { ...env, PATH: `${bin}:${env.PATH}` }, encoding: 'utf8' });
+  return (cwd, ...args) => spawnSync(process.execPath, [...nodeArgs, cli, ...args], { cwd, env: { ...env, PATH: `${bin}:${env.PATH}` }, encoding: 'utf8' });
 }
 
 test('start baseline reports a failing advisory step', (t) => {
@@ -426,16 +426,16 @@ test('baton verify --repo and --deployable split a stage without overlap', (t) =
   assert.match(unknown.stderr, /No deployable 'nope' \(recorded: web, api\)/);
 });
 
-/** A module for `node --import` that moves Date.now 61 seconds forward after its first call. */
+/** A module for `node --import` that moves Date.now 61 seconds forward on every call, so any two reads are over a minute apart. */
 function slowClock(t) {
   const dir = mkdtempSync(join(tmpdir(), 'baton-clock-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const file = join(dir, 'clock.mjs');
-  writeFileSync(file, 'const real = Date.now.bind(Date);\nlet calls = 0;\nDate.now = () => real() + (calls++ > 0 ? 61000 : 0);\n');
+  writeFileSync(file, 'const real = Date.now.bind(Date);\nlet shift = 0;\nDate.now = () => real() + (shift += 61000);\n');
   return file;
 }
 
-const TRIGGER = /^verify took 1\.0 min, over verify\.maxMinutes \(1\): split the gate .*\(templates\/ci\.yml\)\.$/m;
+const TRIGGER = /^verify took \d+\.\d min, over verify\.maxMinutes \(1\): split the gate .*\(templates\/ci\.yml\)\.$/m;
 
 test('baton verify prints the time trigger after a slow full run', (t) => {
   const { root } = monorepo(t, { verify: { maxMinutes: 1 } });
@@ -447,8 +447,23 @@ test('baton verify prints the time trigger after a slow full run', (t) => {
   assert.doesNotMatch(run('verify', '--repo').stdout, /verify took/);
 });
 
-test('only the verify command prints the time trigger, not the start baseline or done', () => {
-  const source = readFileSync(cli, 'utf8');
-  assert.equal(source.match(/timeTriggerLine\(/g).length, 1);
-  assert.match(source, /print\(values\.json \? stageJson\(res\) : \[formatSummary\(res\), timeTriggerLine\(/);
+test('baton start baseline and baton done never print the time trigger', (t) => {
+  const { dir, root, base } = repo(t, { verify: { maxMinutes: 1 }, validate: [step('tests', 0, { gates: ['unit-tests'] })] });
+  const gh = withFakeGh(dir, ['--import', slowClock(t)]);
+  const started = gh(root, 'start', '12');
+  assert.equal(started.status, 0, started.stderr);
+  assert.match(started.stdout, /baseline: validation passes before any change\./);
+  assert.doesNotMatch(started.stdout, /verify took/);
+  const path = join(base, 'task-13-task');
+  git(root, 'worktree', 'add', '-q', '-b', 'task/13-task', path, 'main');
+  git(path, 'commit', '-q', '--allow-empty', '-m', 'feat: x');
+  const done = gh(path, 'done', '--draft');
+  assert.equal(done.status, 0, done.stderr);
+  assert.doesNotMatch(done.stdout + done.stderr, /verify took/);
+});
+
+test('the usage text names the verify flags', () => {
+  const usage = spawnSync(process.execPath, [cli, 'help'], { encoding: 'utf8' }).stdout;
+  assert.ok(usage.includes('verify [--stage S] [--only NAME] [--deployable PATH | --repo]'), usage);
+  assert.ok(usage.includes('--deployable PATH runs the deployable steps covering PATH; --repo the repo steps'), usage);
 });

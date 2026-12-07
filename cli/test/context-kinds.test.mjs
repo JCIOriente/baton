@@ -122,6 +122,9 @@ test('context JSON-quotes an outside directory with a space, and prints no outsi
 test('context still prints when a package directory root cannot be read', (t) => {
   const files = { 'apps/web/package.json': PKG, 'apps/api/package.json': PKG, services: 'a file, not a directory' };
   const lines = contextLines(repo(t, { stacks: [], deployables: TWO }, files));
-  assert.ok(lines.some((l) => l.startsWith('Kind: web-app')), lines.join('\n'));
+  assert.ok(
+    lines.some((l) => l.startsWith('Kind: web-app')),
+    lines.join('\n'),
+  );
   assert.ok(!lines.some((l) => l.startsWith(OUTSIDE)), lines.join('\n'));
 });

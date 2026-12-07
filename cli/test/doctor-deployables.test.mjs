@@ -79,12 +79,12 @@ test('suggestValidate with two deployables gives the per-deployable steps', (t) 
   }
 });
 
-test('baton init on a two-deployable-shaped repo records one entry or none', (t) => {
+test('baton init on a two-deployable-shaped repo records one library entry, as before', (t) => {
   const root = repo(t, {}, { 'apps/web/package.json': PKG, 'apps/api/package.json': PKG });
   const config = join(root, '.baton/config.json');
   rmSync(config);
   const res = spawnSync(process.execPath, [cli, 'init'], { cwd: root, env, encoding: 'utf8' });
   assert.equal(res.status, 0, res.stderr);
   const written = JSON.parse(readFileSync(config, 'utf8'));
-  assert.ok((written.deployables ?? []).length <= 1, JSON.stringify(written.deployables));
+  assert.deepEqual(written.deployables, [{ path: '.', kind: 'library' }]);
 });
