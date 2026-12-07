@@ -15,17 +15,28 @@ const names = (res) => res.results.map((r) => r.name);
 const cwdSafe = steps.map((s) => (s.cwd ? { ...s, cwd: 'cli' } : s));
 
 test('runStage slices by deployable and repo without overlap', () => {
+  const deps = [{ path: '.' }, { path: 'cli' }];
+  const list = [
+    { name: 'root', run: 'true', gates: ['lint'] },
+    { name: 'sub', run: 'true', cwd: 'cli', gates: ['tests'] },
+    { name: 'dot', run: 'true', deployables: ['.'], gates: ['types'] },
+  ];
+  const slices = [run({ repo: true }, list, deps), ...deps.map((d) => run({ deployable: d.path }, list, deps))];
+  assert.deepEqual(names(slices[0]), ['root']);
+  assert.deepEqual(slices.flatMap(names).sort(), ['dot', 'root', 'sub']);
+  assert.equal(slices[2].deployable, 'cli');
+  assert.equal(slices[0].repo, true);
+  assert.equal(slices[2].narrowed, true);
+  assert.equal(typeof slices[2].elapsedMs, 'number');
+  assert.equal(stageJson(slices[2]).narrowed, true);
+});
+
+test('runStage runs a step listing several paths in each of their slices', () => {
   const deps = [{ path: '.' }, { path: 'cli' }, { path: 'api' }];
-  const seen = [names(run({ repo: true }, cwdSafe, deps))];
-  for (const d of deps) seen.push(names(run({ deployable: d.path }, cwdSafe, deps)));
-  assert.deepEqual(seen[0], ['root']);
-  assert.deepEqual(seen.flat().sort(), ['multi', 'multi', 'root', 'webstep'].sort());
-  const res = run({ deployable: 'cli' }, cwdSafe, deps);
-  assert.equal(res.deployable, 'cli');
-  assert.equal(res.narrowed, true);
-  assert.equal(typeof res.elapsedMs, 'number');
-  assert.equal(stageJson(res).narrowed, true);
-  assert.equal(run({ repo: true }, cwdSafe, deps).repo, true);
+  const list = [{ name: 'multi', run: 'true', deployables: ['.', 'api'], gates: ['types'] }];
+  assert.deepEqual(names(run({ deployable: '.' }, list, deps)), ['multi']);
+  assert.deepEqual(names(run({ deployable: 'api' }, list, deps)), ['multi']);
+  assert.throws(() => run({ deployable: 'cli' }, list, deps), { message: "No steps for deployable 'cli' in stage 'local'" });
 });
 
 test('runStage with a single . entry splits deployable and repo steps', () => {
