@@ -3,6 +3,7 @@
 
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { stepCoverage } from './deployables.mjs';
 import { normalizeStep } from './gates.mjs';
 import { BatonError, runShell } from './util.mjs';
 
@@ -35,16 +36,37 @@ export function runSetup(steps, top) {
 /**
  * Run the validate steps of one stage in config order. A failing blocking step stops the run and
  * marks the rest `not-run`; a failing advisory step is reported and the run goes on.
- * `only` keeps the stage's steps named `only` or covering gate `only`; no match throws a
- * BatonError listing the stage's steps. `skip` is `gates.skip`.
+ * `deployable` (a path) keeps the deployable steps covering it, `repo` the repo steps; `only` then
+ * keeps the steps named `only` or covering gate `only`. An empty selection throws a BatonError
+ * listing the stage's steps. `skip` is `gates.skip`, `deployables` is `config.deployables ?? []`,
+ * and `now` is the clock (read at call time).
  */
-export function runStage(steps, top, { stage, only, label, skip }) {
+export function runStage(steps, top, { stage, only, label, skip, deployable, repo, deployables = [], now = () => Date.now() }) {
+  const repoSlice = Boolean(repo);
+  if (deployable !== undefined && repoSlice) throw new BatonError("--deployable and --repo can't be used together");
+  if (deployable !== undefined && !deployables.some((d) => d.path === deployable)) {
+    const recorded = deployables.map((d) => d.path).join(', ') || 'none';
+    throw new BatonError(`No deployable '${deployable}' (recorded: ${recorded})`);
+  }
+  const start = now();
   const all = steps.map(normalizeStep);
   const inStage = all.filter((s) => s.stages.includes(stage));
-  const selected = only === undefined ? inStage : inStage.filter((s) => s.name === only || s.gates.includes(only));
-  if (only !== undefined && !selected.length) {
+  const sliced = deployable !== undefined || repoSlice;
+  const inSlice = inStage.filter((s) => {
+    if (!sliced) return true;
+    const { paths, repoStep } = stepCoverage(steps[all.indexOf(s)], deployables);
+    return deployable !== undefined ? !repoStep && paths.includes(deployable) : repoStep;
+  });
+  const selected = only === undefined ? inSlice : inSlice.filter((s) => s.name === only || s.gates.includes(only));
+  if (!selected.length && (only !== undefined || sliced)) {
     const names = inStage.map((s) => s.name).join(', ') || '(none)';
-    throw new BatonError(`No step or gate named '${only}' in stage '${stage}'`, { hint: `Steps in stage '${stage}': ${names}.` });
+    const who = deployable !== undefined ? `deployable '${deployable}'` : 'the repo steps';
+    let message = `No step or gate named '${only}' in stage '${stage}'`;
+    if (sliced) {
+      if (only !== undefined) message += ` for ${who}`;
+      else message = deployable !== undefined ? `No steps for deployable '${deployable}' in stage '${stage}'` : `No repo steps in stage '${stage}'`;
+    }
+    throw new BatonError(message, { hint: `Steps in stage '${stage}': ${names}.` });
   }
   const results = [];
   let stopped = false;
@@ -61,11 +83,15 @@ export function runStage(steps, top, { stage, only, label, skip }) {
   return {
     ok: !stopped,
     stage,
-    narrowed: only !== undefined,
+    narrowed: only !== undefined || sliced,
     ...(only !== undefined && { only }),
+    ...(deployable !== undefined && { deployable }),
+    ...(repoSlice && { repo: true }),
+    elapsedMs: now() - start,
     results,
     notInStage: all.filter((s) => !s.stages.includes(stage)).map((s) => ({ name: s.name, run: s.run, stages: s.stages })),
     skipped: Object.entries(skip ?? {}).map(([gate, reason]) => ({ gate, reason })),
+    deployableSkips: deployables.flatMap((d) => Object.entries(d.skip ?? {}).map(([gate, reason]) => ({ path: d.path, gate, reason }))),
   };
 }
 
@@ -102,7 +128,19 @@ export function formatSummary(res) {
     else lines.push(`  ✖ ${r.name} ${gates} advisory: ${r.reason}`);
   }
   if (res.notInStage.length) lines.push(`not in this stage: ${res.notInStage.map((s) => `${s.name} (${s.stages.join(', ')})`).join(', ')}`);
-  if (res.skipped.length) lines.push(`skipped gates: ${res.skipped.map((s) => `${s.gate} (${s.reason})`).join(', ')}`);
-  if (res.narrowed) lines.push(`Narrowed run (--only ${res.only}): not a gate run.`);
+  const skips = [...res.skipped.map((s) => `${s.gate} (${s.reason})`), ...(res.deployableSkips ?? []).map((s) => `${s.gate} (${s.path}: ${s.reason})`)];
+  if (skips.length) lines.push(`skipped gates: ${skips.join(', ')}`);
+  if (res.narrowed) {
+    const flags = [res.deployable !== undefined && `--deployable ${res.deployable}`, res.repo && '--repo', res.only !== undefined && `--only ${res.only}`];
+    lines.push(`Narrowed run (${flags.filter(Boolean).join(' ')}): not a gate run.`);
+  }
   return lines.join('\n');
+}
+
+/** The line to print when a full run took longer than `verify.maxMinutes`, else null. */
+export function timeTriggerLine(res, maxMinutes) {
+  if (maxMinutes === undefined || res.narrowed || res.results.some((r) => r.status === 'not-run')) return null;
+  if (res.elapsedMs <= maxMinutes * 60000) return null;
+  const minutes = (res.elapsedMs / 60000).toFixed(1);
+  return `verify took ${minutes} min, over verify.maxMinutes (${maxMinutes}): split the gate (stacks/common.md, Size and structure): static checks and tests in separate steps, per-deployable runs with --repo and --deployable, CI jobs in parallel (templates/ci.yml).`;
 }
