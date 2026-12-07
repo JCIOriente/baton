@@ -75,6 +75,9 @@ crate:
 cargo-deny enforces the dependency direction between crates. Review checks that `store`'s
 public API exposes no driver types, that `core` does no I/O and that adapters hold no rules.
 
+In a monorepo, crates depend on each other only through `Cargo.toml`, so the common guide's
+root rule 2 (imports only through a public entry) holds by construction.
+
 A module with parts is `foo.rs` plus a `foo/` folder, never `foo/mod.rs`. Clippy's
 `mod_module_files` lint enforces it. It is off by default and `-D warnings` doesn't enable it,
 so turn it on: `[workspace.lints.clippy] mod_module_files = "deny"`, with `[lints] workspace = true`
