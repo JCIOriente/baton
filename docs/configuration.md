@@ -36,14 +36,16 @@ anything left out falls back to the defaults. See
   `stacks` that applies to this deployable. `skip` is `{ "<gate>": "<reason>" }` like
   `gates.skip`, for this deployable only. `dependsOn` lists the deployable paths this one may
   use (not itself, no duplicates, no cycle; absent means none), and `baton structure` checks
-  it against the manifests. With two or more deployables, the repo-level gates `secrets`,
-  `install`, `audit` and `structure` can't be skipped per deployable (only in `gates.skip`);
-  every other gate must be covered or skipped per deployable
+  it against the manifests. The repo-level gates `secrets`, `install`, `audit` and `structure`
+  can't be skipped in a deployable's `skip` (only in `gates.skip`), whatever the number of
+  entries. With two or more deployables, every other gate must be covered or skipped per
+  deployable
 - a `validate` step's `deployables`: an array of recorded deployable paths the step covers.
-  Without it, a step covers the deployable its `cwd` is in, or every deployable when `cwd` is
-  outside them or unset
-- `verify`: `{ maxMinutes? }`, an integer of at least 1. When a `baton verify` text run takes
-  longer, it prints a line asking you to split the gate: static checks and tests in separate
+  Without it, a step with a `cwd` other than `.` that a deployable holds covers that deployable.
+  A step with no `cwd`, `cwd` `.`, or a `cwd` no deployable holds is a repo step and covers
+  every deployable
+- `verify`: `{ maxMinutes? }`, an integer of at least 1. When a full `baton verify` run (not
+  narrowed, every selected step run, in text mode and not `--json`) takes longer, it prints a line asking you to split the gate: static checks and tests in separate
   steps, per-deployable runs with `--repo` and `--deployable`, CI jobs in parallel
   ([`templates/ci.yml`](../templates/ci.yml))
 - `ci`: `{ enabled, reason? }`, whether the repo has CI; `reason` is required when it hasn't
@@ -83,7 +85,8 @@ files and workflow. When enabled, release-please maintains a release PR with the
 `baton help` lists every command. Read commands accept `--json`.
 
 `baton verify [--stage S] [--only NAME] [--deployable PATH | --repo]`: `--deployable PATH` runs
-the steps covering that deployable; `--repo` the steps covering every one. They can't be used
+the deployable steps covering PATH; `--repo` the repo steps. They can't be used
 together, compose with `--stage` and `--only`, and make a narrowed run (not a gate run). A CI
 matrix of `baton verify --stage ci --repo` plus one `--deployable <path>` job per entry runs
-every step once.
+every step once, except a step whose `deployables` lists several paths, which runs in each of
+their jobs.

@@ -81,7 +81,7 @@ hold at the root:
    manager has them: pnpm catalogs, Cargo `[workspace.dependencies]`. `baton doctor` finds a
    second lockfile.
 2. **Imports go only through a deployable's public entry**, enforced by the stack's lint rule
-   (each stack guide's Layout names it).
+   (the TypeScript guide's Layout names it for TypeScript and JavaScript; Rust holds it by construction, see the Rust guide's Layout).
 3. **Direction is declared in `dependsOn`** on the deployable's entry, and `baton structure`
    checks it against the manifests.
 4. **One entry point: `baton verify`.** `--deployable <path>` and `--repo` run one slice each.

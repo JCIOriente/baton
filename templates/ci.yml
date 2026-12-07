@@ -28,7 +28,8 @@ jobs:
 
 # Trigger: the full gate passes verify.maxMinutes, or the repo has several deployables. Run one
 # job per slice instead of the single `ci` job above: `--repo` runs the repo steps and
-# `--deployable <path>` the steps covering that deployable, so every step runs exactly once.
+# `--deployable <path>` the steps covering that deployable, so every step runs once, except a step whose `deployables` lists several paths, which runs in
+# each of their jobs.
 #
 #   ci:
 #     runs-on: ubuntu-26.04
@@ -36,6 +37,9 @@ jobs:
 #     strategy:
 #       fail-fast: false
 #       matrix:
+#         # One `--deployable <path>` per entry in `deployables` (including `.` when it is one).
+#         # Update this list whenever `deployables` changes: a deployable missing from it runs
+#         # none of its deployable steps in CI.
 #         slice: ["--repo", "--deployable web", "--deployable services/api"]
 #     steps:
 #       - (checkout, setup and tool install as above)
