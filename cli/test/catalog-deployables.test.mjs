@@ -85,3 +85,80 @@ test('a single entry with its own stacks narrows only the deployable gates', () 
   assert.ok(rows.some((r) => r.gate === 'install'));
   assert.ok(rows.some((r) => r.gate === 'types' && r.why === 'stack rust enabled'));
 });
+
+test('install and audit follow manifests deeper than the manifest search of the root', () => {
+  const files = { 'tools/web/package.json': '{"dependencies":{"react":"18"}}', 'tools/api/package.json': '{"dependencies":{"express":"4"}}' };
+  const config = {
+    stacks: [],
+    release: { publish: [] },
+    deployables: [
+      { path: 'tools/web', kind: 'web-app' },
+      { path: 'tools/api', kind: 'node-service' },
+    ],
+  };
+  const rows = applicableGates({ root: repo(files), config });
+  assert.equal(find(rows, 'install', undefined).length, 1);
+  assert.equal(find(rows, 'audit', undefined).length, 1);
+});
+
+test('a public library and a public cli get their own publish rows', () => {
+  const files = { 'lib/package.json': '{"name":"l"}', 'tool/package.json': '{"name":"t"}' };
+  const deployables = [
+    { path: 'lib', kind: 'library' },
+    { path: 'tool', kind: 'cli' },
+  ];
+  const withPublish = applicableGates({ root: repo(files), config: { stacks: [], release: { publish: ['npm'] }, deployables } });
+  assert.deepEqual(
+    withPublish.filter((r) => r.gate === 'publish'),
+    [
+      { gate: 'publish', why: 'release.publish is set', deployable: 'lib' },
+      { gate: 'publish', why: 'release.publish is set', deployable: 'tool' },
+    ],
+  );
+  const without = applicableGates({ root: repo(files), config: { stacks: [], release: { publish: [] }, deployables } });
+  assert.deepEqual(
+    without.filter((r) => r.gate === 'publish'),
+    [{ gate: 'publish', why: 'kind library', deployable: 'lib' }],
+  );
+});
+
+test("a nested deployable's manifests don't count for its parent", () => {
+  const files = { 'package.json': '{"name":"root"}', 'web/package.json': '{"dependencies":{"react":"18"}}' };
+  const config = {
+    stacks: [],
+    release: { publish: [] },
+    deployables: [
+      { path: '.', kind: 'rust-service' },
+      { path: 'web', kind: 'web-app' },
+    ],
+  };
+  const rows = applicableGates({ root: repo(files), config });
+  assert.equal(find(rows, 'unused-deps', '.').length, 0);
+  assert.equal(find(rows, 'unused-deps', 'web').length, 1);
+});
+
+test('an entry without stacks uses the top-level stacks', () => {
+  const config = {
+    stacks: ['react'],
+    release: { publish: [] },
+    deployables: [
+      { path: 'web', kind: 'web-app' },
+      { path: 'api', kind: 'node-service', stacks: [] },
+    ],
+  };
+  const rows = applicableGates({ root: repo(), config });
+  assert.deepEqual(find(rows, 'build', 'web'), [{ gate: 'build', why: 'stack react enabled', deployable: 'web' }]);
+  assert.equal(find(rows, 'build', 'api').length, 0);
+});
+
+test('rows without a deployable are the repo-level gates only, and deployable rows follow catalog then config order', () => {
+  const rows = applicableGates({ root: repo(FILES), config: NUTSHELL });
+  assert.deepEqual(
+    rows.filter((r) => !r.deployable).map((r) => r.gate),
+    ['secrets', 'install', 'audit', 'structure'],
+  );
+  const sequence = rows.filter((r) => r.deployable).map((r) => `${r.gate}@${r.deployable}`);
+  const order = (gate) => sequence.map((s) => s.split('@')[0]).indexOf(gate);
+  assert.ok(order('lint') < order('types'));
+  assert.deepEqual(sequence.slice(0, 4), ['format@.', 'format@web', 'lint@.', 'lint@web']);
+});
