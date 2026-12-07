@@ -73,7 +73,7 @@ export function buildContext({ root, top = root, found, config }, { pluginRoot, 
     config,
     pluginRoot,
     detected: config.deployables === undefined ? safeDetectKind(top) : null,
-    outside: recorded ? outsideDirs({ root: top, config }) : [],
+    outside: recorded ? safeOutsideDirs(top, config) : [],
   });
   // The kind line joins the preset block, or opens its own when there is none.
   lines.push(...presetLines, ...(kindLines.length && !presetLines.length ? [''] : []), ...kindLines);
@@ -127,6 +127,15 @@ function safeGuardStatus(root) {
 function safeDetect(root) {
   try {
     return detectStacks(root).stacks;
+  } catch {
+    return [];
+  }
+}
+
+// An unreadable package directory root drops only the outside line, as safeDetect does for detection.
+function safeOutsideDirs(root, config) {
+  try {
+    return outsideDirs({ root, config });
   } catch {
     return [];
   }
