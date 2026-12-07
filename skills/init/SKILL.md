@@ -57,7 +57,9 @@ disable-model-invocation: true
        reason. For `. Record tools.package-manager first.`, record it and rerun `baton doctor`.
      - A skip takes the gate out of its step's `gates`: split a merged step first, and remove a
        step with no gate left. A covered gate can't also be in `gates.skip`.
-     - After a changed kind, rerun `baton doctor` and handle its new gate gaps as above.
+     - After a changed kind, rerun `baton doctor` and handle its new gate gaps as above. A repo
+       with several deployables reruns `baton doctor` too and takes the per-deployable suggestions
+       (steps with a `deployables` key, named `<slug>-<name>`).
      - Check that a `tests` step listing `integration-tests` runs that suite, not only the unit
        tests.
      - Check that every recipe a step calls exists and does what its gate needs. The `e2e`

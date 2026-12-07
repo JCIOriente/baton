@@ -60,6 +60,9 @@ never as something they agreed to.
      `No recorded kind (detected <kind>: <evidence>): baton:spec and baton:init record it with the decision brief (templates/decision-brief.md).`
      Only the kind runs then: step 1's kind question, then step 6's `deployables` record, unless
      another trigger also holds;
+   - the session context prints
+     `Package directories outside every recorded deployable: <dirs>. baton:spec records them with the decision brief (templates/decision-brief.md).`
+     Only the kind runs then, as for `No recorded kind`;
    - the user asks to change a recorded choice.
 
    Its picks are a pick like the approaches (Order): nothing is recorded before them. After
