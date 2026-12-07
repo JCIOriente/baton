@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { CONFIG_DIR, CONFIG_FILE, configPath, DEFAULT_CONFIG, loadConfig, reviewerFocus, reviewersFor } from './lib/config.mjs';
 import { buildContext } from './lib/context.mjs';
+import { lockfileFindings } from './lib/deployables.mjs';
 import { detectStacks, suggestSetup } from './lib/detect.mjs';
 import { applicableGates, coverageFindings, normalizeStep, orderFindings, STAGES, suggestValidate, YARN_CLASSIC_NOTE } from './lib/gates.mjs';
 import {
@@ -40,7 +41,7 @@ import {
   parseSpecRef,
   renderHandoff,
 } from './lib/handoff.mjs';
-import { deployablePathFinding, detectKind } from './lib/kinds.mjs';
+import { deployablePathFindings, detectKind } from './lib/kinds.mjs';
 import { factsVsInstalled, installedVersions, loadProvenance, upstreamFindings } from './lib/provenance.mjs';
 import { getProvider } from './lib/providers/github.mjs';
 import { runStructure } from './lib/structure.mjs';
@@ -956,8 +957,9 @@ function doctor(argv) {
     findings.push(...releaseFindings({ config, files }));
     findings.push(...coverageFindings(config, applicableGates({ root: top, config }), top));
     findings.push(...orderFindings(config.validate.map(normalizeStep)));
-    const path = deployablePathFinding({ root: top, config });
-    if (path) findings.push({ kind: 'deployables', message: path });
+    for (const message of [...lockfileFindings({ root: top, config }), ...deployablePathFindings({ root: top, config })]) {
+      findings.push({ kind: 'deployables', message });
+    }
   }
 
   // The guard stands down in CI and cloud sessions; a bare repo has no main checkout to protect.

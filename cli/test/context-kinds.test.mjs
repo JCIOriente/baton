@@ -31,7 +31,10 @@ function repo(t, config, files = {}) {
   assert.equal(spawnSync('git', ['init', '-q', '-b', 'main'], { cwd: root, env }).status, 0);
   mkdirSync(join(root, '.baton'));
   writeFileSync(join(root, '.baton/config.json'), JSON.stringify(config));
-  for (const [path, text] of Object.entries(files)) writeFileSync(join(root, path), text);
+  for (const [path, text] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  }
   return root;
 }
 
@@ -83,4 +86,35 @@ test("doctor flags a deployables path that isn't a directory", (t) => {
     JSON.parse(res.stdout).filter((f) => f.kind === 'deployables'),
     [{ kind: 'deployables', message: "deployables[0].path 'missing' is not a directory in this repo" }],
   );
+});
+
+const OUTSIDE = 'Package directories outside every recorded deployable:';
+const TWO = [
+  { path: 'apps/web', kind: 'web-app' },
+  { path: 'apps/api', kind: 'node-service' },
+];
+const PKG = '{"name":"x"}';
+
+test('baton context prints the kind and outside lines for two deployables', (t) => {
+  const root = repo(t, { stacks: [], deployables: TWO }, { 'apps/web/package.json': PKG, 'apps/api/package.json': PKG, 'packages/x/package.json': PKG });
+  const lines = contextLines(root);
+  const at = lines.findIndex((l) => l.startsWith('Kind: web-app'));
+  assert.equal(lines[at], `Kind: web-app (path: apps/web). Read its profile with the stack guides: ${pluginRoot}/kinds/web-app.md`);
+  assert.equal(lines[at + 1], `Kind: node-service (path: apps/api). Read its profile with the stack guides: ${pluginRoot}/kinds/node-service.md`);
+  assert.equal(lines[at + 2], `${OUTSIDE} packages/x. baton:spec records them with the decision brief (templates/decision-brief.md).`);
+});
+
+test('context lists five outside directories and counts the rest', (t) => {
+  const files = { 'apps/web/package.json': PKG, 'apps/api/package.json': PKG };
+  for (const d of ['a', 'b', 'c', 'd', 'e', 'f', 'g']) files[`${d}/package.json`] = PKG;
+  const text = contextLines(repo(t, { stacks: [], deployables: TWO }, files)).join('\n');
+  assert.ok(text.includes(`${OUTSIDE} a, b, c, d, e and 2 more. baton:spec records`), text);
+});
+
+test('context JSON-quotes an outside directory with a space, and prints no outside line for []', (t) => {
+  const files = { 'apps/web/package.json': PKG, 'apps/api/package.json': PKG, 'my dir/package.json': PKG };
+  const text = contextLines(repo(t, { stacks: [], deployables: TWO }, files)).join('\n');
+  assert.ok(text.includes(`${OUTSIDE} "my dir". baton:spec`), text);
+  const none = contextLines(repo(t, { stacks: [], deployables: [] }, files)).join('\n');
+  assert.ok(!none.includes('Kind:') && !none.includes(OUTSIDE), none);
 });

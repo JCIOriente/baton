@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { BASELINE_GUIDE } from './config.mjs';
+import { outsideDirs } from './deployables.mjs';
 import { detectStacks } from './detect.mjs';
 import { DEFAULT_STAGES, normalizeStep } from './gates.mjs';
 import { currentBranch, currentTop, issueFromBranch } from './git.mjs';
@@ -67,7 +68,13 @@ export function buildContext({ root, top = root, found, config }, { pluginRoot, 
     lines.push(`Detected but not enabled: ${notEnabled.join(', ')}. Suggest adding them to "stacks" in .baton/config.json if the project uses them.`);
   }
   const presetLines = presetContextLines(config);
-  const kindLines = kindContextLines({ config, pluginRoot, detected: config.deployables === undefined ? safeDetectKind(top) : null });
+  const recorded = Array.isArray(config.deployables) && config.deployables.length > 0;
+  const kindLines = kindContextLines({
+    config,
+    pluginRoot,
+    detected: config.deployables === undefined ? safeDetectKind(top) : null,
+    outside: recorded ? outsideDirs({ root: top, config }) : [],
+  });
   // The kind line joins the preset block, or opens its own when there is none.
   lines.push(...presetLines, ...(kindLines.length && !presetLines.length ? [''] : []), ...kindLines);
   const conventions = config.conventions.map((c) => join(top, c)).filter((p) => existsSync(p));

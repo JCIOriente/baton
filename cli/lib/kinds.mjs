@@ -223,12 +223,22 @@ export function packageDirs(root) {
   return [...dirs].sort();
 }
 
-/** The session-context kind line: the recorded kind, the detected trigger, or nothing. Reads no files. */
-export function kindContextLines({ config, pluginRoot, detected }) {
+const OUTSIDE_SHOWN = 5;
+const PLAIN_DIR = /^[A-Za-z0-9._/-]+$/;
+
+/** The session-context lines: a kind line per entry, the outside-directories line, or the detected trigger. Reads no files. */
+export function kindContextLines({ config, pluginRoot, detected, outside = [] }) {
   const { deployables } = config;
   if (Array.isArray(deployables) && deployables.length > 0) {
-    const { kind, path } = deployables[0];
-    return [`Kind: ${kind} (path: ${path}). Read its profile with the stack guides: ${pluginRoot}/kinds/${kind}.md`];
+    const lines = deployables.map(({ kind, path }) => `Kind: ${kind} (path: ${path}). Read its profile with the stack guides: ${pluginRoot}/kinds/${kind}.md`);
+    if (outside.length > 0) {
+      const dirs = outside.slice(0, OUTSIDE_SHOWN).map((dir) => (PLAIN_DIR.test(dir) ? dir : JSON.stringify(dir)));
+      const more = outside.length > OUTSIDE_SHOWN ? ` and ${outside.length - OUTSIDE_SHOWN} more` : '';
+      lines.push(
+        `Package directories outside every recorded deployable: ${dirs.join(', ')}${more}. baton:spec records them with the decision brief (templates/decision-brief.md).`,
+      );
+    }
+    return lines;
   }
   if (deployables === undefined && detected) {
     return [
@@ -238,18 +248,22 @@ export function kindContextLines({ config, pluginRoot, detected }) {
   return [];
 }
 
-/** The doctor finding when the recorded path isn't a directory inside the repo (symlinks resolved), or null. */
-export function deployablePathFinding({ root, config }) {
-  const path = config.deployables?.[0]?.path;
-  if (typeof path !== 'string') return null;
-  const finding = `deployables[0].path '${path}' is not a directory in this repo`;
-  try {
-    const top = realpathSync(root);
-    const real = realpathSync(join(root, path));
-    if (real !== top && !real.startsWith(top + sep)) return finding;
-    return statSync(real).isDirectory() ? null : finding;
-  } catch (err) {
-    if (['ENOENT', 'ENOTDIR', 'ELOOP'].includes(err.code)) return finding;
-    throw err;
-  }
+/** One doctor finding per entry whose path isn't a directory inside the repo (symlinks resolved). */
+export function deployablePathFindings({ root, config }) {
+  const deployables = Array.isArray(config.deployables) ? config.deployables : [];
+  const top = realpathSync(root);
+  const findings = [];
+  deployables.forEach((entry, i) => {
+    const path = entry?.path;
+    if (typeof path !== 'string') return;
+    const finding = `deployables[${i}].path '${path}' is not a directory in this repo`;
+    try {
+      const real = realpathSync(join(root, path));
+      if ((real !== top && !real.startsWith(top + sep)) || !statSync(real).isDirectory()) findings.push(finding);
+    } catch (err) {
+      if (!['ENOENT', 'ENOTDIR', 'ELOOP'].includes(err.code)) throw err;
+      findings.push(finding);
+    }
+  });
+  return findings;
 }
