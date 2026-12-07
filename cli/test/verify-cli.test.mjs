@@ -382,3 +382,73 @@ test('verify and doctor on a branch without the config of the main checkout say 
   assert.ok(config[0].message.startsWith(expected), config[0].message);
   assert.doesNotMatch(config[0].message, /\(run `baton init`\)/);
 });
+
+/** A two-deployable repo: a repo step, a step each for web and api, and one covering both. */
+function monorepo(t, extra = {}) {
+  return repo(t, {
+    deployables: [
+      { path: 'web', kind: 'web-app' },
+      { path: 'api', kind: 'node-service' },
+    ],
+    validate: [
+      step('secrets', 0, { gates: ['secrets'] }),
+      step('web-tests', 0, { gates: ['unit-tests'], deployables: ['web'] }),
+      step('api-tests', 0, { gates: ['unit-tests'], deployables: ['api'] }),
+      step('shared', 0, { gates: ['lint'], deployables: ['web', 'api'] }),
+    ],
+    ...extra,
+  });
+}
+
+test('baton verify --repo and --deployable split a stage without overlap', (t) => {
+  const { root } = monorepo(t);
+  const slice = (...flags) => {
+    rmSync(join(root, 'ran.log'), { force: true });
+    const res = baton(root, 'verify', ...flags);
+    assert.equal(res.status, 0, res.stderr);
+    return ran(root);
+  };
+  const repoSteps = slice('--repo');
+  const web = slice('--deployable', 'web');
+  const api = slice('--deployable', 'api');
+  assert.deepEqual(repoSteps, ['secrets']);
+  assert.deepEqual(web, ['web-tests', 'shared']);
+  assert.deepEqual(api, ['api-tests', 'shared']);
+  assert.deepEqual([...new Set([...repoSteps, ...web, ...api])].sort(), ['api-tests', 'secrets', 'shared', 'web-tests']);
+  const summary = baton(root, 'verify', '--deployable', 'web', '--only', 'web-tests').stdout;
+  assert.match(summary, /Narrowed run \(--deployable web --only web-tests\): not a gate run\.$/m);
+
+  const both = baton(root, 'verify', '--repo', '--deployable', 'web');
+  assert.equal(both.status, 1);
+  assert.match(both.stderr, /--deployable and --repo can't be used together/);
+  const unknown = baton(root, 'verify', '--deployable', 'nope');
+  assert.equal(unknown.status, 1);
+  assert.match(unknown.stderr, /No deployable 'nope' \(recorded: web, api\)/);
+});
+
+/** A module for `node --import` that moves Date.now 61 seconds forward after its first call. */
+function slowClock(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'baton-clock-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'clock.mjs');
+  writeFileSync(file, 'const real = Date.now.bind(Date);\nlet calls = 0;\nDate.now = () => real() + (calls++ > 0 ? 61000 : 0);\n');
+  return file;
+}
+
+const TRIGGER = /^verify took 1\.0 min, over verify\.maxMinutes \(1\): split the gate .*\(templates\/ci\.yml\)\.$/m;
+
+test('baton verify prints the time trigger after a slow full run', (t) => {
+  const { root } = monorepo(t, { verify: { maxMinutes: 1 } });
+  const run = (...args) => spawnSync(process.execPath, ['--import', slowClock(t), cli, ...args], { cwd: root, env, encoding: 'utf8' });
+  const text = run('verify');
+  assert.equal(text.status, 0, text.stderr);
+  assert.match(text.stdout, TRIGGER);
+  assert.doesNotMatch(run('verify', '--json').stdout, /verify took/);
+  assert.doesNotMatch(run('verify', '--repo').stdout, /verify took/);
+});
+
+test('only the verify command prints the time trigger, not the start baseline or done', () => {
+  const source = readFileSync(cli, 'utf8');
+  assert.equal(source.match(/timeTriggerLine\(/g).length, 1);
+  assert.match(source, /print\(values\.json \? stageJson\(res\) : \[formatSummary\(res\), timeTriggerLine\(/);
+});

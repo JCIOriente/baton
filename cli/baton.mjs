@@ -60,7 +60,7 @@ import {
   unblockable,
 } from './lib/tasks.mjs';
 import { BatonError, deepMerge, print, runShell, slugify } from './lib/util.mjs';
-import { formatSummary, runSetup, runStage, stageJson } from './lib/verify.mjs';
+import { formatSummary, runSetup, runStage, stageJson, timeTriggerLine } from './lib/verify.mjs';
 import { cleanDecision, fromGithub, isStale, oneLine } from './lib/worktree-clean.mjs';
 
 const PLUGIN_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -100,8 +100,10 @@ Execution
   handoff [--spec PATH] [--json]   Draft the next session's prompt from GitHub and git state (read-only)
 
 Integration
-  verify [--stage S] [--only NAME] Run the validation steps of stage S (commit|local|ci, default local);
-                                   --only NAME keeps the steps named NAME or covering gate NAME
+  verify [--stage S] [--only NAME] [--deployable PATH | --repo]
+                                   Run the validation steps of stage S (commit|local|ci, default local);
+                                   --only NAME keeps the steps named NAME or covering gate NAME;
+                                   --deployable PATH runs the deployable steps covering PATH; --repo the repo steps
   structure [--json] [--suggest-allowlist]   Check source files against the size limit and allowlist
   reviewers [--all]                Reviewer briefs to dispatch, with the changed files each should focus on
   done [--draft] [--title T] [--body-file F] [--skip-review REASON]
@@ -820,16 +822,16 @@ function canonicalSpec(value) {
 // --- Integration ----------------------------------------------------------
 
 /** Run the validate steps of `stage` (see runStage); `only` narrows the run. */
-function runValidation(config, top, { stage = 'local', only, label = 'verify' } = {}) {
+function runValidation(config, top, { stage = 'local', only, label = 'verify', deployable, repo } = {}) {
   if (!STAGES.includes(stage)) throw new BatonError(`unknown stage '${stage}'`, { hint: `Use one of: ${STAGES.join(', ')}.` });
-  return runStage(config.validate, top, { stage, only, label, skip: config.gates?.skip });
+  return runStage(config.validate, top, { stage, only, label, skip: config.gates?.skip, deployable, repo, deployables: config.deployables ?? [] });
 }
 
 function verify(argv) {
-  const { values } = opts(argv, { stage: { type: 'string' }, only: { type: 'string' } });
+  const { values } = opts(argv, { stage: { type: 'string' }, only: { type: 'string' }, deployable: { type: 'string' }, repo: { type: 'boolean' } });
   const { config } = requireConfig();
-  const res = runValidation(config, currentTop(), { stage: values.stage, only: values.only });
-  print(values.json ? stageJson(res) : formatSummary(res));
+  const res = runValidation(config, currentTop(), { stage: values.stage, only: values.only, deployable: values.deployable, repo: values.repo });
+  print(values.json ? stageJson(res) : [formatSummary(res), timeTriggerLine(res, config.verify?.maxMinutes)].filter(Boolean).join('\n'));
   if (!res.ok) process.exitCode = 1;
 }
 
