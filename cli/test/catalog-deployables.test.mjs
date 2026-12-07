@@ -33,8 +33,14 @@ test('applicableGates gives repo-level rows once and deployable rows per entry',
   assert.equal(find(rows, 'integration-tests', '.').length, 1);
   assert.equal(find(rows, 'integration-tests', 'web').length, 1);
   const firstDeployable = rows.findIndex((r) => r.deployable);
-  assert.ok(rows.slice(0, firstDeployable).every((r) => !r.deployable), 'repo-level rows come first');
-  assert.deepEqual(rows.filter((r) => r.deployable && r.gate === 'unit-tests').map((r) => r.deployable), ['.', 'web']);
+  assert.ok(
+    rows.slice(0, firstDeployable).every((r) => !r.deployable),
+    'repo-level rows come first',
+  );
+  assert.deepEqual(
+    rows.filter((r) => r.deployable && r.gate === 'unit-tests').map((r) => r.deployable),
+    ['.', 'web'],
+  );
 });
 
 test("applicableGates uses a deployable's own stacks and manifests", () => {
@@ -58,15 +64,24 @@ test('applicableGates falls back to a repo-level publish row', () => {
     ],
   };
   const rows = applicableGates({ root: repo(files), config });
-  assert.deepEqual(rows.filter((r) => r.gate === 'publish'), [{ gate: 'publish', why: 'release.publish is set' }]);
+  assert.deepEqual(
+    rows.filter((r) => r.gate === 'publish'),
+    [{ gate: 'publish', why: 'release.publish is set' }],
+  );
 });
 
 test('a single entry with its own stacks narrows only the deployable gates', () => {
   const root = repo({ 'package.json': '{"dependencies":{"a":"1"}}' });
   const config = { stacks: ['rust', 'react'], release: { publish: [] }, deployables: [{ path: '.', kind: 'rust-service', stacks: ['rust'] }] };
   const rows = applicableGates({ root, config });
-  assert.equal(rows.some((r) => r.gate === 'build'), false);
-  assert.equal(rows.some((r) => 'deployable' in r), false);
+  assert.equal(
+    rows.some((r) => r.gate === 'build'),
+    false,
+  );
+  assert.equal(
+    rows.some((r) => 'deployable' in r),
+    false,
+  );
   assert.ok(rows.some((r) => r.gate === 'install'));
   assert.ok(rows.some((r) => r.gate === 'types' && r.why === 'stack rust enabled'));
 });

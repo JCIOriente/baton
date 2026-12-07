@@ -1,5 +1,5 @@
-import { hasDependencies, readJson } from './detect.mjs';
 import { deployableManifests, REPO_LEVEL_GATES } from './deployables.mjs';
+import { hasDependencies, readJson } from './detect.mjs';
 import { isPublishable } from './kinds.mjs';
 
 // Catalog order: static gates come first; verify runs steps in config order, doctor checks this order.
@@ -85,10 +85,11 @@ export function applicableGates({ root, config }) {
   const topStacks = config.stacks ?? [];
   const deployables = config.deployables ?? [];
   const publishSet = config.release?.publish?.length > 0;
-  const rowsFor = (context, publish) => GATES.flatMap((gate) => {
-    const why = ruleFor(gate, { ...context, publish });
-    return why ? [{ gate, why }] : [];
-  });
+  const rowsFor = (context, publish) =>
+    GATES.flatMap((gate) => {
+      const why = ruleFor(gate, { ...context, publish });
+      return why ? [{ gate, why }] : [];
+    });
   const withDeployable = (rows, path) => rows.map((row) => ({ ...row, deployable: path }));
 
   if (deployables.length < 2) {
@@ -100,11 +101,17 @@ export function applicableGates({ root, config }) {
   const repoLevel = rowsFor({ stacks: topStacks, deps: hasDependencies(root) }, () => false).filter(({ gate }) => REPO_LEVEL_GATES.includes(gate));
   const perDeployable = deployables.map((d) => {
     const publish = () =>
-      PUBLISHING_KINDS.includes(d.kind) && isPublishable(root, d.path) && ((publishSet && 'release.publish is set') || (d.kind === 'library' && 'kind library'));
+      PUBLISHING_KINDS.includes(d.kind) &&
+      isPublishable(root, d.path) &&
+      ((publishSet && 'release.publish is set') || (d.kind === 'library' && 'kind library'));
     const context = { stacks: d.stacks ?? topStacks, kind: d.kind, deps: hasOwnDependencies(root, d.path, deployables) };
-    return withDeployable(rowsFor(context, publish).filter(({ gate }) => !REPO_LEVEL_GATES.includes(gate)), d.path);
+    return withDeployable(
+      rowsFor(context, publish).filter(({ gate }) => !REPO_LEVEL_GATES.includes(gate)),
+      d.path,
+    );
   });
-  const publishFallback = publishSet && !perDeployable.some((rows) => rows.some((r) => r.gate === 'publish')) ? [{ gate: 'publish', why: 'release.publish is set' }] : [];
+  const publishFallback =
+    publishSet && !perDeployable.some((rows) => rows.some((r) => r.gate === 'publish')) ? [{ gate: 'publish', why: 'release.publish is set' }] : [];
   const repoRows = GATES.flatMap((gate) => [...repoLevel, ...publishFallback].filter((r) => r.gate === gate));
   const deployableRows = GATES.flatMap((gate) => perDeployable.flatMap((rows) => rows.filter((r) => r.gate === gate)));
   return [...repoRows, ...deployableRows];
