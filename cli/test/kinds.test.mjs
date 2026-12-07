@@ -40,24 +40,15 @@ test('validateDeployables accepts absent, [] and one valid entry', () => {
 test('validateDeployables reports each problem by its exact text', () => {
   const one = (entry) => validateDeployables({ deployables: [entry] });
   assert.deepEqual(validateDeployables({ deployables: { path: '.', kind: 'cli' } }), ['deployables must be an array']);
-  assert.deepEqual(
-    validateDeployables({
-      deployables: [
-        { path: '.', kind: 'cli' },
-        { path: 'web', kind: 'web-app' },
-      ],
-    }),
-    ["deployables: only one deployable is supported (several deployables, a monorepo, aren't supported yet)"],
-  );
   assert.deepEqual(one('cli'), ['deployables[0] must be an object']);
   assert.deepEqual(one(null), ['deployables[0] must be an object']);
-  assert.deepEqual(one({ path: '.', kind: 'cli', stacks: [] }), ['deployables[0].stacks: unknown key (known: path, kind)']);
+  assert.deepEqual(one({ path: '.', kind: 'cli', bogus: [] }), ['deployables[0].bogus: unknown key (known: path, kind, stacks, skip, dependsOn)']);
   assert.deepEqual(one({ kind: 'cli' }), ['deployables[0].path: required']);
   assert.deepEqual(one({ path: '.' }), ['deployables[0].kind: required']);
   assert.deepEqual(one({ path: '.', kind: 'website' }), [
     "deployables[0].kind: unknown kind 'website' (known: web-app, node-service, rust-service, desktop-app, library, cli)",
   ]);
-  assert.deepEqual(one({ path: '.', kind: 'cli', 'Bad\nKey': 1 }), ['deployables[0]."Bad\\nKey": unknown key (known: path, kind)']);
+  assert.deepEqual(one({ path: '.', kind: 'cli', 'Bad\nKey': 1 }), ['deployables[0]."Bad\\nKey": unknown key (known: path, kind, stacks, skip, dependsOn)']);
   const known = '(known: web-app, node-service, rust-service, desktop-app, library, cli)';
   assert.deepEqual(one({ path: '.', kind: { toString: 1 } }), [`deployables[0].kind: unknown kind {"toString":1} ${known}`]);
   assert.deepEqual(one({ path: '.', kind: 'cli\nforged' }), [`deployables[0].kind: unknown kind "cli\\nforged" ${known}`]);
@@ -189,4 +180,62 @@ test('deployablePathFinding rethrows an error other than a missing path', { skip
   } finally {
     chmodSync(join(root, 'locked'), 0o755);
   }
+});
+
+test('validateDeployables accepts two valid entries', () => {
+  const deployables = [
+    { path: '.', kind: 'cli', stacks: ['node'], skip: { e2e: 'none' }, dependsOn: ['web'] },
+    { path: 'web', kind: 'web-app' },
+  ];
+  assert.deepEqual(validateDeployables({ stacks: ['node'], deployables }), []);
+});
+
+test('validateDeployables reports each several-entry problem by its exact text', () => {
+  const run = (deployables, stacks = ['node', 'react']) => validateDeployables({ stacks, deployables });
+  const e = (path, extra = {}) => ({ path, kind: 'cli', ...extra });
+  assert.deepEqual(run([e('a'), e('b'), e('a')]), ['deployables[2].path: duplicate of deployables[0].path']);
+  assert.deepEqual(run([e('a', { stacks: [] })]), ['deployables[0].stacks must be a non-empty array of stack names']);
+  assert.deepEqual(run([e('a', { stacks: 'node' })]), ['deployables[0].stacks must be a non-empty array of stack names']);
+  assert.deepEqual(run([e('a', { stacks: ['node', 'rust', 'node'] })]), [
+    "deployables[0].stacks: 'rust' isn't in the top-level stacks (node, react)",
+    "deployables[0].stacks: duplicate stack 'node'",
+  ]);
+  assert.deepEqual(run([e('a', { stacks: ['node'] })], []), ["deployables[0].stacks: 'node' isn't in the top-level stacks (none)"]);
+  assert.deepEqual(run([e('a', { stacks: ['bad\nname'] })]), ['deployables[0].stacks: "bad\\nname" isn\'t in the top-level stacks (node, react)']);
+  assert.deepEqual(run([e('a', { dependsOn: 'b' })]), ['deployables[0].dependsOn must be an array of deployable paths']);
+  assert.deepEqual(run([e('a', { dependsOn: ['../x'] })]), ['deployables[0].dependsOn: "../x" isn\'t a recorded deployable path']);
+  assert.deepEqual(run([e('a', { dependsOn: ['x', 'a', 'b', 'b'] }), e('b')]), [
+    "deployables[0].dependsOn: 'x' isn't a recorded deployable path",
+    "deployables[0].dependsOn: 'a' is the entry itself",
+    "deployables[0].dependsOn: duplicate path 'b'",
+  ]);
+  assert.deepEqual(run([e('a', { dependsOn: ['b'] }), e('b', { dependsOn: ['a'] })]), ['deployables: dependsOn has a cycle: a -> b -> a']);
+});
+
+test('validateDeployables walks a cycle of three and one problem per component with two cycles', () => {
+  const e = (path, dependsOn) => ({ path, kind: 'cli', dependsOn });
+  assert.deepEqual(validateDeployables({ deployables: [e('a', ['b']), e('b', ['c']), e('c', ['a'])] }), [
+    'deployables: dependsOn has a cycle: a -> b -> c -> a',
+  ]);
+  // a -> b -> a and a -> c -> a share a, so one component: the walk follows b first.
+  assert.deepEqual(validateDeployables({ deployables: [e('a', ['b', 'c']), e('b', ['a']), e('c', ['a'])] }), [
+    'deployables: dependsOn has a cycle: a -> b -> a',
+  ]);
+  // two separate components give two problems; a tail outside any cycle is not reported
+  assert.deepEqual(validateDeployables({ deployables: [e('a', ['b']), e('b', ['a']), e('c', ['d']), e('d', ['c', 'a']), e('t', ['a'])] }), [
+    'deployables: dependsOn has a cycle: a -> b -> a',
+    'deployables: dependsOn has a cycle: c -> d -> c',
+  ]);
+});
+
+test('validateDeployables lists cycle components in config order of their first path', () => {
+  const e = (path, dependsOn) => ({ path, kind: 'cli', dependsOn });
+  assert.deepEqual(validateDeployables({ deployables: [e('a', ['b']), e('b', ['a']), e('c', ['d']), e('d', ['c'])] }), [
+    'deployables: dependsOn has a cycle: a -> b -> a',
+    'deployables: dependsOn has a cycle: c -> d -> c',
+  ]);
+  assert.deepEqual(validateDeployables({ deployables: [e('c', ['d']), e('d', ['c']), e('a', ['b']), e('b', ['a'])] }), [
+    'deployables: dependsOn has a cycle: c -> d -> c',
+    'deployables: dependsOn has a cycle: a -> b -> a',
+  ]);
 });

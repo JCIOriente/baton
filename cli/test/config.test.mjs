@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { DEFAULT_CONFIG, validateConfig } from '../lib/config.mjs';
+import { GATES } from '../lib/gates.mjs';
 import { deepMerge } from '../lib/util.mjs';
 
 const cfg = (over) => deepMerge(DEFAULT_CONFIG, over);
@@ -256,4 +257,57 @@ test('validateConfig includes deployables problems', () => {
 
 test('config has no default deployables', () => {
   assert.equal(Object.hasOwn(DEFAULT_CONFIG, 'deployables'), false);
+});
+
+test("validateConfig checks a step's deployables key and the verify key", () => {
+  const two = [
+    { path: '.', kind: 'cli' },
+    { path: 'web', kind: 'web-app', skip: { e2e: 'none here', bogus: 'x', secrets: 'x', lint: ' ', format: 'a\nb' } },
+  ];
+  const on = (deployables, extra = {}) =>
+    problems({ deployables: [two[0], { ...two[1], skip: { e2e: 'none here' } }], validate: [{ name: 'a', run: 'x', deployables, ...extra }] });
+  assert.deepEqual(problems({ deployables: [two[0], { ...two[1], skip: { e2e: 'fine' } }] }), []);
+  assert.deepEqual(problems({ deployables: [two[0], { ...two[1], skip: 'e2e' }] }), ['deployables[1].skip must be an object']);
+  assert.deepEqual(problems({ deployables: two }), [
+    `deployables[1].skip key 'bogus' is not a known gate (known: ${GATES.join(', ')})`,
+    "deployables[1].skip.secrets: 'secrets' is repo-level; skip it in gates.skip",
+    'deployables[1].skip.lint must be a non-empty reason',
+    'deployables[1].skip.format reason must not contain a newline',
+  ]);
+  const mine = "validate[0] 'a'";
+  assert.deepEqual(on('web'), [`${mine}: deployables must be an array`]);
+  assert.deepEqual(on([]), [`${mine}: deployables must be non-empty when present`]);
+  assert.deepEqual(on(['x', 'web', 'web']), [`${mine}: unknown deployable 'x' (known: ., web)`, `${mine}: duplicate deployable 'web'`]);
+  assert.deepEqual(problems({ validate: [{ name: 'a', run: 'x', deployables: ['x'] }] }), [`${mine}: unknown deployable 'x' (known: none)`]);
+  const covered = `${mine}: gate 'e2e' is covered for deployable 'web' and skipped in deployables[1].skip`;
+  assert.deepEqual(on(['web'], { gates: ['e2e', 'lint'] }), [covered]);
+  assert.deepEqual(on(['web', 'web'], { gates: ['e2e'] }), [`${mine}: duplicate deployable 'web'`, covered]);
+  assert.deepEqual(on(['.'], { gates: ['e2e'] }), []);
+  assert.deepEqual(on(undefined, { gates: ['e2e'] }), []);
+  const listed = [
+    { path: 'web', kind: 'cli' },
+    { path: 'web', kind: 'cli' },
+    { path: './x', kind: 'cli' },
+    { path: 'api', kind: 'cli' },
+  ];
+  assert.ok(
+    problems({ deployables: listed, validate: [{ name: 'a', run: 'x', deployables: ['nope'] }] }).includes(
+      `${mine}: unknown deployable 'nope' (known: web, api)`,
+    ),
+  );
+  const forged = problems({ validate: [{ name: 'a', run: 'x', deployables: ['a\nverify: all gates passed'] }] });
+  assert.deepEqual(forged, [`${mine}: unknown deployable "a\\nverify: all gates passed" (known: none)`]);
+  const key = problems({ deployables: [{ path: '.', kind: 'cli', skip: { 'x\nFAKE': 'r' } }] });
+  assert.equal(key.length, 1);
+  assert.match(key[0], /^deployables\[0\]\.skip key "x\\nFAKE" is not a known gate/);
+  assert.deepEqual(problems({ verify: { maxMinutes: 5 } }), []);
+  assert.deepEqual(problems({ verify: [] }), ['verify must be an object']);
+  assert.deepEqual(problems({ verify: { maxMinutes: 0, x: 1 } }), [
+    'verify.x: unknown key (known: maxMinutes)',
+    'verify.maxMinutes: must be an integer ≥ 1 (got 0)',
+  ]);
+});
+
+test('config has no default verify key', () => {
+  assert.equal(Object.hasOwn(DEFAULT_CONFIG, 'verify'), false);
 });
