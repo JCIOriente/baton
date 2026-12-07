@@ -2,7 +2,7 @@
 
 - Spec: [docs/specs/2026-12-06-monorepos.md](../specs/2026-12-06-monorepos.md)
 - Date: 2026-12-06
-- Status: approved 2026-12-06 (Opus reviewer, under the owner's rule for autonomous runs)
+- Status: in backlog (#303-#310), approved 2026-12-06 (Opus reviewer, under the owner's rule for autonomous runs)
 
 ## Overview
 Eight tasks: six CLI tasks and two docs tasks.
@@ -224,7 +224,7 @@ Can start immediately in parallel: T1, T7, T8. Then T2, T3, T4 and T5 in paralle
 
 ## Tasks
 
-### T1: Deployables module, ownership and config validation
+### T1: Deployables module, ownership and config validation  (#303)
 - Priority: 1
 - Depends on: none
 - Owns: `cli/lib/deployables.mjs` (new), `cli/test/deployables.test.mjs` (new),
@@ -263,7 +263,7 @@ Can start immediately in parallel: T1, T7, T8. Then T2, T3, T4 and T5 in paralle
   path in config order, following `dependsOn` in listed order. Keep `kinds.mjs`'s
   `kindContextLines` and `deployablePathFinding` as they are: T6 changes them.
 
-### T2: Applicability per deployable
+### T2: Applicability per deployable  (#306)
 - Priority: 1
 - Depends on: T1
 - Owns: `cli/lib/catalog.mjs`, `cli/test/catalog-deployables.test.mjs` (new)
@@ -287,7 +287,7 @@ Can start immediately in parallel: T1, T7, T8. Then T2, T3, T4 and T5 in paralle
   - `applicableGates falls back to a repo-level publish row` (integration, filesystem)
   - `a single entry with its own stacks narrows only the deployable gates` (unit)
 
-### T3: Coverage per deployable and per-deployable suggestions
+### T3: Coverage per deployable and per-deployable suggestions  (#307)
 - Priority: 1
 - Depends on: T1
 - Owns: `cli/lib/gates.mjs`, `cli/lib/suggest.mjs`, `cli/test/gates.test.mjs`,
@@ -323,7 +323,7 @@ Can start immediately in parallel: T1, T7, T8. Then T2, T3, T4 and T5 in paralle
 - Notes: `suggest-kinds.test.mjs` gets only the `RUST_PUBLISH_TEXT` case; the rest go in
   `suggest-deployables.test.mjs`, so no test file passes 500 lines.
 
-### T4: Verify slices and the time trigger
+### T4: Verify slices and the time trigger  (#308)
 - Priority: 1
 - Depends on: T1
 - Owns: `cli/lib/verify.mjs`, `cli/test/verify-select.test.mjs` (new)
@@ -352,7 +352,7 @@ Can start immediately in parallel: T1, T7, T8. Then T2, T3, T4 and T5 in paralle
   - `formatSummary prints the narrowed line for a slice` (unit)
 - Notes: no `cli/baton.mjs` change here; T6 parses the flags.
 
-### T5: Direction check in `baton structure`
+### T5: Direction check in `baton structure`  (#309)
 - Priority: 1
 - Depends on: T1
 - Owns: `cli/lib/direction.mjs` (new), `cli/test/direction.test.mjs` (new),
@@ -383,7 +383,7 @@ Can start immediately in parallel: T1, T7, T8. Then T2, T3, T4 and T5 in paralle
 - Notes: read `Cargo.toml` line by line by section headers, as `kinds.mjs` does; no TOML parser
   and no new dependency.
 
-### T6: Wiring: session context, doctor and the verify flags
+### T6: Wiring: session context, doctor and the verify flags  (#310)
 - Priority: 1
 - Depends on: T1, T2, T3, T4
 - Owns: `cli/baton.mjs`, `cli/lib/context.mjs`, `cli/lib/kinds.mjs` (`kindContextLines`,
@@ -424,7 +424,7 @@ Can start immediately in parallel: T1, T7, T8. Then T2, T3, T4 and T5 in paralle
   - `baton verify --repo and --deployable split a stage without overlap` (integration)
   - `baton verify prints the time trigger after a slow full run` (integration)
 
-### T7: Guides, CI template and user docs
+### T7: Guides, CI template and user docs  (#304)
 - Priority: 2
 - Depends on: none
 - Owns: `stacks/common.md`, `stacks/typescript.md`, `stacks/rust.md`, `templates/ci.yml`,
@@ -446,7 +446,7 @@ Can start immediately in parallel: T1, T7, T8. Then T2, T3, T4 and T5 in paralle
         `dependsOn`), the step `deployables` key, `verify.maxMinutes` and the `verify` flags.
 - Tests first: none (docs); `make plugin-validate` and `make test` pass.
 
-### T8: Decision brief and the spec and init skills
+### T8: Decision brief and the spec and init skills  (#305)
 - Priority: 2
 - Depends on: none
 - Owns: `templates/decision-brief.md`, `skills/spec/SKILL.md`, `skills/init/SKILL.md`

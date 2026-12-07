@@ -522,3 +522,11 @@ None.
 
 ## Implementation status
 - [x] plan: [docs/plans/2026-12-06-monorepos.md](../plans/2026-12-06-monorepos.md)
+- [ ] #303 Deployables module, ownership and config validation
+- [ ] #306 Applicability per deployable
+- [ ] #307 Coverage per deployable and per-deployable suggestions
+- [ ] #308 Verify slices and the time trigger
+- [ ] #309 Direction check in `baton structure`
+- [ ] #310 Wiring: session context, doctor and the verify flags
+- [ ] #304 Guides, CI template and user docs
+- [ ] #305 Decision brief and the spec and init skills
