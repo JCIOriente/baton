@@ -1,4 +1,5 @@
 import { STATIC_GATES } from './catalog.mjs';
+import { stepCoverage } from './deployables.mjs';
 import { detectStacks } from './detect.mjs';
 import { suggestFor } from './suggest.mjs';
 
@@ -28,17 +29,27 @@ export function normalizeStep(step) {
  * suggestions read (manifests, the detected package manager).
  */
 export function coverageFindings(config, applicable, root) {
-  const steps = (config.validate ?? []).map(normalizeStep);
-  const covered = new Set(steps.flatMap((s) => s.gates));
-  const skipped = config.gates?.skip ?? {};
-  const gaps = applicable.filter(({ gate }) => !covered.has(gate) && !Object.hasOwn(skipped, gate));
+  const deployables = config.deployables ?? [];
+  const raw = config.validate ?? [];
+  const steps = raw.map(normalizeStep);
+  const skipOf = (path) => deployables.find((d) => d.path === path)?.skip ?? {};
+  // With one entry, its skip joins gates.skip; with several, it silences only its own rows.
+  const repoSkip = { ...config.gates?.skip, ...(deployables.length === 1 && deployables[0].skip) };
+  const isCovered = ({ gate, deployable }) =>
+    steps.some((s, i) => s.gates.includes(gate) && (deployable === undefined || stepCoverage(raw[i], deployables).paths.includes(deployable)));
+  const isSkipped = ({ gate, deployable }) =>
+    Object.hasOwn(config.gates?.skip ?? {}, gate) || Object.hasOwn(deployable === undefined ? repoSkip : skipOf(deployable), gate);
+  const gaps = applicable.filter((row) => !isCovered(row) && !isSkipped(row));
   const findings = [];
   if (gaps.length) {
     const { packageManager } = detectStacks(root);
-    const wanted = gaps.map((g) => g.gate);
+    const wanted = gaps.map(({ gate, deployable }) => (deployable === undefined ? gate : { gate, deployable }));
     const { byGate } = suggestFor(wanted, { root, config, packageManager });
-    for (const { gate, why } of gaps) {
-      const message = `gate '${gate}' applies (${why}) but no step covers it and gates.skip doesn't list it${suggestion(byGate[gate])}`;
+    for (const { gate, why, deployable } of gaps) {
+      const message =
+        deployable === undefined
+          ? `gate '${gate}' applies (${why}) but no step covers it and gates.skip doesn't list it${suggestion(byGate[gate])}`
+          : `gate '${gate}' applies to deployable '${deployable}' (${why}) but no step covers it there and no skip lists it${suggestion(byGate[`${gate}@${deployable}`])}`;
       findings.push({ kind: 'gates', message });
     }
   }

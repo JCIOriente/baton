@@ -371,3 +371,49 @@ test('orderFindings: mixed gates report only the offending sides', () => {
   const steps = [normalizeStep({ name: 'a', run: 'x', gates: ['lint', 'unit-tests'] }), normalizeStep({ name: 'b', run: 'y', gates: ['secrets', 'e2e'] })];
   assert.deepEqual(orderFindings(steps), [{ kind: 'gates', message: "step 'b' runs secrets after 'a' (unit-tests)" }]);
 });
+
+const TWO = [
+  { path: '.', kind: 'rust-service', stacks: ['rust'] },
+  { path: 'web', kind: 'web-app', stacks: ['typescript'] },
+];
+const perDeployable = (gate, why = 'why') => TWO.map((d) => ({ gate, why, deployable: d.path }));
+const twoRepo = () => repo({ 'Cargo.toml': '[package]\nname = "svc"\nversion = "0.1.0"\n', 'web/package.json': '{"name":"web"}', 'pnpm-lock.yaml': '' });
+
+test('coverageFindings reports a per-deployable gap with its message', () => {
+  const config = {
+    stacks: ['rust', 'typescript'],
+    tools: { 'package-manager': 'pnpm' },
+    deployables: TWO,
+    validate: [{ run: 'cargo test', gates: ['unit-tests'], deployables: ['.'] }],
+  };
+  const out = coverageFindings(config, perDeployable('unit-tests', 'always'), twoRepo());
+  assert.equal(out.length, 1);
+  assert.match(out[0].message, /^gate 'unit-tests' applies to deployable 'web' \(always\) but no step covers it there and no skip lists it\. Suggested: /);
+  assert.match(out[0].message, /"name":"web-tests","gates":\["unit-tests"\],"deployables":\["web"\],"run":"pnpm run tests","cwd":"web"/);
+  // A repo-level row keeps today's message.
+  const repoLevel = coverageFindings({ ...config, validate: [] }, [{ gate: 'structure', why: 'always' }], twoRepo());
+  assert.match(repoLevel[0].message, /^gate 'structure' applies \(always\) but no step covers it and gates\.skip doesn't list it\. Suggested: /);
+});
+
+test('a root step covers every deployable and a scoped step covers its own', () => {
+  const base = { stacks: ['rust', 'typescript'], tools: { 'package-manager': 'pnpm' }, deployables: TWO };
+  const root = twoRepo();
+  const rootStep = { ...base, validate: [{ run: 'just tests', gates: ['unit-tests'] }] };
+  assert.deepEqual(coverageFindings(rootStep, perDeployable('unit-tests'), root), []);
+  const cwdStep = { ...base, validate: [{ run: 'pnpm test', cwd: 'web', gates: ['unit-tests'] }] };
+  const out = coverageFindings(cwdStep, perDeployable('unit-tests'), root);
+  assert.equal(out.length, 1);
+  assert.match(out[0].message, /deployable '\.'/);
+});
+
+test('an entry skip silences its own gap only, and a single entry skip joins gates.skip', () => {
+  const deployables = [TWO[0], { ...TWO[1], skip: { 'unit-tests': 'no tests yet' } }];
+  const config = { stacks: ['rust', 'typescript'], deployables, validate: [] };
+  const out = coverageFindings(config, perDeployable('unit-tests'), twoRepo());
+  assert.deepEqual(
+    out.map((f) => /deployable '([^']+)'/.exec(f.message)[1]),
+    ['.'],
+  );
+  const one = { stacks: ['rust'], deployables: [{ path: '.', kind: 'rust-service', skip: { 'unit-tests': 'later' } }], validate: [] };
+  assert.deepEqual(coverageFindings(one, [{ gate: 'unit-tests', why: 'w' }], twoRepo()), []);
+});
