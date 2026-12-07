@@ -496,6 +496,36 @@ Each item names its level.
 - `CONTEXT.md` gains Owner, Repo-level gate and Repo step, and updates Deployable and Narrowed run.
 - Owner rulings 2026-12-06: `--deployable` with `--only` intersects; an absent `dependsOn` means
   "depends on nothing".
+- During implementation (2026-12-06 and 2026-12-07), task rulings the Opus reviews accepted:
+  - The `deployables[i].skip` problems keep Goal 1's texts but come from `validateConfig`
+    (`config.mjs`'s shared skip checker), not `validateDeployables`: `kinds.mjs` can't import the
+    gate catalog (the plan's import-cycle note). `loadConfig` reports them as before (#303).
+  - A problem line shows a config string as `'x'` when plain and JSON-quoted otherwise, for the
+    new step `deployables` items and entry `skip` keys, and, through the shared helpers, for
+    unknown items in `gates`, `stages` and keys in `gates.skip`; plain values keep 4a's text.
+    A security review found a forged line and raw escape codes otherwise (#303).
+  - A cycle found through a back edge to a node other than the walk's start is printed from that
+    node (#303).
+  - With two or more entries, an entry with no `stacks` uses the top-level `stacks` (#306).
+  - Entries' skips reach the summary through a `deployableSkips` result field, so `stageJson`
+    stays unchanged; `repo` is read as a boolean (#308).
+  - When two deployables share a last path segment, the step name is de-duplicated
+    (`web-build-2`) and a runner recipe follows that name. `RUST_PUBLISH_TEXT` also shows next
+    to an npm `pack` step for a library that has a publishable crate. A scoped deployable gets
+    TS steps only with `typescript` or `javascript` in its stacks in effect (#307).
+  - `baton structure --json` has `direction` only with two or more deployables, sets `ok: false`
+    with a finding, and the summary counts direction findings as failures (#309).
+  - The outside-directories line is left out when its scan fails, so a filesystem error can't
+    replace the session context. `cli/baton.mjs` is 1027 lines after the move to
+    `cli/lib/worktree-clean.mjs`, and its allowlist entry fell to match (#310).
+  - The plan's usage line was corrected to the spec's slices before #310: "`--deployable PATH`
+    runs the deployable steps covering PATH; `--repo` the repo steps" (#312).
+  - `preset-brief` scored 0.89 with and without #305 (3 runs each); `adoption` 1.00 with it
+    against 0.89 on main; `spec-new-feature` 1.00.
+  - Known departure, open: the round-1 fix in #309 stopped reading the table form under a target
+    table (`[target.*.dependencies.x]`), which Domain model lists; #320 restores it.
+  - Review minors reported after a task's fix round are in #313 (#304), #315 (#305), #317 (#303)
+    and #320 (#306, #309).
 
 ## FAQ
 ### Why are `secrets`, `install`, `audit` and `structure` repo-level?
@@ -522,11 +552,11 @@ None.
 
 ## Implementation status
 - [x] plan: [docs/plans/2026-12-06-monorepos.md](../plans/2026-12-06-monorepos.md)
-- [ ] #303 Deployables module, ownership and config validation
-- [ ] #306 Applicability per deployable
-- [ ] #307 Coverage per deployable and per-deployable suggestions
-- [ ] #308 Verify slices and the time trigger
-- [ ] #309 Direction check in `baton structure`
-- [ ] #310 Wiring: session context, doctor and the verify flags
-- [ ] #304 Guides, CI template and user docs
-- [ ] #305 Decision brief and the spec and init skills
+- [x] #303 Deployables module, ownership and config validation
+- [x] #306 Applicability per deployable
+- [x] #307 Coverage per deployable and per-deployable suggestions
+- [x] #308 Verify slices and the time trigger
+- [x] #309 Direction check in `baton structure`
+- [x] #310 Wiring: session context, doctor and the verify flags
+- [x] #304 Guides, CI template and user docs
+- [x] #305 Decision brief and the spec and init skills
