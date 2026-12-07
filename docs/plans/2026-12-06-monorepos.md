@@ -58,13 +58,21 @@ before any task. The spec's Implementation status is ticked by the controller in
 - **`cli/baton.mjs` must not grow.** It is allowlisted at exactly 1111 lines. T6 adds the
   `--deployable` and `--repo` flags and the usage line, passes `verify.maxMinutes`, and wires the
   lockfile and per-entry path findings into `doctor`. It first moves code out of
-  `cli/baton.mjs` in a move-only commit (for example `runValidation` and `verify`'s summary
-  printing into `cli/lib/verify.mjs`'s caller side, or another self-contained helper into the
-  module that owns its topic) to make room; the allowlist entry never rises.
+  `cli/baton.mjs` in a move-only commit to make room for its 8-12 new lines: for example
+  `cleanDecision` (about 42 lines, near `cli/baton.mjs:708`) together with `noPrReason`, both
+  moved unchanged to a new module of their own. The allowlist entry never rises.
 - **A departure from the spec amends the spec before the code that departs merges.** The spec
   file belongs to no task: a task that has to change a spec text (a message, a rule) stops and
   tells the controller, who amends `docs/specs/2026-12-06-monorepos.md` in its own `docs(spec)`
   PR after an Opus decision round. The task's PR then cites that PR and merges after it.
+- **Departures from the spec's file layout, amended in the spec by this plan's PR** (which
+  merges before T1 starts): `directionFindings` lives in `cli/lib/direction.mjs` with
+  `cli/test/direction.test.mjs`, and T2's applicability tests in
+  `cli/test/catalog-deployables.test.mjs`, so T1, T2, T3 and T5 own disjoint files.
+- **Import cycles:** `catalog.mjs` imports `kinds.mjs`, so `kinds.mjs` can't import the gate
+  catalog. `deployables.mjs` imports `kinds.mjs` (for `packageDirs`); `kinds.mjs` never imports
+  `deployables.mjs`. The `deployables[i].skip` problems come from `config.mjs`'s `gates.skip`
+  checker, given the prefix as a parameter.
 - **Model roles (owner, 2026-12-06):** implementer subagents run on Sonnet; reviewers and
   decision rounds run on Opus.
 - **Commands named:** `baton verify --stage ci --repo` and `--deployable <path>` are new (T6).
@@ -115,6 +123,10 @@ copy it exactly.
 - `validate[i] '<name>': gate '<g>' is covered for deployable '<p>' and skipped in deployables[j].skip`
 - `verify must be an object`, `verify.<key>: unknown key (known: maxMinutes)`,
   `verify.maxMinutes: must be an integer ≥ 1 (got <json>)`
+- Every other 4a problem keeps its text, with `[0]` becoming `[i]`. The `deployables[i].skip`
+  problems are `gates.skip`'s with the prefix: `deployables[i].skip key '<g>' is not a known gate (known: <gates>)`,
+  `deployables[i].skip.<g> must be a non-empty reason`,
+  `deployables[i].skip.<g> reason must not contain a newline`.
 - Removed: `deployables: only one deployable is supported (...)`.
 
 **Applicability rows [T2]:** `applicableGates({ root, config }): { gate, why, deployable? }[]`.
@@ -128,6 +140,9 @@ With zero or one deployable: no `deployable` field. With two or more: repo-level
   a plain gate name is a repo-level (or zero/one-deployable) gate, as today; a row is a
   deployable gate. `byGate` keys are `<gate>` for the first and `<gate>@<path>` for the second.
   `coverageFindings` passes the uncovered rows in that form.
+- `suggestValidate` maps each `applicableGates` row to
+  `row.deployable ? { gate: row.gate, deployable: row.deployable } : row.gate` before
+  `suggestFor`.
 - Gap message: `gate '<gate>' applies to deployable '<path>' (<why>) but no step covers it there and no skip lists it<suggestion>`;
   repo-level rows keep `gate '<gate>' applies (<why>) but no step covers it and gates.skip doesn't list it<suggestion>`.
 - Suggested step key order: `name`, `gates`, `deployables`, `stages`, `run`, `cwd`. Names
@@ -136,23 +151,27 @@ With zero or one deployable: no `deployable` field. With two or more: repo-level
 - `RUST_PUBLISH_TEXT`: `Enable the 'rust' stack for its publish step (cargo publish --dry-run).`
 
 **`cli/lib/verify.mjs` [T4]:**
-- `runStage(steps, top, { stage, only, label, skip, deployable, repo, deployables, entrySkips, now })`:
+- `runStage(steps, top, { stage, only, label, skip, deployable, repo, deployables, now })`:
   `deployable` (a path) or `repo` (boolean) select the slice using `stepCoverage`; `deployables`
-  is `config.deployables ?? []`; `entrySkips` is `[{ path, gate, reason }]` for the summary;
-  `now` (defaults to `Date.now`) is injected for tests. The result gains `elapsedMs` and, when
+  is `config.deployables ?? []`, whose entries' `skip` the summary's skipped line also lists;
+  `now` defaults to `() => Date.now()`, read at call time (never a reference captured when the
+  module loads), and is injected for tests. The result gains `elapsedMs` and, when
   narrowed by a slice, `deployable` or `repo`.
 - Errors: `--deployable and --repo can't be used together`;
   `No deployable '<path>' (recorded: <paths>)` (`none`);
-  `No step or gate named '<only>' in stage '<stage>' for deployable '<path>'` and
-  `... for the repo steps`; `No steps for deployable '<path>' in stage '<stage>'`;
-  `No repo steps in stage '<stage>'`.
+  `No step or gate named '<only>' in stage '<stage>' for deployable '<path>'`;
+  `No step or gate named '<only>' in stage '<stage>' for the repo steps`;
+  `No steps for deployable '<path>' in stage '<stage>'`; `No repo steps in stage '<stage>'`. The
+  hint stays `Steps in stage '<stage>': <names>.`, listing that stage's steps, as today.
 - Narrowed lines: `Narrowed run (--deployable <path>): not a gate run.`,
   `Narrowed run (--repo): not a gate run.`, and with `--only`:
   `Narrowed run (--deployable <path> --only <name>): not a gate run.`,
   `Narrowed run (--repo --only <name>): not a gate run.`
 - `timeTriggerLine(res, maxMinutes): string | null`:
   `verify took <m> min, over verify.maxMinutes (<n>): split the gate (stacks/common.md, Size and structure): static checks and tests in separate steps, per-deployable runs with --repo and --deployable, CI jobs in parallel (templates/ci.yml).`
-- Skipped line entries for an entry's skip: `<gate> (<path>: <reason>)`.
+- Skipped line entries for an entry's skip: `<gate> (<path>: <reason>)`, after the `gates.skip`
+  ones.
+- `stageJson(res).narrowed` is `true` for a slice; `stageJson` is otherwise unchanged.
 
 **`cli/lib/direction.mjs` [T5]:** `directionFindings({ root, config }): { manifest, from, to, dependency }[]`,
 sorted by manifest then target; `baton structure` line
@@ -162,7 +181,9 @@ sorted by manifest then target; `baton structure` line
 **Session context lines [T6]:**
 - `Kind: <kind> (path: <path>). Read its profile with the stack guides: <pluginRoot>/kinds/<kind>.md` (one per entry)
 - `Package directories outside every recorded deployable: <dirs>. baton:spec records them with the decision brief (templates/decision-brief.md).`
-  (at most five, then ` and <n> more`; a dir JSON-quoted when it has anything but `[A-Za-z0-9._/-]`)
+  with `<dirs>` joined by `, `, at most five, then ` and <n> more`: in full,
+  `Package directories outside every recorded deployable: a, b, c, d, e and 2 more. baton:spec records them with the decision brief (templates/decision-brief.md).`;
+  a dir JSON-quoted when it has anything but `[A-Za-z0-9._/-]`
 - 4a's `No recorded kind (detected <kind>: <evidence>): ...` unchanged.
 
 **Doctor findings [T1 lockfile text, T6 path text and wiring]:** kind `deployables`:
@@ -226,6 +247,7 @@ Can start immediately in parallel: T1, T7, T8. Then T2, T3, T4 and T5 in paralle
   - [ ] `lockfileFindings` reports `package-lock.json, web/pnpm-lock.yaml (npm)` and ignores
         `src-tauri/Cargo.lock` two levels down.
   - [ ] `DEFAULT_CONFIG` has no `verify` key.
+  - [ ] A `.` entry's lockfile is counted once (the root is not listed twice).
 - Tests first:
   - `validateDeployables reports each several-entry problem by its exact text` (unit), including
     a cycle of three and a component with two cycles (one problem)
@@ -235,7 +257,9 @@ Can start immediately in parallel: T1, T7, T8. Then T2, T3, T4 and T5 in paralle
   - `deployableManifests prunes nested deployables` (integration, filesystem)
   - `outsideDirs lists package directories no deployable holds` (integration, filesystem)
   - `lockfileFindings reports a second lockfile of one ecosystem` (integration, filesystem)
-- Notes: `validateConfig` stays file-free. The cycle walk is a DFS from each component's first
+- Notes: `validateConfig` stays file-free. The `deployables[i].skip` problems come from
+  `config.mjs`'s `gates.skip` checker (today inside `validateGates`) with the prefix as a
+  parameter; `config.mjs` imports `REPO_LEVEL_GATES` from `deployables.mjs`. The cycle walk is a DFS from each component's first
   path in config order, following `dependsOn` in listed order. Keep `kinds.mjs`'s
   `kindContextLines` and `deployablePathFinding` as they are: T6 changes them.
 
@@ -273,8 +297,9 @@ Can start immediately in parallel: T1, T7, T8. Then T2, T3, T4 and T5 in paralle
   - Consumes: `stepCoverage`, `REPO_LEVEL_GATES`, `deployableManifests` from
     `cli/lib/deployables.mjs` (T1); the Contract's applicability row shape (T2), fed directly in
     unit tests
-  - Produces: `coverageFindings(config, applicable, root)` and `suggestFor(gates, ctx)` with the
-    Contract's gap message, step shape, names and `RUST_PUBLISH_TEXT`
+  - Produces: `coverageFindings(config, applicable, root)`, `suggestFor(wanted, ctx)` and
+    `suggestValidate`'s row mapping, with the Contract's gap message, step shape, names and
+    `RUST_PUBLISH_TEXT`
 - Acceptance:
   - [ ] With two deployables, a root step covering `unit-tests` covers both; a step with
         `"deployables": ["."]` leaves `web`'s gap, reported with the Contract message.
@@ -286,6 +311,8 @@ Can start immediately in parallel: T1, T7, T8. Then T2, T3, T4 and T5 in paralle
   - [ ] A publishable `Cargo.toml` library with no Rust stack in effect gets `RUST_PUBLISH_TEXT`,
         with one or two deployables.
   - [ ] `cli/test/suggest.test.mjs` passes unchanged.
+  - [ ] `suggestValidate` maps hand-written rows (with and without `deployable`) as the Contract
+        says; its two-deployable end-to-end case is T6's.
 - Tests first:
   - `coverageFindings reports a per-deployable gap with its message` (unit)
   - `a root step covers every deployable and a scoped step covers its own` (unit)
@@ -314,6 +341,9 @@ Can start immediately in parallel: T1, T7, T8. Then T2, T3, T4 and T5 in paralle
         including one that failed on its last step, and `null` for a run under the limit, a run
         with a `not-run` step, and a narrowed run.
   - [ ] `formatSummary` ends with the Contract's narrowed line for each slice.
+  - [ ] With a single `.` entry, `deployable: '.'` keeps only the steps with a `deployables` key
+        or a non-root `cwd`, and `repo` keeps the rest.
+  - [ ] The skipped line lists `e2e (web: no browser)` after the `gates.skip` entries.
 - Tests first:
   - `runStage slices by deployable and repo without overlap` (unit)
   - `runStage intersects a slice with --only` (unit)
@@ -342,12 +372,16 @@ Can start immediately in parallel: T1, T7, T8. Then T2, T3, T4 and T5 in paralle
   - [ ] `baton structure` exits non-zero on a direction finding and prints the Contract line;
         `--json` has `direction`.
   - [ ] With zero or one deployable, `baton structure` output is unchanged.
+  - [ ] Findings are sorted by manifest, then target; an unparseable `package.json` or
+        `Cargo.toml` yields no edge.
 - Tests first:
   - `directionFindings finds each npm edge form` (integration, filesystem)
   - `directionFindings finds each Cargo edge form` (integration, filesystem)
   - `directionFindings allows declared edges and ignores edges inside one deployable`
     (integration, filesystem)
   - `baton structure fails on an undeclared edge` (integration, CLI in a temporary repo)
+- Notes: read `Cargo.toml` line by line by section headers, as `kinds.mjs` does; no TOML parser
+  and no new dependency.
 
 ### T6: Wiring: session context, doctor and the verify flags
 - Priority: 1
@@ -373,8 +407,14 @@ Can start immediately in parallel: T1, T7, T8. Then T2, T3, T4 and T5 in paralle
         gap.
   - [ ] `baton verify --repo` plus each `--deployable` run every step once in a temporary
         two-deployable repo; both flags together exit non-zero with the Contract error.
-  - [ ] With `verify.maxMinutes` 1 and a step that sleeps past it, `baton verify` prints the
-        trigger line; `--json` doesn't.
+  - [ ] With `verify.maxMinutes` 1, `baton verify` spawned with `--import <fixture>` (a fixture
+        that moves `Date.now` forward 61 s after its first call) prints the trigger line; with
+        `--json` it doesn't; `baton start`'s baseline and `baton done` never print it.
+  - [ ] A directory with a space in the outside line is JSON-quoted; `deployables: []` prints no
+        kind line and no outside line.
+  - [ ] `baton init` on a two-deployable-shaped repo is unchanged (one entry or none), and
+        `suggestValidate` with a two-deployable config gives the per-deployable steps
+        (end-to-end, in `doctor-deployables.test.mjs`).
   - [ ] `baton doctor` on baton's own repo reports no new finding.
 - Tests first:
   - `kindContextLines prints one Kind line per entry and the outside line` (unit)
