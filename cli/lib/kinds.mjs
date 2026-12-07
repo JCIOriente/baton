@@ -6,7 +6,7 @@ import { manifests, read, readJson } from './detect.mjs';
 
 export const KINDS = Object.freeze(['web-app', 'node-service', 'rust-service', 'desktop-app', 'library', 'cli']);
 
-const ENTRY_KEYS = ['path', 'kind'];
+const ENTRY_KEYS = ['path', 'kind', 'stacks', 'skip', 'dependsOn'];
 const KEBAB = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const PATH_PROBLEM = "must be '.' or a repo-relative directory: segments joined by '/', none empty, '.' or '..', and no backslash";
 
@@ -22,29 +22,127 @@ const validPath = (path) =>
   !CONTROL.test(path) &&
   (path === '.' || (!path.includes('\\') && path.split('/').every((s) => s !== '' && s !== '.' && s !== '..')));
 
-/** Problems in `deployables`, each as `deployables...`. Absent or `[]` is not a problem. */
+// A value shown as 'x' when plain, as JSON otherwise, so a newline or control character can't break the line.
+const quote = (v, plain) => (typeof v === 'string' && plain.test(v) && !CONTROL.test(v) ? `'${v}'` : JSON.stringify(v));
+const PLAIN_PATH = /^[\w@./-]+$/;
+
+/** One problem per strongly connected component of `edges` (path to paths), by the spec's depth-first walk. */
+function cycleProblems(order, edges) {
+  // Tarjan's algorithm; components come out in any order, so each is keyed by its first path in `order`.
+  const index = new Map();
+  const low = new Map();
+  const stack = [];
+  const onStack = new Set();
+  const components = [];
+  const visit = (v) => {
+    index.set(v, index.size);
+    low.set(v, index.get(v));
+    stack.push(v);
+    onStack.add(v);
+    for (const w of edges.get(v)) {
+      if (!index.has(w)) {
+        visit(w);
+        low.set(v, Math.min(low.get(v), low.get(w)));
+      } else if (onStack.has(w)) low.set(v, Math.min(low.get(v), index.get(w)));
+    }
+    if (low.get(v) !== index.get(v)) return;
+    const members = [];
+    let w;
+    do {
+      w = stack.pop();
+      onStack.delete(w);
+      members.push(w);
+    } while (w !== v);
+    if (members.length > 1) components.push(new Set(members));
+  };
+  for (const p of order) if (!index.has(p)) visit(p);
+  const problems = [];
+  for (const members of components.sort((x, y) => Math.min(...[...x].map((p) => order.indexOf(p))) - Math.min(...[...y].map((p) => order.indexOf(p))))) {
+    const walk = [];
+    const done = new Set();
+    const find = (v) => {
+      const at = walk.indexOf(v);
+      if (at !== -1) return [...walk.slice(at), v];
+      if (done.has(v)) return null;
+      walk.push(v);
+      for (const w of edges.get(v)) {
+        if (!members.has(w)) continue;
+        const cycle = find(w);
+        if (cycle) return cycle;
+      }
+      walk.pop();
+      done.add(v);
+      return null;
+    };
+    const cycle = find(order.find((p) => members.has(p)));
+    problems.push(`deployables: dependsOn has a cycle: ${cycle.map((p) => (PLAIN_PATH.test(p) ? p : JSON.stringify(p))).join(' -> ')}`);
+  }
+  return problems;
+}
+
+/** Problems in `deployables`, each as `deployables...`. Absent or `[]` is not a problem. `skip` is config.mjs's. */
 export function validateDeployables(config) {
   const { deployables } = config;
   if (deployables === undefined) return [];
   if (!Array.isArray(deployables)) return ['deployables must be an array'];
-  if (deployables.length > 1) {
-    return ["deployables: only one deployable is supported (several deployables, a monorepo, aren't supported yet)"];
-  }
-  if (deployables.length === 0) return [];
-  const entry = deployables[0];
-  const at = 'deployables[0]';
-  if (!isPlainObject(entry)) return [`${at} must be an object`];
+  const topStacks = Array.isArray(config.stacks) ? config.stacks : [];
+  const recorded = deployables.filter((d) => isPlainObject(d) && validPath(d.path)).map((d) => d.path);
   const problems = [];
-  for (const key of Object.keys(entry)) {
-    if (!ENTRY_KEYS.includes(key)) problems.push(`${at}.${show(key)}: unknown key (known: ${ENTRY_KEYS.join(', ')})`);
+  const firstAt = new Map();
+  const edges = new Map();
+  deployables.forEach((entry, i) => {
+    const at = `deployables[${i}]`;
+    if (!isPlainObject(entry)) return problems.push(`${at} must be an object`);
+    for (const key of Object.keys(entry)) {
+      if (!ENTRY_KEYS.includes(key)) problems.push(`${at}.${show(key)}: unknown key (known: ${ENTRY_KEYS.join(', ')})`);
+    }
+    for (const key of ['path', 'kind']) if (!Object.hasOwn(entry, key)) problems.push(`${at}.${key}: required`);
+    if (Object.hasOwn(entry, 'kind') && !KINDS.includes(entry.kind)) {
+      // Anything but a kebab-case string is shown as JSON: a newline or an object can't break or crash the line.
+      const kind = typeof entry.kind === 'string' && KEBAB.test(entry.kind) ? `'${entry.kind}'` : JSON.stringify(entry.kind);
+      problems.push(`${at}.kind: unknown kind ${kind} (known: ${KINDS.join(', ')})`);
+    }
+    if (Object.hasOwn(entry, 'path')) {
+      if (!validPath(entry.path)) problems.push(`${at}.path: ${PATH_PROBLEM}`);
+      else if (firstAt.has(entry.path)) problems.push(`${at}.path: duplicate of deployables[${firstAt.get(entry.path)}].path`);
+      else firstAt.set(entry.path, i);
+    }
+    if (Object.hasOwn(entry, 'stacks')) problems.push(...stackProblems(at, entry.stacks, topStacks));
+    if (Object.hasOwn(entry, 'dependsOn')) problems.push(...dependsOnProblems(at, entry, recorded, edges));
+  });
+  const order = [...firstAt.keys()];
+  for (const p of order) if (!edges.has(p)) edges.set(p, []);
+  return [...problems, ...cycleProblems(order, edges)];
+}
+
+function stackProblems(at, stacks, topStacks) {
+  if (!Array.isArray(stacks) || stacks.length === 0) return [`${at}.stacks must be a non-empty array of stack names`];
+  const problems = [];
+  const seen = new Set();
+  for (const s of stacks) {
+    if (!topStacks.includes(s)) problems.push(`${at}.stacks: ${quote(s, KEBAB)} isn't in the top-level stacks (${topStacks.join(', ') || 'none'})`);
+    else if (seen.has(s)) problems.push(`${at}.stacks: duplicate stack ${quote(s, KEBAB)}`);
+    seen.add(s);
   }
-  for (const key of ENTRY_KEYS) if (!Object.hasOwn(entry, key)) problems.push(`${at}.${key}: required`);
-  if (Object.hasOwn(entry, 'kind') && !KINDS.includes(entry.kind)) {
-    // Anything but a kebab-case string is shown as JSON: a newline or an object can't break or crash the line.
-    const kind = typeof entry.kind === 'string' && KEBAB.test(entry.kind) ? `'${entry.kind}'` : JSON.stringify(entry.kind);
-    problems.push(`${at}.kind: unknown kind ${kind} (known: ${KINDS.join(', ')})`);
+  return problems;
+}
+
+/** The `dependsOn` problems of one entry; its valid edges go into `edges`, keyed by its path. */
+function dependsOnProblems(at, entry, recorded, edges) {
+  const { dependsOn } = entry;
+  if (!Array.isArray(dependsOn)) return [`${at}.dependsOn must be an array of deployable paths`];
+  const problems = [];
+  const seen = new Set();
+  const out = [];
+  for (const p of dependsOn) {
+    const shown = quote(p, PLAIN_PATH);
+    if (!recorded.includes(p)) problems.push(`${at}.dependsOn: ${shown} isn't a recorded deployable path`);
+    else if (p === entry.path) problems.push(`${at}.dependsOn: ${shown} is the entry itself`);
+    else if (seen.has(p)) problems.push(`${at}.dependsOn: duplicate path ${shown}`);
+    else out.push(p);
+    seen.add(p);
   }
-  if (Object.hasOwn(entry, 'path') && !validPath(entry.path)) problems.push(`${at}.path: ${PATH_PROBLEM}`);
+  if (validPath(entry.path) && !edges.has(entry.path)) edges.set(entry.path, out);
   return problems;
 }
 
