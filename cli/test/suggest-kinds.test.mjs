@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { LIBRARY_PATH_TEXT, RUST_DEAD_CODE_TEXT, suggestFor } from '../lib/suggest.mjs';
+import { LIBRARY_PATH_TEXT, RUST_DEAD_CODE_TEXT, RUST_PUBLISH_TEXT, suggestFor } from '../lib/suggest.mjs';
 
 const repo = (files = {}) => {
   const root = mkdtempSync(join(tmpdir(), 'suggest-kinds-'));
@@ -163,4 +163,11 @@ test('no library publish step when publish is covered or skipped', () => {
     assert.deepEqual(out.notes, []);
     assert.deepEqual(out.byGate, {});
   }
+});
+
+test('a publishable crate with no rust stack gets the rust publish note', () => {
+  assert.equal(RUST_PUBLISH_TEXT, "Enable the 'rust' stack for its publish step (cargo publish --dry-run).");
+  const out = suggest(['publish'], rustRepo(), { stacks: ['typescript'], ...library('.') });
+  assert.deepEqual(out.notes, [{ gate: 'publish', text: RUST_PUBLISH_TEXT }]);
+  assert.deepEqual(out.steps, []);
 });
