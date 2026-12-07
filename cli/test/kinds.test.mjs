@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import {
-  deployablePathFinding,
+  deployablePathFindings,
   detectKind,
   isPublishable,
   KINDS,
@@ -68,6 +68,34 @@ test('kindContextLines prints the recorded kind, the detected trigger, or nothin
   ]);
   assert.deepEqual(kindContextLines({ config: { deployables: [] }, pluginRoot: '/p', detected }), []);
   assert.deepEqual(kindContextLines({ config: {}, pluginRoot: '/p', detected: null }), []);
+});
+
+test('kindContextLines prints one Kind line per entry and the outside line', () => {
+  const pluginRoot = '/p';
+  const config = {
+    deployables: [
+      { path: 'apps/web', kind: 'web-app' },
+      { path: 'svc', kind: 'rust-service' },
+    ],
+  };
+  const tail = 'baton:spec records them with the decision brief (templates/decision-brief.md).';
+  assert.deepEqual(kindContextLines({ config, pluginRoot, detected: null, outside: ['packages/x'] }), [
+    'Kind: web-app (path: apps/web). Read its profile with the stack guides: /p/kinds/web-app.md',
+    'Kind: rust-service (path: svc). Read its profile with the stack guides: /p/kinds/rust-service.md',
+    `Package directories outside every recorded deployable: packages/x. ${tail}`,
+  ]);
+  const seven = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+  assert.equal(
+    kindContextLines({ config, pluginRoot, detected: null, outside: seven }).at(-1),
+    `Package directories outside every recorded deployable: a, b, c, d, e and 2 more. ${tail}`,
+  );
+  assert.equal(
+    kindContextLines({ config, pluginRoot, detected: null, outside: ['my dir', 'ok/dir-1.x_y', 'q"uote'] }).at(-1),
+    `Package directories outside every recorded deployable: "my dir", ok/dir-1.x_y, "q\\"uote". ${tail}`,
+  );
+  assert.equal(kindContextLines({ config, pluginRoot, detected: null, outside: [] }).length, 2);
+  assert.deepEqual(kindContextLines({ config: { deployables: [] }, pluginRoot, detected: null, outside: ['a'] }), []);
+  assert.deepEqual(kindContextLines({ config: {}, pluginRoot, detected: null, outside: ['a'] }), []);
 });
 
 test('detectKind picks the first matching rule', () => {
@@ -148,33 +176,36 @@ test('packageDirs lists package manifest directories sorted, without workspace r
   assert.deepEqual(packageDirs(repo()), []);
 });
 
-test('deployablePathFinding flags a missing path and a symlink out of the repo', () => {
+test('deployablePathFindings reports each missing path by its index', () => {
   const outside = mkdtempSync(join(tmpdir(), 'baton-outside-'));
   const root = repo({ 'apps/web/index.ts': '', 'file.txt': '' });
   symlinkSync(outside, join(root, 'escape'));
   symlinkSync(join(root, 'apps'), join(root, 'inner'));
-  const finding = (path) => deployablePathFinding({ root, config: { deployables: [{ path, kind: 'web-app' }] } });
-  assert.equal(finding('.'), null);
-  assert.equal(finding('apps/web'), null);
-  assert.equal(finding('inner/web'), null);
-  assert.equal(finding('apps/api'), "deployables[0].path 'apps/api' is not a directory in this repo");
-  assert.equal(finding('file.txt'), "deployables[0].path 'file.txt' is not a directory in this repo");
-  assert.equal(finding('escape'), "deployables[0].path 'escape' is not a directory in this repo");
+  const finding = (path) => deployablePathFindings({ root, config: { deployables: [{ path, kind: 'web-app' }] } });
+  const missing = (i, path) => `deployables[${i}].path '${path}' is not a directory in this repo`;
+  assert.deepEqual(finding('.'), []);
+  assert.deepEqual(finding('apps/web'), []);
+  assert.deepEqual(finding('inner/web'), []);
+  assert.deepEqual(finding('apps/api'), [missing(0, 'apps/api')]);
+  assert.deepEqual(finding('file.txt'), [missing(0, 'file.txt')]);
+  assert.deepEqual(finding('escape'), [missing(0, 'escape')]);
   symlinkSync(`${root}-x`, join(root, 'sibling'));
   mkdirSync(`${root}-x`);
-  assert.equal(finding('sibling'), "deployables[0].path 'sibling' is not a directory in this repo");
+  assert.deepEqual(finding('sibling'), [missing(0, 'sibling')]);
   symlinkSync(join(root, 'loop'), join(root, 'loop'));
-  assert.equal(finding('loop'), "deployables[0].path 'loop' is not a directory in this repo");
-  assert.equal(finding('file.txt/x'), "deployables[0].path 'file.txt/x' is not a directory in this repo");
-  assert.equal(deployablePathFinding({ root, config: {} }), null);
-  assert.equal(deployablePathFinding({ root, config: { deployables: [] } }), null);
+  assert.deepEqual(finding('loop'), [missing(0, 'loop')]);
+  assert.deepEqual(finding('file.txt/x'), [missing(0, 'file.txt/x')]);
+  const two = { deployables: [{ path: 'gone', kind: 'cli' }, { path: 'apps/web', kind: 'web-app' }, { path: 'nope', kind: 'cli' }, { kind: 'cli' }, 'x'] };
+  assert.deepEqual(deployablePathFindings({ root, config: two }), [missing(0, 'gone'), missing(2, 'nope')]);
+  assert.deepEqual(deployablePathFindings({ root, config: {} }), []);
+  assert.deepEqual(deployablePathFindings({ root, config: { deployables: [] } }), []);
 });
 
-test('deployablePathFinding rethrows an error other than a missing path', { skip: process.getuid?.() === 0 }, () => {
+test('deployablePathFindings rethrows an error other than a missing path', { skip: process.getuid?.() === 0 }, () => {
   const root = repo({ 'locked/web/index.ts': '' });
   chmodSync(join(root, 'locked'), 0o000);
   try {
-    assert.throws(() => deployablePathFinding({ root, config: { deployables: [{ path: 'locked/web', kind: 'web-app' }] } }), {
+    assert.throws(() => deployablePathFindings({ root, config: { deployables: [{ path: 'locked/web', kind: 'web-app' }] } }), {
       code: 'EACCES',
     });
   } finally {

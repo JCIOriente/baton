@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { CONFIG_DIR, CONFIG_FILE, configPath, DEFAULT_CONFIG, loadConfig, reviewerFocus, reviewersFor } from './lib/config.mjs';
 import { buildContext } from './lib/context.mjs';
+import { lockfileFindings } from './lib/deployables.mjs';
 import { detectStacks, suggestSetup } from './lib/detect.mjs';
 import { applicableGates, coverageFindings, normalizeStep, orderFindings, STAGES, suggestValidate, YARN_CLASSIC_NOTE } from './lib/gates.mjs';
 import {
@@ -40,7 +41,7 @@ import {
   parseSpecRef,
   renderHandoff,
 } from './lib/handoff.mjs';
-import { deployablePathFinding, detectKind } from './lib/kinds.mjs';
+import { deployablePathFindings, detectKind } from './lib/kinds.mjs';
 import { factsVsInstalled, installedVersions, loadProvenance, upstreamFindings } from './lib/provenance.mjs';
 import { getProvider } from './lib/providers/github.mjs';
 import { runStructure } from './lib/structure.mjs';
@@ -59,7 +60,8 @@ import {
   unblockable,
 } from './lib/tasks.mjs';
 import { BatonError, deepMerge, print, runShell, slugify } from './lib/util.mjs';
-import { formatSummary, runSetup, runStage, stageJson } from './lib/verify.mjs';
+import { formatSummary, runSetup, runStage, stageJson, timeTriggerLine } from './lib/verify.mjs';
+import { cleanDecision, fromGithub, isStale, oneLine } from './lib/worktree-clean.mjs';
 
 const PLUGIN_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -98,8 +100,10 @@ Execution
   handoff [--spec PATH] [--json]   Draft the next session's prompt from GitHub and git state (read-only)
 
 Integration
-  verify [--stage S] [--only NAME] Run the validation steps of stage S (commit|local|ci, default local);
-                                   --only NAME keeps the steps named NAME or covering gate NAME
+  verify [--stage S] [--only NAME] [--deployable PATH | --repo]
+                                   Run the validation steps of stage S (commit|local|ci, default local);
+                                   --only NAME keeps the steps named NAME or covering gate NAME;
+                                   --deployable PATH runs the deployable steps covering PATH; --repo the repo steps
   structure [--json] [--suggest-allowlist]   Check source files against the size limit and allowlist
   reviewers [--all]                Reviewer briefs to dispatch, with the changed files each should focus on
   done [--draft] [--title T] [--body-file F] [--skip-review REASON]
@@ -477,11 +481,6 @@ function start(argv) {
   print(lines.join('\n'));
 }
 
-/** A worktree record whose directory is gone (removed by hand without `git worktree prune`). */
-function isStale(w) {
-  return w.prunable || !existsSync(w.path);
-}
-
 /**
  * Prunes the stale record `w` and returns the worktrees left. git never prunes a locked record,
  * so one that survives (e.g. a locked worktree on an unmounted drive) is an error, not success.
@@ -699,90 +698,6 @@ function cleanWorktrees(root, config, values) {
   print(lines.join('\n'));
 }
 
-/**
- * Sorts worktree `w` into exactly one clean-up category. The PR state on GitHub is the signal,
- * since squash merges hide merged branches from `git branch --merged`. Changes nothing.
- * A worktree outside `.worktrees/` is never judged, so it needs no PR lookup.
- * @returns {{ pr: number|null, state: string, action: 'remove'|'prune'|'keep'|'skip'|'outside', reason: string }}
- */
-function cleanDecision(provider, config, w, { root, here, force }) {
-  const decide = (state, action, reason, pr = null) => ({ pr, state, action, reason });
-  if (!isInWorktrees(root, w.path)) return decide('outside', 'outside', 'outside .worktrees/');
-  if (w.path === here) return decide('current', 'keep', 'current worktree');
-  // git refuses to remove or prune a locked worktree.
-  if (w.locked) return decide('locked', 'skip', `locked; \`git worktree unlock ${w.path}\` to let clean see it`);
-  if (isStale(w)) return decide('stale', 'prune', 'folder missing; record cleared');
-  if (!w.branch) return decide('detached', 'skip', 'detached HEAD');
-
-  const pr = fromGithub(() => provider.latestPullRequest(w.branch));
-  const prNumber = pr?.number ?? null;
-  if (hasUncommittedChanges(w.path)) return decide('dirty', 'keep', 'uncommitted changes', prNumber);
-  if (!pr) return decide('no-pr', 'keep', noPrReason(provider, config, w));
-  // The PR head, not the remote branch: a squash merge usually deletes the remote branch.
-  // Exit 1 means "not an ancestor"; any other failure means git can't tell, usually because the PR
-  // head (a commit added on GitHub) was never fetched. Both keep the worktree, with different reasons.
-  const isAncestor = () => git(['merge-base', '--is-ancestor', 'HEAD', pr.headRefOid], { cwd: w.path, allowFail: true }).code;
-  let ancestry = isAncestor();
-  // Once the branch is deleted, only refs/pull/<N>/head still reaches the head. Fetching it updates
-  // no ref but FETCH_HEAD, so a dry run does it too and its plan stays accurate.
-  const pullRef = `pull/${pr.number}/head`;
-  let fetched = null;
-  if (ancestry !== 0 && ancestry !== 1) {
-    fetched = git(['fetch', '--quiet', config.git.remote, pullRef], { cwd: w.path, allowFail: true });
-    if (fetched.code === 0) ancestry = isAncestor();
-  }
-  if (ancestry === 1) return decide('dirty', 'keep', `commits not in PR #${pr.number}`, prNumber);
-  if (ancestry !== 0) {
-    const hint = `git fetch ${config.git.remote} ${pullRef}`;
-    // A network or auth failure must not look like a head that's missing on the remote.
-    const failure = fetched && fetched.code !== 0 ? `; fetch failed: ${oneLine(fetched.stderr)}` : '';
-    return decide('unverified', 'keep', `PR #${pr.number} head ${pr.headRefOid.slice(0, 7)} not available locally; run \`${hint}\`${failure}`, prNumber);
-  }
-  if (pr.state === 'MERGED') return decide('merged', 'remove', `PR #${pr.number} merged`, prNumber);
-  if (pr.state === 'CLOSED') {
-    return force
-      ? decide('closed', 'remove', `PR #${pr.number} closed without merging`, prNumber)
-      : decide('closed', 'skip', `PR #${pr.number} closed without merging; --force removes it`, prNumber);
-  }
-  return decide('open', 'keep', `PR #${pr.number} open`, prNumber);
-}
-
-function noPrReason(provider, config, w) {
-  const parts = ['no PR'];
-  const task = issueFromBranch(config, w.branch);
-  if (task && isIssueClosed(provider, task)) parts.push(`issue #${task} is closed`);
-  const { remote, baseBranch } = config.git;
-  const base = [`${remote}/${baseBranch}`, baseBranch].find(
-    (ref) => git(['rev-parse', '--verify', '--quiet', ref], { cwd: w.path, allowFail: true }).code === 0,
-  );
-  if (base && git(['rev-list', '--count', `${base}..HEAD`], { cwd: w.path }).stdout === '0') parts.push(`no commits beyond ${base}`);
-  return parts.join('; ');
-}
-
-/** False when the issue can't be read (deleted, transferred): it only adds detail to a kept row. */
-function isIssueClosed(provider, task) {
-  try {
-    return provider.get(task).state.toLowerCase() === 'closed';
-  } catch (err) {
-    if (!(err instanceof BatonError)) throw err;
-    return false;
-  }
-}
-
-function oneLine(text) {
-  return text.replace(/\s+/g, ' ').trim();
-}
-
-/** Runs a GitHub lookup, turning a gh failure into a hint to log in; the defaults are `worktree clean`'s. */
-function fromGithub(lookup, { what = 'PR state', hint = 'Install gh and run `gh auth login`, then retry. Nothing was changed.' } = {}) {
-  try {
-    return lookup();
-  } catch (err) {
-    if (!(err instanceof BatonError)) throw err;
-    throw new BatonError(`Could not read ${what} from GitHub: ${err.message}`, { hint });
-  }
-}
-
 /** The linked worktrees as `baton status` shows them: task ones by number, then named ones by branch. */
 function worktreeRows(root, config) {
   const here = currentTop();
@@ -907,16 +822,16 @@ function canonicalSpec(value) {
 // --- Integration ----------------------------------------------------------
 
 /** Run the validate steps of `stage` (see runStage); `only` narrows the run. */
-function runValidation(config, top, { stage = 'local', only, label = 'verify' } = {}) {
+function runValidation(config, top, { stage = 'local', only, label = 'verify', deployable, repo } = {}) {
   if (!STAGES.includes(stage)) throw new BatonError(`unknown stage '${stage}'`, { hint: `Use one of: ${STAGES.join(', ')}.` });
-  return runStage(config.validate, top, { stage, only, label, skip: config.gates?.skip });
+  return runStage(config.validate, top, { stage, only, label, skip: config.gates?.skip, deployable, repo, deployables: config.deployables ?? [] });
 }
 
 function verify(argv) {
-  const { values } = opts(argv, { stage: { type: 'string' }, only: { type: 'string' } });
+  const { values } = opts(argv, { stage: { type: 'string' }, only: { type: 'string' }, deployable: { type: 'string' }, repo: { type: 'boolean' } });
   const { config } = requireConfig();
-  const res = runValidation(config, currentTop(), { stage: values.stage, only: values.only });
-  print(values.json ? stageJson(res) : formatSummary(res));
+  const res = runValidation(config, currentTop(), { stage: values.stage, only: values.only, deployable: values.deployable, repo: values.repo });
+  print(values.json ? stageJson(res) : [formatSummary(res), timeTriggerLine(res, config.verify?.maxMinutes)].filter(Boolean).join('\n'));
   if (!res.ok) process.exitCode = 1;
 }
 
@@ -1044,8 +959,9 @@ function doctor(argv) {
     findings.push(...releaseFindings({ config, files }));
     findings.push(...coverageFindings(config, applicableGates({ root: top, config }), top));
     findings.push(...orderFindings(config.validate.map(normalizeStep)));
-    const path = deployablePathFinding({ root: top, config });
-    if (path) findings.push({ kind: 'deployables', message: path });
+    for (const message of [...lockfileFindings({ root: top, config }), ...deployablePathFindings({ root: top, config })]) {
+      findings.push({ kind: 'deployables', message });
+    }
   }
 
   // The guard stands down in CI and cloud sessions; a bare repo has no main checkout to protect.
