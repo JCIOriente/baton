@@ -521,4 +521,4 @@ the matrix's required checks express, not one job's summary.
 None.
 
 ## Implementation status
-- [ ] plan
+- [x] plan: [docs/plans/2026-12-06-monorepos.md](../plans/2026-12-06-monorepos.md)

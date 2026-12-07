@@ -2,7 +2,7 @@
 
 - Spec: [docs/specs/2026-12-06-monorepos.md](../specs/2026-12-06-monorepos.md)
 - Date: 2026-12-06
-- Status: draft
+- Status: approved 2026-12-06 (Opus reviewer, under the owner's rule for autonomous runs)
 
 ## Overview
 Eight tasks: six CLI tasks and two docs tasks.
