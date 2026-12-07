@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { REPO_LEVEL_GATES } from './deployables.mjs';
 import { GATES, NEVER_ADVISORY, STAGES } from './gates.mjs';
 import { git, repoRoot } from './git.mjs';
 import { validateDeployables } from './kinds.mjs';
@@ -155,7 +156,7 @@ export function validateConfig(config) {
   problems.push(...validateRelease(config));
   problems.push(...validateStructure(config.structure));
   problems.push(...validatePresets(config));
-  problems.push(...validateDeployables(config));
+  problems.push(...validateDeployables(config), ...validateDeployableSkips(config), ...validateVerify(config.verify));
   return problems;
 }
 
@@ -187,19 +188,51 @@ function validateStructure(structure) {
   return problems;
 }
 
-function validateGates(config) {
-  const problems = [];
-  let skip = config.gates?.skip;
+/** Problems in a `skip` object (`gates.skip` or `deployables[i].skip`); `at` names it. Returns the object checked. */
+function skipProblems(at, skip, problems) {
   if (!isPlainObject(skip)) {
-    problems.push('gates.skip must be an object');
-    skip = {};
+    problems.push(`${at} must be an object`);
+    return {};
   }
   for (const [gate, reason] of Object.entries(skip)) {
-    if (!GATES.includes(gate)) problems.push(`gates.skip key '${gate}' is not a known gate (known: ${GATES.join(', ')})`);
-    else if (typeof reason !== 'string' || !reason.trim()) problems.push(`gates.skip.${gate} must be a non-empty reason`);
-    else if (/[\r\n]/.test(reason)) problems.push(`gates.skip.${gate} reason must not contain a newline`);
+    if (!GATES.includes(gate)) problems.push(`${at} key '${gate}' is not a known gate (known: ${GATES.join(', ')})`);
+    else if (at !== 'gates.skip' && REPO_LEVEL_GATES.includes(gate)) problems.push(`${at}.${gate}: '${gate}' is repo-level; skip it in gates.skip`);
+    else if (typeof reason !== 'string' || !reason.trim()) problems.push(`${at}.${gate} must be a non-empty reason`);
+    else if (/[\r\n]/.test(reason)) problems.push(`${at}.${gate} reason must not contain a newline`);
   }
+  return skip;
+}
+
+/** Problems in each entry's `skip`, with `deployables[i].skip` in place of `gates.skip`. */
+function validateDeployableSkips(config) {
+  const problems = [];
+  if (!Array.isArray(config.deployables)) return problems;
+  config.deployables.forEach((d, i) => {
+    if (isPlainObject(d) && Object.hasOwn(d, 'skip')) skipProblems(`deployables[${i}].skip`, d.skip, problems);
+  });
+  return problems;
+}
+
+const VERIFY_KEYS = ['maxMinutes'];
+
+/** Problems in the optional `verify` key. */
+function validateVerify(verify) {
+  if (verify === undefined) return [];
+  if (!isPlainObject(verify)) return ['verify must be an object'];
+  const problems = Object.keys(verify)
+    .filter((key) => !VERIFY_KEYS.includes(key))
+    .map((key) => `verify.${key}: unknown key (known: ${VERIFY_KEYS.join(', ')})`);
+  if (Object.hasOwn(verify, 'maxMinutes') && !isCount(verify.maxMinutes)) {
+    problems.push(`verify.maxMinutes: must be an integer ≥ 1 (got ${JSON.stringify(verify.maxMinutes)})`);
+  }
+  return problems;
+}
+
+function validateGates(config) {
+  const problems = [];
+  const skip = skipProblems('gates.skip', config.gates?.skip, problems);
   if (!Array.isArray(config.validate)) return problems;
+  const recorded = Array.isArray(config.deployables) ? config.deployables.filter((d) => isPlainObject(d) && typeof d.path === 'string').map((d) => d.path) : [];
   const seen = new Set();
   config.validate.forEach((v, i) => {
     if (!v || typeof v.run !== 'string') return;
@@ -211,6 +244,7 @@ function validateGates(config) {
       seen.add(v.name);
     }
     problems.push(...listProblems(at, 'gates', v.gates, GATES, 'gate'), ...listProblems(at, 'stages', v.stages, STAGES, 'stage'));
+    problems.push(...listProblems(at, 'deployables', v.deployables, recorded, 'deployable'), ...coveredAndSkipped(at, v, config.deployables));
     if (v.blocking !== undefined && typeof v.blocking !== 'boolean') problems.push(`${at}: blocking must be a boolean`);
     if (v.blocking === false && (typeof v.reason !== 'string' || !v.reason.trim())) {
       problems.push(`${at}: reason is required when blocking is false`);
@@ -227,6 +261,21 @@ function validateGates(config) {
   return problems;
 }
 
+/** A step's explicit `deployables` key listing a gate that one of those entries' `skip` lists. */
+function coveredAndSkipped(at, step, deployables) {
+  if (!Array.isArray(step.gates) || !Array.isArray(step.deployables) || !Array.isArray(deployables)) return [];
+  const problems = [];
+  for (const g of step.gates) {
+    for (const p of step.deployables) {
+      const j = deployables.findIndex((d) => isPlainObject(d) && d.path === p);
+      if (j !== -1 && isPlainObject(deployables[j].skip) && Object.hasOwn(deployables[j].skip, g)) {
+        problems.push(`${at}: gate '${g}' is covered for deployable '${p}' and skipped in deployables[${j}].skip`);
+      }
+    }
+  }
+  return problems;
+}
+
 function listProblems(at, key, list, known, noun) {
   if (list === undefined) return [];
   if (!Array.isArray(list)) return [`${at}: ${key} must be an array`];
@@ -234,7 +283,7 @@ function listProblems(at, key, list, known, noun) {
   const problems = [];
   const seen = new Set();
   for (const item of list) {
-    if (!known.includes(item)) problems.push(`${at}: unknown ${noun} '${item}' (known: ${known.join(', ')})`);
+    if (!known.includes(item)) problems.push(`${at}: unknown ${noun} '${item}' (known: ${known.join(', ') || 'none'})`);
     else if (seen.has(item)) problems.push(`${at}: duplicate ${noun} '${item}'`);
     seen.add(item);
   }

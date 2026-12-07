@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { deployableManifests, LOCKFILES, lockfileFindings, outsideDirs, REPO_LEVEL_GATES, ownerOf, stepCoverage } from '../lib/deployables.mjs';
+import { deployableManifests, LOCKFILES, lockfileFindings, outsideDirs, ownerOf, REPO_LEVEL_GATES, stepCoverage } from '../lib/deployables.mjs';
 
 /** A temporary repo holding `files` (repo-relative path to content; objects are written as JSON). */
 function repo(files = {}) {

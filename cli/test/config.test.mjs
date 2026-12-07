@@ -257,3 +257,40 @@ test('validateConfig includes deployables problems', () => {
 test('config has no default deployables', () => {
   assert.equal(Object.hasOwn(DEFAULT_CONFIG, 'deployables'), false);
 });
+
+test("validateConfig checks a step's deployables key and the verify key", () => {
+  const two = [
+    { path: '.', kind: 'cli' },
+    { path: 'web', kind: 'web-app', skip: { e2e: 'none here', bogus: 'x', secrets: 'x', lint: ' ', format: 'a\nb' } },
+  ];
+  const on = (deployables, extra = {}) =>
+    problems({ deployables: [two[0], { ...two[1], skip: { e2e: 'none here' } }], validate: [{ name: 'a', run: 'x', deployables, ...extra }] });
+  assert.deepEqual(problems({ deployables: [two[0], { ...two[1], skip: { e2e: 'fine' } }] }), []);
+  assert.deepEqual(problems({ deployables: [two[0], { ...two[1], skip: 'e2e' }] }), ['deployables[1].skip must be an object']);
+  assert.deepEqual(problems({ deployables: two }), [
+    "deployables[1].skip key 'bogus' is not a known gate (known: " + problems({ gates: { skip: { bogus: 'x' } } })[0].split('known: ')[1],
+    "deployables[1].skip.secrets: 'secrets' is repo-level; skip it in gates.skip",
+    'deployables[1].skip.lint must be a non-empty reason',
+    'deployables[1].skip.format reason must not contain a newline',
+  ]);
+  assert.deepEqual(on('web').slice(-1), ["validate[0] 'a': deployables must be an array"]);
+  assert.deepEqual(on([]).slice(-1), ["validate[0] 'a': deployables must be non-empty when present"]);
+  assert.deepEqual(on(['x', 'web', 'web']).slice(-2), [
+    "validate[0] 'a': unknown deployable 'x' (known: ., web)",
+    "validate[0] 'a': duplicate deployable 'web'",
+  ]);
+  assert.deepEqual(problems({ validate: [{ name: 'a', run: 'x', deployables: ['x'] }] }), ["validate[0] 'a': unknown deployable 'x' (known: none)"]);
+  assert.deepEqual(on(['web'], { gates: ['e2e', 'lint'] }).slice(-1), [
+    "validate[0] 'a': gate 'e2e' is covered for deployable 'web' and skipped in deployables[1].skip",
+  ]);
+  assert.deepEqual(problems({ verify: { maxMinutes: 5 } }), []);
+  assert.deepEqual(problems({ verify: [] }), ['verify must be an object']);
+  assert.deepEqual(problems({ verify: { maxMinutes: 0, x: 1 } }), [
+    'verify.x: unknown key (known: maxMinutes)',
+    'verify.maxMinutes: must be an integer ≥ 1 (got 0)',
+  ]);
+});
+
+test('config has no default verify key', () => {
+  assert.equal(Object.hasOwn(DEFAULT_CONFIG, 'verify'), false);
+});

@@ -92,7 +92,10 @@ export function validateDeployables(config) {
   const edges = new Map();
   deployables.forEach((entry, i) => {
     const at = `deployables[${i}]`;
-    if (!isPlainObject(entry)) return problems.push(`${at} must be an object`);
+    if (!isPlainObject(entry)) {
+      problems.push(`${at} must be an object`);
+      return;
+    }
     for (const key of Object.keys(entry)) {
       if (!ENTRY_KEYS.includes(key)) problems.push(`${at}.${show(key)}: unknown key (known: ${ENTRY_KEYS.join(', ')})`);
     }
