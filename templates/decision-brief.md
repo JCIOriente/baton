@@ -8,7 +8,8 @@ preset stack (`react`, `node` as a service, `rust`) that isn't enabled, when the
 `No recorded kind (detected <kind>: <evidence>): ...` (then only step 1's kind question and the
 `deployables` record of step 6 run, unless another trigger also holds), when the session context
 prints `Package directories outside every recorded deployable: <dirs>. ...` (the same two steps
-run, for each directory listed), or when the user asks to
+run, for each directory listed; when the line ends in `and <n> more`, record the named ones, then
+rerun `baton context` for the rest, and the run is finished only when the line no longer prints), or when the user asks to
 change a recorded choice. The presets are the "Preset" sections of
 `${CLAUDE_PLUGIN_ROOT}/stacks/react.md` (`web-frontend`), `${CLAUDE_PLUGIN_ROOT}/stacks/node.md`
 (`node-service`) and `${CLAUDE_PLUGIN_ROOT}/stacks/rust.md` (`rust-service`); the tool rows are
@@ -29,7 +30,11 @@ The same question settles the kind (`web-app`, `node-service`, `rust-service`, `
 `library`, `cli`), and step 3's message doesn't ask it again. State the recorded kind, if any, and
 what detection finds now, separately ("recorded: web-app; detection now: react found -> web-app"),
 and ask the user to confirm or change it. Without a recorded kind, the purpose answer maps to one
-of the six; "none of these" records `"deployables": []`. A recorded kind is never changed unless
+of the six; "none of these" for the whole repo records `"deployables": []`. With recorded
+deployables, or in an outside-directories run, "none of these" for one directory leaves the other
+entries as they are; `[]` is recorded only when the user says the whole repo ships nothing. A
+directory the user won't record belongs to the `.` entry when one is recorded, and otherwise stays
+named by the outside-directories line. A recorded kind is never changed unless
 the user asks.
 
 When the repo has, or the user names, more than one deployable, ask the kind per deployable: its
@@ -113,7 +118,8 @@ Record, in the worktree of the spec or init that ran the brief:
   a preset's `choices`, which hold libraries only. A Preset row that is a gate tool says the
   `tools` key it is recorded as;
 - `deployables`, the kind step 1 settled, with `path` `.` or the directory the user names
-  (`[]` for "none of these"); with several, one entry each, with `stacks` (a subset of the repo's)
+  (`[]` only when the user says the whole repo ships nothing; never to answer for one
+  directory); with several, one entry each, with `stacks` (a subset of the repo's)
   when they differ from the repo's and `dependsOn` (recorded deployable paths, no cycle) for the
   deployables it uses; a recorded kind stays as it is unless the user asked to change it;
 - the stack added to `stacks` when it wasn't enabled;
