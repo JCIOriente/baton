@@ -191,7 +191,7 @@ sorted by manifest then target; `baton structure` line
 `deployables[i].path '<path>' is not a directory in this repo`.
 
 **CLI usage line [T6]:** `verify [--stage S] [--only NAME] [--deployable PATH | --repo]`, then
-`--deployable PATH runs the steps covering that deployable; --repo the steps covering every one`.
+`--deployable PATH runs the deployable steps covering PATH; --repo the repo steps`.
 
 **Docs names [T7, T8]:** the common guide's new section `## Monorepos`; its two trigger rows as
 in the spec's Guides and templates; the config key names above.
