@@ -46,13 +46,13 @@ test('directionFindings finds each npm edge form', () => {
 test('directionFindings finds each Cargo edge form', () => {
   const root = repo({
     'lib/Cargo.toml': '[package]\nname = "lib"\n',
-    'Cargo.toml': '[workspace]\nmembers = ["app"]\n\n[workspace.dependencies]\nshared = { path = "lib" }\nother = "1"\n',
+    'Cargo.toml':
+      '[workspace]\nmembers = ["app"]\n\n[workspace.dependencies]\nshared = { path = "lib" }\nother = "1"\ndotws.path = "lib"\ntblws2 = "1"\n\n[workspace.dependencies.tblws]\npath = "lib"\n',
     'app/Cargo.toml': [
       '[package]',
       'name = "app"',
       '[dependencies]',
       'inline = { path = "../lib", version = "1" } # note',
-      'dotted.path = "../lib"',
       'shared = { workspace = true }',
       'other = { workspace = true }',
       'plain = "1"',
@@ -62,6 +62,13 @@ test('directionFindings finds each Cargo edge form', () => {
       'built = { path = "../lib" }',
       "[target.'cfg(unix)'.dependencies]",
       'tgt = { path = "../lib" }',
+      'unlisted.path = "../lib"',
+      'dotws.workspace = true',
+      'tblws.workspace = true',
+      '[target.x.dev-dependencies]',
+      'tdev = { path = "../lib" }',
+      '[target.x.dependencies.ttbl]',
+      'path = "../lib"',
       '[features]',
       'nope = { path = "../lib" }',
     ].join('\n'),
@@ -70,7 +77,6 @@ test('directionFindings finds each Cargo edge form', () => {
   const found = directionFindings({ root, config: config('lib', 'app', 'app2') });
   assert.deepEqual(rows(found), [
     'app/Cargo.toml app>lib built',
-    'app/Cargo.toml app>lib dotted',
     'app/Cargo.toml app>lib inline',
     'app/Cargo.toml app>lib shared',
     'app/Cargo.toml app>lib tbl',
@@ -105,4 +111,12 @@ test('directionFindings allows declared edges and ignores edges inside one deplo
   // Zero or one deployable: nothing to check.
   assert.deepEqual(directionFindings({ root, config: config('web') }), []);
   assert.deepEqual(directionFindings({ root, config: {} }), []);
+});
+
+test('directionFindings finds a parent depending on a nested child', () => {
+  const root = repo({
+    'package.json': { name: 'rootpkg', dependencies: { '@acme/web': '1' } },
+    'web/package.json': { name: '@acme/web' },
+  });
+  assert.deepEqual(rows(directionFindings({ root, config: config('.', 'web') })), ['package.json .>web @acme/web']);
 });

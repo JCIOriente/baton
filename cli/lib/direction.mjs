@@ -10,8 +10,8 @@ import { read, readJson } from './detect.mjs';
 const NPM_SECTIONS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'];
 const PATH_SPECIFIER = /^(file|link|workspace):(.*)$/;
 const CARGO_HEADER = /^\s*\[\s*(.*?)\s*\]\s*(?:#.*)?$/;
-const CARGO_DEP_SECTION = /^(?:target\..+\.)?(?:dependencies|dev-dependencies|build-dependencies)$/;
-const CARGO_DEP_TABLE = /^(?:target\..+\.)?(?:dependencies|dev-dependencies|build-dependencies)\.([\w-]+)$/;
+const CARGO_DEP_SECTION = /^(?:dependencies|dev-dependencies|build-dependencies|target\..+\.dependencies)$/;
+const CARGO_DEP_TABLE = /^(?:dependencies|dev-dependencies|build-dependencies)\.([\w-]+)$/;
 const WORKSPACE_DEPS = 'workspace.dependencies';
 
 /** @param {string} a @param {string} b */
@@ -37,7 +37,7 @@ function parseCargo(text) {
   const deps = [];
   /** @type {Map<string, string>} */
   const workspaceDeps = new Map();
-  /** @type {{ kind: 'deps' | 'workspace' | 'table' | 'workspaceTable', name?: string } | null} */
+  /** @type {{ kind: 'deps' | 'workspace' | 'table', name?: string } | null} */
   let section = null;
   /** @type {Map<string, { name: string, path?: string, workspace?: boolean }>} */
   const tables = new Map();
@@ -49,7 +49,6 @@ function parseCargo(text) {
       if (CARGO_DEP_SECTION.test(title)) section = { kind: 'deps' };
       else if (title === WORKSPACE_DEPS) section = { kind: 'workspace' };
       else if (table) section = { kind: 'table', name: table[1] };
-      else if (title.startsWith(`${WORKSPACE_DEPS}.`)) section = { kind: 'workspaceTable', name: title.slice(WORKSPACE_DEPS.length + 1) };
       else section = null;
       continue;
     }
@@ -57,12 +56,8 @@ function parseCargo(text) {
     const body = line.replace(/#.*$/, '');
     const path = /(?:^|[\s{,])path\s*=\s*"([^"]*)"/.exec(body)?.[1];
     const workspace = /(?:^|[\s{,])workspace\s*=\s*true\b/.test(body);
-    if (section.kind === 'table' || section.kind === 'workspaceTable') {
+    if (section.kind === 'table') {
       const name = /** @type {string} */ (section.name);
-      if (section.kind === 'workspaceTable') {
-        if (path !== undefined) workspaceDeps.set(name, path);
-        continue;
-      }
       if (path === undefined && !workspace) continue;
       const dep = tables.get(name) ?? { name };
       if (!tables.has(name)) {
@@ -77,13 +72,10 @@ function parseCargo(text) {
     const dotted = /^\s*"?([\w-]+)"?\.(path|workspace)\s*=\s*(.+)$/.exec(body);
     if (section.kind === 'workspace') {
       if (inline && path !== undefined) workspaceDeps.set(inline[1], path);
-      else if (dotted?.[2] === 'path') workspaceDeps.set(dotted[1], dotted[3].trim().replace(/^"|"$/g, ''));
     } else if (inline) {
       if (path !== undefined || workspace) deps.push({ name: inline[1], ...(path !== undefined && { path }), ...(workspace && { workspace }) });
     } else if (dotted) {
-      const value = dotted[3].trim();
-      if (dotted[2] === 'path') deps.push({ name: dotted[1], path: value.replace(/^"|"$/g, '') });
-      else if (value === 'true') deps.push({ name: dotted[1], workspace: true });
+      if (dotted[2] === 'workspace' && dotted[3].trim() === 'true') deps.push({ name: dotted[1], workspace: true });
     }
   }
   return { deps, workspaceDeps };
