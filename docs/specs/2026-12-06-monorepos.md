@@ -23,8 +23,9 @@
   through a deployable's public entry (a guide rule the repo's linter enforces), the declared
   direction between deployables (`baton structure` checks `dependsOn` against the manifests), and
   one root entry point (`baton verify`, already).
-- A config with zero or one deployable behaves exactly as under spec 4a, apart from one new
-  session-context line for package directories no deployable holds.
+- A config with zero or one deployable behaves exactly as under spec 4a (a single entry's own
+  `stacks` and `skip`, new keys, apply to it), apart from one new session-context line for
+  package directories no deployable holds.
 
 ## Change in a nutshell
 A repo with a Rust service at the root and a React app in `web/` records:
@@ -41,11 +42,12 @@ A repo with a Rust service at the root and a React app in `web/` records:
 `baton doctor` then reports gaps per deployable, each with a step scoped to it:
 
 ```text
-gate 'build' applies to deployable 'web' (kind web-app) but no step covers it there and no skip lists it. Suggested: {"name":"web-build","gates":["build"],"deployables":["web"],"run":"pnpm run build","cwd":"web"}
+gate 'build' applies to deployable 'web' (stack react enabled) but no step covers it there and no skip lists it. Suggested: {"name":"web-build","gates":["build"],"deployables":["web"],"run":"pnpm run build","cwd":"web"}
 ```
 
-A step without `cwd` or `deployables` (`cargo test --workspace` at the root) counts for both
-deployables. Once the full gate is slow, CI runs it in parallel slices, and nothing runs twice:
+A step without `cwd` or `deployables` (`just tests`, running both test suites) counts for both
+deployables; a step that tests only one names it (`"deployables": ["."]` on
+`cargo test --workspace`). Once the full gate is slow, CI runs it in parallel slices, and nothing runs twice:
 
 ```text
 baton verify --stage ci --repo
@@ -80,26 +82,35 @@ would fail with
    - `deployables[i].<key>: unknown key (known: path, kind, stacks, skip, dependsOn)`;
    - `deployables[i].path: duplicate of deployables[j].path`, for the later of two equal paths;
    - `deployables[i].stacks must be a non-empty array of stack names`;
-   - `deployables[i].stacks: '<s>' isn't in the top-level stacks (<stacks>)`;
+   - `deployables[i].stacks: '<s>' isn't in the top-level stacks (<stacks>)`, `none` when the
+     top-level list is empty;
    - `deployables[i].stacks: duplicate stack '<s>'`;
    - `deployables[i].skip must be an object`, and for each entry the `gates.skip` problems with
-     `deployables[i].skip` in place of `gates.skip` (unknown gate, empty reason, newline);
+     `deployables[i].skip` in place of `gates.skip` (unknown gate, empty reason, newline), and
+     `deployables[i].skip.<gate>: '<gate>' is repo-level; skip it in gates.skip` for `secrets`,
+     `install`, `audit` or `structure`;
    - `deployables[i].dependsOn must be an array of deployable paths`;
    - `deployables[i].dependsOn: '<p>' isn't a recorded deployable path`;
    - `deployables[i].dependsOn: '<p>' is the entry itself`;
    - `deployables[i].dependsOn: duplicate path '<p>'`;
-   - `deployables: dependsOn has a cycle: <p1> -> <p2> -> <p1>`, once per cycle, starting at the
-     path that comes first in config order.
+   - `deployables: dependsOn has a cycle: <p1> -> <p2> -> <p1>`, once per strongly connected
+     component of two or more entries: the cycle a depth-first walk finds when it starts at the
+     component's first path in config order and follows each `dependsOn` in its listed order.
 2. `validateConfig` also reports, for a step's `deployables` key, the problems `listProblems`
    gives today for `gates` and `stages`: `validate[i] '<name>': deployables must be an array`,
    `... must be non-empty when present`, `... unknown deployable '<p>' (known: <paths>)` (`none`
-   when no deployable is recorded) and `... duplicate deployable '<p>'`. And for the new `verify`
+   when no deployable is recorded) and `... duplicate deployable '<p>'`; and, for a step whose
+   `deployables` key lists a path whose entry's `skip` lists one of the step's gates,
+   `validate[i] '<name>': gate '<g>' is covered for deployable '<p>' and skipped in deployables[j].skip`
+   (author's call: only the explicit key, since a root step may cover a gate one deployable skips). And for the new `verify`
    key: `verify must be an object`, `verify.<key>: unknown key (known: maxMinutes)` and
    `verify.maxMinutes: must be an integer ≥ 1 (got <json>)`.
 3. With zero or one deployable, `applicableGates`, `coverageFindings` and `suggestFor` return what
-   they return under 4a, with one change: a single entry's own `stacks`, when it lists them,
-   replaces `config.stacks` in `applicableGates`. A regression test runs the 4a test configs
-   unchanged.
+   they return under 4a. With exactly one entry that lists its own `stacks` or `skip`, the three
+   evaluate the deployable gates with that entry's stacks in effect and its `skip` added to
+   `gates.skip`; the four repo-level gates read the top-level `stacks`; rows carry no
+   `deployable`. With neither key on the entry, results equal 4a's, and a regression test runs
+   the 4a test configs unchanged.
 4. With two or more deployables, `applicableGates` returns one row per repo-level gate that
    applies (today's rule and `why`, no `deployable`), and one row
    `{ gate, why, deployable: <path> }` per deployable and per other gate that applies to it by the
@@ -113,11 +124,15 @@ would fail with
    and no task runner is recorded, and a name prefixed with the deployable's slug.
 7. `baton verify` accepts `--deployable <path>` and `--repo` (Interfaces, `baton verify`),
    composes each with `--stage` and `--only` (intersection), refuses the two together, and marks
-   both runs narrowed: `Narrowed run (<flags>): not a gate run.`
-8. With `verify.maxMinutes` set, a `baton verify` run that is not narrowed, ran every step it
-   selected (none `not-run`), and took longer than the limit prints, after the summary:
+   both runs narrowed: `Narrowed run (<flags>): not a gate run.`, `<flags>` being
+   `--deployable <path>` or `--repo`, then `--only <name>` when given. `--json` is unchanged
+   apart from `narrowed: true`.
+8. With `verify.maxMinutes` set, a `baton verify` run in text mode (not `--json`) that is not
+   narrowed, ran every step it selected (none `not-run`, so a run that fails on its last step
+   still counts), and took longer than the limit prints, after the summary:
    `verify took <m> min, over verify.maxMinutes (<n>): split the gate (stacks/common.md, Size and structure): static checks and tests in separate steps, per-deployable runs with --repo and --deployable, CI jobs in parallel (templates/ci.yml).`
-   `<m>` is the run's wall time in minutes with one decimal. No timing is stored.
+   `<m>` is the run's wall time in minutes with one decimal. No timing is stored. `baton start`'s
+   baseline and `baton done` never print it.
 9. `baton structure` reports each manifest edge from one deployable to another that the first's
    `dependsOn` doesn't list (Domain model, Direction), as
    `✖ <manifest path>: depends on deployable '<path>' (<dependency name>), which deployables[i].dependsOn doesn't list`,
@@ -125,7 +140,8 @@ would fail with
    or one deployable there is no edge and no line.
 10. `baton doctor` reports, with two or more deployables, each ecosystem with more than one
     lockfile among the repo root and the deployable paths, as
-    `one lockfile per ecosystem: found <files> (<ecosystem>)`, kind `deployables`; and, for every
+    `one lockfile per ecosystem: found <files> (<ecosystem>)`, kind `deployables`, `<files>`
+    repo-relative, sorted and joined with `, `, `<ecosystem>` `npm` or `cargo`; and, for every
     entry, 4a's path finding as `deployables[i].path '<path>' is not a directory in this repo`.
 11. The session context prints one `Kind:` line per entry, in config order, with 4a's text. With
     a non-empty `deployables`, package directories no deployable holds print
@@ -204,7 +220,10 @@ n/a. CLI output and guides stay English.
   repo, each optionally with `stacks`, `skip` and `dependsOn`.
 - **Owner of a path:** the entry with the longest path that is `.`, equal to the path, or a
   parent of it segment by segment (`web` holds `web/src`, not `web-admin`). A path no entry holds
-  has no owner. `ownerOf(path, deployables)` returns the entry's path or `null`.
+  has no owner. `ownerOf(path, deployables)` returns the entry's path or `null`. With `.`
+  recorded, every path has an owner: package directories nobody recorded belong to `.`
+  (author's call: one rule; a Rust workspace's `crates/*` belong to the service at `.` without
+  being listed, and an internal package that should stand apart is recorded as its own entry).
 - **Repo-level gate:** `secrets`, `install`, `audit`, `structure`. Checked once for the repo with
   two or more deployables. Every other gate is a **deployable gate**.
 - **Stacks in effect** for a deployable: its `stacks`, or the top-level `stacks` when it lists
@@ -214,9 +233,9 @@ n/a. CLI output and guides stay English.
   that is a recorded deployable's path other than the one searched (author's call: one walker,
   with pruning, for applicability, library checks and the outside-directories line).
 - **Step coverage:** the deployables a step covers are its `deployables` key when present; else,
-  with a `cwd` other than `.`, the owner of `cwd` (every deployable when it has none); else every
-  deployable. A **repo step** has neither a `deployables` key nor a `cwd` other than `.`; every
-  other step is a **deployable step**. A step covers (deployable D, gate g) when it lists g and
+  with a `cwd` other than `.` that a deployable holds, that owner; else every deployable. A
+  **repo step** covers every deployable without a `deployables` key (no `cwd`, `cwd` `.`, or a
+  `cwd` no deployable holds); every other step is a **deployable step**. A step covers (deployable D, gate g) when it lists g and
   covers D.
 - **Edge** (root rule 3): deployable A depends on deployable B (A ≠ B) when a manifest among A's
   deployable manifests has:
@@ -227,7 +246,7 @@ n/a. CLI output and guides stay English.
     (`x = { path = "../b" }`) or the table form (`[dependencies.x]` then `path = ...`), under
     `[dependencies]`, `[dev-dependencies]`, `[build-dependencies]` or a
     `[target.*.dependencies]` table; or `x = { workspace = true }` (or `x.workspace = true`)
-    where the root `Cargo.toml`'s `[workspace.dependencies]` gives `x` a `path`, resolved from the
+    where the repo root's `Cargo.toml` `[workspace.dependencies]` gives `x` a `path`, resolved from the
     root.
 
   "Resolving into B" means B is the owner of the resolved path. The edge is allowed when B is in
@@ -240,14 +259,15 @@ n/a. CLI output and guides stay English.
 - Deployable gate g for deployable D: today's rule for g evaluated with D's stacks in effect, D's
   kind, D's deployable manifests for the dependency rules (`unused-deps`), and D's path for the
   library publish check; `publish` through `release.publish` applies to every deployable whose
-  kind is `library` or `cli` (author's call: `release.publish` names registries, which only those
-  kinds ship to). The `why` is today's text.
+  kind is `library` or `cli` and that `isPublishable(root, D.path)`; when no deployable
+  qualifies, `publish` is a repo-level row with `why` `release.publish is set` (author's call:
+  `release.publish` names registries, which only those kinds ship to). The `why` is today's text.
 - A gate that applies to no deployable and isn't repo-level is not in the result.
 
 ### Lockfiles (root rule 1)
 Ecosystems and their lockfiles: npm-family (`package-lock.json`, `pnpm-lock.yaml`, `yarn.lock`,
 `bun.lock`, `bun.lockb`) and Cargo (`Cargo.lock`). The places checked are the repo root and each
-deployable's path, directly (author's call: a lockfile deeper inside a deployable, such as a
+deployable's path, directly; a `.` entry is the root, checked once (author's call: a lockfile deeper inside a deployable, such as a
 Tauri app's `src-tauri/Cargo.lock`, belongs to that deployable's own layout and isn't read).
 
 ## Interfaces
@@ -290,13 +310,19 @@ With two or more deployables (author's calls):
 - Repo-level gates get today's steps from the top-level stacks and the root package manager,
   as repo steps.
 - For each deployable D, in config order, the uncovered deployable gates get today's ecosystem
-  rules evaluated with D's stacks in effect (`hasRust` from them; the TS steps when a package
-  manager is known and D's manifests include a `package.json`), and each step:
-  - is named `<slug>-<name>`, where the slug is D's last path segment, or `root` for `.`; a
-    name already taken gets today's `-2` suffix;
+  rules evaluated with D's stacks in effect (`hasRust` and the `types` check from them; the TS
+  steps when a package manager is known and D's stacks in effect include `typescript` or
+  `javascript`), and each step:
+  - is named `<slug>-<name>`, where `<name>` is today's name with its `rust-`/`ts-` prefix
+    (`root-rust-tests`) and the slug is D's last path segment, or `root` for `.`; a name already
+    taken gets today's `-2` suffix;
   - carries `"deployables": [<D>]` right after `gates`;
-  - with a task runner (`make`, `just`) calls the recipe `<runner> <slug>-<name>` from the root
-    (no `cwd`); without one, runs today's fallback command with `"cwd": "<D>"` when D isn't `.`.
+  - when today's step calls a recipe: with a task runner (`make`, `just`), the recipe
+    `<runner> <slug>-<name>` (the name before any `-2` suffix) from the root, with no `cwd`;
+    without one, today's fallback command with `"cwd": "<D>"` when D isn't `.`;
+  - when today's step runs a fixed command (`npm pack --dry-run`, `cargo publish --dry-run`, the
+    audit and install commands), that command with `"cwd": "<D>"` when D isn't `.`, with or
+    without a runner.
 - The library `pack` and `package` steps read D's path, as 4a does for its one entry.
 - Steps are ordered by gate, then by deployable in config order.
 - The 4a publish note rules hold per deployable, with one addition before the generic note: a
@@ -316,17 +342,19 @@ verify [--stage S] [--only NAME] [--deployable PATH | --repo]
   `BatonError: No deployable '<path>' (recorded: <paths>)`, `none` when there are none.
 - An empty selection: today's error, with the selector in its text:
   `No step or gate named '<only>' in stage '<stage>' for deployable '<path>'` (or `for the repo
-  steps`), and `No steps for deployable '<path>' in stage '<stage>'` without `--only`; the hint
-  lists the candidate steps as today.
+  steps`), and, without `--only`, `No steps for deployable '<path>' in stage '<stage>'` or
+  `No repo steps in stage '<stage>'`; the hint lists the candidate steps as today.
 - Both are narrowed runs: the summary's last line is
   `Narrowed run (--deployable <path>): not a gate run.`, `Narrowed run (--repo): not a gate run.`,
-  or, with `--only`, `Narrowed run (--deployable <path> --only <name>): not a gate run.`.
-  `--json` keeps `narrowed: true`.
+  or, with `--only`, `Narrowed run (--deployable <path> --only <name>): not a gate run.` and
+  `Narrowed run (--repo --only <name>): not a gate run.`. `--json` is unchanged apart from
+  `narrowed: true`.
+- The summary's `skipped gates:` line lists an entry's skips as `<gate> (<path>: <reason>)`
+  after the `gates.skip` ones (author's call).
 - `baton start`'s baseline and `baton done` run the full stage, as today, and print no trigger
   line (author's call: the trigger belongs to the run a user times).
 - A CI matrix of `--repo` plus one `--deployable` job per entry runs every step exactly once,
-  except a deployable step that covers several deployables (a `deployables` key with several
-  paths, or a `cwd` no deployable holds), which runs in each of their jobs.
+  except a step whose `deployables` key lists several paths, which runs in each of their jobs.
 
 ### `baton structure`
 After the size findings, the direction findings from `directionFindings`, one line each, sorted
@@ -387,9 +415,8 @@ After the presets lines, as 4a places its line:
   `deployables` key or a non-root `cwd`); `--repo` runs the rest.
 - **Nested deployables:** `.` holds every file no deeper entry holds. Its manifest search skips
   `web`, so `web/package.json` counts for `web` only.
-- **A step with `cwd` outside every deployable** (no `.` entry): it covers every deployable, as a
-  root step does, and is a deployable step, so `--repo` doesn't run it (author's call: rare, and
-  `deployables` makes it explicit).
+- **A step with `cwd` outside every deployable** (no `.` entry, `cwd: docs`): a repo step, like a
+  root step; it covers every deployable and `--repo` runs it.
 - **A step covering a repo-level gate and a deployable gate** (`lint` covering `format` and
   `lint` at the root): one step, coverage per gate as above; its kind (repo or deployable step)
   follows its `deployables` and `cwd`, not its gates.
@@ -399,10 +426,13 @@ After the presets lines, as 4a places its line:
   `["postgres"]`): its gates get notes, as 4a's "kind with no matching stack".
 - **`dependsOn` on a deployable that is nested inside A, or A's parent:** an edge between distinct
   deployables, checked like any other.
-- **A dependency on a package no deployable holds** (a `packages/shared` with no entry): no
-  edge; the outside-directories line asks to record it.
+- **A dependency on a package no deployable holds** (a `packages/shared` with no entry, and no
+  `.` entry): no edge; the outside-directories line asks to record it. With `.` recorded,
+  `packages/shared` belongs to `.`, so `web` depending on it is an edge to `.` that
+  `"dependsOn": ["."]` allows, and no outside line shows.
 - **An unparseable manifest:** read as having no dependencies, as `detectStacks` does.
-- **Time trigger on a failing run:** no line, since not every step ran.
+- **Time trigger on a run that stopped early** (a blocking failure before its last step): no
+  line, since not every step ran.
 - **`--json` and the trigger:** the line goes to stdout only in text mode; `--json` output is
   unchanged (author's call).
 
@@ -418,7 +448,7 @@ Each item names its level.
 - `cli/test/deployables.test.mjs` (new):
   - unit: `ownerOf` (deepest wins, segment match: `web` vs `web-admin`, `.` alone, no owner);
   - unit: `stepCoverage` for a `deployables` key, a nested `cwd`, a root `cwd`, no `cwd`, and a
-    `cwd` outside every deployable;
+    `cwd` outside every deployable (a repo step);
   - integration (filesystem, temporary directories): `deployableManifests` with pruning of a
     nested deployable; `lockfileFindings` (two npm-family lockfiles, root plus `web`; one each of
     npm and Cargo: none; a `src-tauri/Cargo.lock` two levels down: none);
@@ -428,16 +458,16 @@ Each item names its level.
     nested child;
   - integration: `outsideDirs` with recorded and unrecorded package directories.
 - `cli/test/kinds.test.mjs` (unit): each Goal 1 problem by its exact text, including a cycle of
-  three, and two entries that are valid; `kindContextLines` with two entries and with the
+  three and a component with two cycles (one problem), and two entries that are valid; `kindContextLines` with two entries and with the
   outside line (five and seven directories).
 - `cli/test/config.test.mjs` (unit): the Goal 2 problems.
 - `cli/test/gates.test.mjs` and `cli/test/suggest-kinds.test.mjs` (unit): the 4a configs give 4a
-  results (Goal 3); two deployables give repo-level rows once and per-deployable rows with
+  results (Goal 3); one entry with its own `stacks` and `skip`; two deployables give repo-level rows once and per-deployable rows with
   stacks in effect; coverage by key, by `cwd` and by a root step; an entry's `skip`; the
   suggestion names, `deployables`, `cwd` and the runner form; `RUST_PUBLISH_TEXT`.
 - `cli/test/verify-select.test.mjs` (new, unit): `runStage` selection by `--deployable`,
   `--repo`, with `--only`, the errors, the narrowed lines, and the trigger line with an injected
-  clock (over, under, failing run, narrowed run).
+  clock (over, under, a run failing on its last step, a run that stopped early, narrowed run).
 - `cli/test/verify-cli.test.mjs` (integration, the CLI in a temporary repo): a two-deployable
   config where `--repo` plus each `--deployable` together run every step once, and both flags
   together fail.
@@ -445,9 +475,8 @@ Each item names its level.
   and `--json` lists it.
 - `cli/test/context-kinds.test.mjs` (integration, `baton context` in a temporary repo): two
   `Kind:` lines and the outside-directories line.
-- Doctor (integration, in `verify-cli.test.mjs` beside today's doctor tests, or a new
-  `doctor-deployables.test.mjs` if that file would pass the size limit): the lockfile and
-  per-entry path findings.
+- `cli/test/doctor-deployables.test.mjs` (new, integration, `baton doctor` in a temporary repo):
+  the lockfile and per-entry path findings, and a per-deployable gap.
 - `baton structure` keeps `cli/baton.mjs` at or under 1111 lines; `make plugin-validate` for the
   edited skills and templates.
 - Evals (paid, not in ci): rerun `preset-brief`, `spec-new-feature` and `adoption` with `--case`
@@ -470,8 +499,9 @@ it keeps 4a configs valid. A step that covers less says so with `deployables`. b
 from a command which deployables it really checks.
 
 ### Why must internal packages be recorded too?
-The outside-directories line and the direction check only see recorded deployables. An internal
-package is a `library` deployable (private, so `publish` doesn't apply), and recording it is what
+The direction check only sees recorded deployables. An unrecorded package belongs to `.` when `.`
+is recorded, and to no deployable otherwise (then the outside-directories line names it). An
+internal package recorded as a `library` deployable (private, so `publish` doesn't apply) is what
 lets `dependsOn` check who uses it.
 
 ### Why is `--deployable` a narrowed run?
