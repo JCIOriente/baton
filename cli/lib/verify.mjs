@@ -42,7 +42,8 @@ export function runSetup(steps, top) {
  * and `now` is the clock (read at call time).
  */
 export function runStage(steps, top, { stage, only, label, skip, deployable, repo, deployables = [], now = () => Date.now() }) {
-  if (deployable !== undefined && repo) throw new BatonError("--deployable and --repo can't be used together");
+  const repoSlice = Boolean(repo);
+  if (deployable !== undefined && repoSlice) throw new BatonError("--deployable and --repo can't be used together");
   if (deployable !== undefined && !deployables.some((d) => d.path === deployable)) {
     const recorded = deployables.map((d) => d.path).join(', ') || 'none';
     throw new BatonError(`No deployable '${deployable}' (recorded: ${recorded})`);
@@ -50,7 +51,7 @@ export function runStage(steps, top, { stage, only, label, skip, deployable, rep
   const start = now();
   const all = steps.map(normalizeStep);
   const inStage = all.filter((s) => s.stages.includes(stage));
-  const sliced = deployable !== undefined || repo === true;
+  const sliced = deployable !== undefined || repoSlice;
   const inSlice = inStage.filter((s) => {
     if (!sliced) return true;
     const { paths, repoStep } = stepCoverage(steps[all.indexOf(s)], deployables);
@@ -85,7 +86,7 @@ export function runStage(steps, top, { stage, only, label, skip, deployable, rep
     narrowed: only !== undefined || sliced,
     ...(only !== undefined && { only }),
     ...(deployable !== undefined && { deployable }),
-    ...(repo && { repo: true }),
+    ...(repoSlice && { repo: true }),
     elapsedMs: now() - start,
     results,
     notInStage: all.filter((s) => !s.stages.includes(stage)).map((s) => ({ name: s.name, run: s.run, stages: s.stages })),

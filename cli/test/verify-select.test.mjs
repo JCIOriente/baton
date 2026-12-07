@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { formatSummary, runStage, stageJson, timeTriggerLine } from '../lib/verify.mjs';
 
@@ -78,6 +81,7 @@ const LINE =
 test('timeTriggerLine fires only for a full run over the limit', () => {
   assert.equal(timeTriggerLine(full(), 10), LINE);
   assert.equal(timeTriggerLine(full({ elapsedMs: 9 * 60000 }), 10), null);
+  assert.equal(timeTriggerLine(full({ elapsedMs: 10 * 60000 }), 10), null);
   assert.equal(timeTriggerLine(full({ results: [{ status: 'failed' }, { status: 'not-run' }] }), 10), null);
   assert.equal(timeTriggerLine(full({ narrowed: true }), 10), null);
   assert.equal(timeTriggerLine(full(), undefined), null);
@@ -108,4 +112,18 @@ test('runStage collects the entries skips', () => {
   const res = run({ skip: { audit: 'offline' } }, [steps[0]], [{ path: '.' }, { path: 'web', skip: { e2e: 'no browser' } }]);
   assert.deepEqual(res.deployableSkips, [{ path: 'web', gate: 'e2e', reason: 'no browser' }]);
   assert.deepEqual(stageJson(res).skipped, [{ gate: 'audit', reason: 'offline' }]);
+});
+
+test('runStage starts the clock before its first step runs', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'baton-clock-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const now = () => (existsSync(join(dir, 'marker')) ? 60000 : 0);
+  const res = runStage([{ name: 'mark', run: 'touch marker' }], dir, { stage: 'local', label: 'verify', now });
+  assert.equal(res.elapsedMs, 60000);
+});
+
+test('runStage treats a truthy repo as the repo slice', () => {
+  const res = run({ repo: 1 }, [steps[0]]);
+  assert.equal(res.narrowed, true);
+  assert.equal(res.repo, true);
 });
