@@ -156,8 +156,13 @@ function planGroup(group, { root, config, existing, pm, runner }) {
 
 /** The `validate` skeleton for a config with no steps: every applicable gate's suggestion. */
 export function suggestValidate({ root, config, packageManager }) {
-  const wanted = applicableGates({ root, config }).map((row) => (row.deployable ? { gate: row.gate, deployable: row.deployable } : row.gate));
+  const wanted = wantedFromRows(applicableGates({ root, config }));
   return suggestFor(wanted, { root, config: { ...config, validate: [] }, packageManager }).steps;
+}
+
+/** Applicability rows as `suggestFor`'s wanted entries: a gate name, or `{ gate, deployable }`. */
+export function wantedFromRows(rows) {
+  return rows.map((row) => (row.deployable ? { gate: row.gate, deployable: row.deployable } : row.gate));
 }
 
 function uniqueName(name, taken) {

@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { suggestFor, suggestValidate } from '../lib/suggest.mjs';
+import { suggestFor, suggestValidate, wantedFromRows } from '../lib/suggest.mjs';
 
 const repo = (files = {}) => {
   const root = mkdtempSync(join(tmpdir(), 'suggest-deployables-'));
@@ -97,4 +97,12 @@ test('suggestValidate maps rows with and without a deployable', () => {
   const one = suggestValidate({ root, config: { stacks: ['typescript'] }, packageManager: 'pnpm' });
   assert.ok(one.length > 0);
   assert.ok(one.every((s) => s.deployables === undefined));
+});
+
+test('wantedFromRows maps a deployable row to a gate and deployable', () => {
+  const rows = [
+    { gate: 'structure', why: 'w' },
+    { gate: 'build', why: 'w', deployable: 'web' },
+  ];
+  assert.deepEqual(wantedFromRows(rows), ['structure', { gate: 'build', deployable: 'web' }]);
 });
