@@ -68,3 +68,10 @@ test('lockfileFindings reports a second lockfile of one ecosystem', () => {
   const two = repo({ 'a/Cargo.lock': '', 'b/Cargo.lock': '', 'b/yarn.lock': '' });
   assert.deepEqual(lockfileFindings({ root: two, config: config('a', 'b') }), ['one lockfile per ecosystem: found a/Cargo.lock, b/Cargo.lock (cargo)']);
 });
+
+test('lockfileFindings sorts the files it lists', () => {
+  const root = repo({ 'package-lock.json': '', 'bun.lock': '', 'web/yarn.lock': '', 'api/package-lock.json': '' });
+  assert.deepEqual(lockfileFindings({ root, config: { deployables: at('web', 'api') } }), [
+    'one lockfile per ecosystem: found api/package-lock.json, bun.lock, package-lock.json, web/yarn.lock (npm)',
+  ]);
+});

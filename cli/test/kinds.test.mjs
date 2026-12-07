@@ -203,6 +203,7 @@ test('validateDeployables reports each several-entry problem by its exact text',
   assert.deepEqual(run([e('a', { stacks: ['node'] })], []), ["deployables[0].stacks: 'node' isn't in the top-level stacks (none)"]);
   assert.deepEqual(run([e('a', { stacks: ['bad\nname'] })]), ['deployables[0].stacks: "bad\\nname" isn\'t in the top-level stacks (node, react)']);
   assert.deepEqual(run([e('a', { dependsOn: 'b' })]), ['deployables[0].dependsOn must be an array of deployable paths']);
+  assert.deepEqual(run([e('a', { dependsOn: ['../x'] })]), ['deployables[0].dependsOn: "../x" isn\'t a recorded deployable path']);
   assert.deepEqual(run([e('a', { dependsOn: ['x', 'a', 'b', 'b'] }), e('b')]), [
     "deployables[0].dependsOn: 'x' isn't a recorded deployable path",
     "deployables[0].dependsOn: 'a' is the entry itself",

@@ -58,7 +58,7 @@ export function lockfileFindings({ root, config }) {
   const findings = [];
   for (const [ecosystem, names] of Object.entries(LOCKFILES)) {
     const found = places.flatMap((place) => names.filter((n) => existsSync(join(root, place, n))).map((n) => (place === '.' ? n : `${place}/${n}`)));
-    if (found.length > 1) findings.push(`one lockfile per ecosystem: found ${found.join(', ')} (${ecosystem})`);
+    if (found.length > 1) findings.push(`one lockfile per ecosystem: found ${found.sort().join(', ')} (${ecosystem})`);
   }
   return findings;
 }

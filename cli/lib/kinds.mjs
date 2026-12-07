@@ -138,7 +138,7 @@ function dependsOnProblems(at, entry, recorded, edges) {
   const seen = new Set();
   const out = [];
   for (const p of dependsOn) {
-    const shown = quote(p, PLAIN_PATH);
+    const shown = validPath(p) ? quote(p, PLAIN_PATH) : JSON.stringify(p);
     if (!recorded.includes(p)) problems.push(`${at}.dependsOn: ${shown} isn't a recorded deployable path`);
     else if (p === entry.path) problems.push(`${at}.dependsOn: ${shown} is the entry itself`);
     else if (seen.has(p)) problems.push(`${at}.dependsOn: duplicate path ${shown}`);
