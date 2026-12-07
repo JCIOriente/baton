@@ -277,9 +277,10 @@ Tauri app's `src-tauri/Cargo.lock`, belongs to that deployable's own layout and 
 ### Modules (author's call)
 - `cli/lib/deployables.mjs` (new): `REPO_LEVEL_GATES`, `ownerOf`, `deployableManifests(root, path, deployables, name)`,
   `stepCoverage(step, deployables)` (the covered paths, and whether it is a repo step),
-  `lockfileFindings({ root, config })`, `directionFindings({ root, config })` (the edges `dependsOn`
-  doesn't allow), and `outsideDirs({ root, config })` (package directories with no owner). It
-  imports `detect.mjs`, `kinds.mjs` and Node built-ins only.
+  `lockfileFindings({ root, config })` and `outsideDirs({ root, config })` (package directories
+  with no owner). It imports `detect.mjs`, `kinds.mjs` and Node built-ins only.
+- `cli/lib/direction.mjs` (new; amended 2026-12-06 by the plan, so the direction check is its own
+  task's file): `directionFindings({ root, config })`, the edges `dependsOn` doesn't allow.
 - `cli/lib/kinds.mjs`: `validateDeployables` for several entries; `kindContextLines` gains the
   per-entry lines and the outside-directories line (`outside` passed in, so it reads no files);
   `deployablePathFinding` becomes `deployablePathFindings`, one per entry.
@@ -455,16 +456,20 @@ Each item names its level.
   - integration (filesystem, temporary directories): `deployableManifests` with pruning of a
     nested deployable; `lockfileFindings` (two npm-family lockfiles, root plus `web`; one each of
     npm and Cargo: none; a `src-tauri/Cargo.lock` two levels down: none);
+- `cli/test/direction.test.mjs` (new; amended 2026-12-06 by the plan):
   - integration: `directionFindings` for each edge form of the Domain model (name match from each
     dependency section, `file:`, `link:`, `workspace:`, Cargo inline, table, target table and
     `workspace = true`), an allowed edge, an edge inside one deployable (none), a parent to a
     nested child, and an unrecorded package under a `.` entry (an edge to `.`);
+- `cli/test/deployables.test.mjs` also covers:
   - integration: `outsideDirs` with recorded and unrecorded package directories.
 - `cli/test/kinds.test.mjs` (unit): each Goal 1 problem by its exact text, including a cycle of
   three and a component with two cycles (one problem), and two entries that are valid; `kindContextLines` with two entries and with the
   outside line (five and seven directories).
 - `cli/test/config.test.mjs` (unit): the Goal 2 problems.
-- `cli/test/gates.test.mjs` and `cli/test/suggest-kinds.test.mjs` (unit): the 4a configs give 4a
+- `cli/test/catalog-deployables.test.mjs` (new, for applicability; amended 2026-12-06 by the
+  plan), `cli/test/gates.test.mjs`, `cli/test/suggest-kinds.test.mjs` and
+  `cli/test/suggest-deployables.test.mjs` (new) (unit): the 4a configs give 4a
   results (Goal 3); one entry with its own `stacks` and `skip`; the repo-level `publish` row when
   `release.publish` is set and no deployable qualifies; two deployables give repo-level rows once and per-deployable rows with
   stacks in effect; coverage by key, by `cwd` and by a root step; an entry's `skip`; the
@@ -516,4 +521,4 @@ the matrix's required checks express, not one job's summary.
 None.
 
 ## Implementation status
-- [ ] plan
+- [x] plan: [docs/plans/2026-12-06-monorepos.md](../plans/2026-12-06-monorepos.md)
