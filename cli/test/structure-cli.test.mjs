@@ -303,3 +303,33 @@ test('structure CLI keeps the bytes of a listed path that is not valid UTF-8', (
   );
   assert.ok(listed[1].raw.equals(bad));
 });
+
+test('baton structure fails on an undeclared edge', (t) => {
+  const files = {
+    'lib/package.json': JSON.stringify({ name: '@acme/lib' }),
+    'web/package.json': JSON.stringify({ dependencies: { '@acme/lib': '1' } }),
+  };
+  const deployables = [
+    { path: 'lib', kind: 'library' },
+    { path: 'web', kind: 'web-app' },
+  ];
+  const { root } = repo(t, { files, config: { deployables } });
+  const res = baton(root, 'structure', '--json');
+  assert.equal(res.status, 1);
+  assert.deepEqual(findings(res.stderr), ["✖ web/package.json: depends on deployable 'lib' (@acme/lib), which deployables[1].dependsOn doesn't list"]);
+  assert.deepEqual(JSON.parse(res.stdout).direction, [{ manifest: 'web/package.json', from: 'web', to: 'lib', dependency: '@acme/lib' }]);
+
+  deployables[1].dependsOn = ['lib'];
+  const ok = repo(t, { files, config: { deployables } });
+  const passed = baton(ok.root, 'structure', '--json');
+  assert.equal(passed.status, 0);
+  assert.deepEqual(JSON.parse(passed.stdout).direction, []);
+});
+
+test('baton structure output is unchanged with one deployable', (t) => {
+  const files = { 'web/package.json': JSON.stringify({ name: 'web' }) };
+  const { root } = repo(t, { files, config: { deployables: [{ path: 'web', kind: 'web-app' }] } });
+  const res = baton(root, 'structure', '--json');
+  assert.equal(res.status, 0);
+  assert.equal(Object.hasOwn(JSON.parse(res.stdout), 'direction'), false);
+});
