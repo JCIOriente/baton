@@ -155,7 +155,7 @@ test('rows without a deployable are the repo-level gates only, and deployable ro
   const rows = applicableGates({ root: repo(FILES), config: NUTSHELL });
   assert.deepEqual(
     rows.filter((r) => !r.deployable).map((r) => r.gate),
-    ['secrets', 'install', 'audit', 'structure'],
+    ['secrets', 'install', 'structure', 'audit'],
   );
   const sequence = rows.filter((r) => r.deployable).map((r) => `${r.gate}@${r.deployable}`);
   const order = (gate) => sequence.map((s) => s.split('@')[0]).indexOf(gate);
