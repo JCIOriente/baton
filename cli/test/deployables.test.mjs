@@ -35,6 +35,7 @@ test('stepCoverage infers coverage from deployables, cwd or neither', () => {
   const all = at('.', 'web', 'api');
   assert.deepEqual(stepCoverage({ run: 'x', deployables: ['api', '.'] }, all), { paths: ['.', 'api'], repoStep: false });
   assert.deepEqual(stepCoverage({ run: 'x', cwd: 'web/src' }, all), { paths: ['web'], repoStep: false });
+  assert.deepEqual(stepCoverage({ run: 'x', cwd: './web/' }, at('.', 'web')), { paths: ['web'], repoStep: false });
   assert.deepEqual(stepCoverage({ run: 'x', cwd: 'docs' }, all), { paths: ['.'], repoStep: false });
   assert.deepEqual(stepCoverage({ run: 'x', cwd: 'docs' }, at('web', 'api')), { paths: ['web', 'api'], repoStep: true });
   assert.deepEqual(stepCoverage({ run: 'x', cwd: '.' }, all), { paths: ['.', 'web', 'api'], repoStep: true });

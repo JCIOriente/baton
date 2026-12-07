@@ -227,3 +227,15 @@ test('validateDeployables walks a cycle of three and one problem per component w
     'deployables: dependsOn has a cycle: c -> d -> c',
   ]);
 });
+
+test('validateDeployables lists cycle components in config order of their first path', () => {
+  const e = (path, dependsOn) => ({ path, kind: 'cli', dependsOn });
+  assert.deepEqual(validateDeployables({ deployables: [e('a', ['b']), e('b', ['a']), e('c', ['d']), e('d', ['c'])] }), [
+    'deployables: dependsOn has a cycle: a -> b -> a',
+    'deployables: dependsOn has a cycle: c -> d -> c',
+  ]);
+  assert.deepEqual(validateDeployables({ deployables: [e('c', ['d']), e('d', ['c']), e('a', ['b']), e('b', ['a'])] }), [
+    'deployables: dependsOn has a cycle: c -> d -> c',
+    'deployables: dependsOn has a cycle: a -> b -> a',
+  ]);
+});

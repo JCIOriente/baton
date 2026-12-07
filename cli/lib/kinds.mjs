@@ -17,7 +17,7 @@ const show = (key) => (KEBAB.test(key) ? key : JSON.stringify(key));
 // biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what it rejects.
 const CONTROL = /[\x00-\x1f\x7f]/;
 
-const validPath = (path) =>
+export const validPath = (path) =>
   typeof path === 'string' &&
   !CONTROL.test(path) &&
   (path === '.' || (!path.includes('\\') && path.split('/').every((s) => s !== '' && s !== '.' && s !== '..')));
