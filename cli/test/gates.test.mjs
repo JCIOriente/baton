@@ -417,3 +417,15 @@ test('an entry skip silences its own gap only, and a single entry skip joins gat
   const one = { stacks: ['rust'], deployables: [{ path: '.', kind: 'rust-service', skip: { 'unit-tests': 'later' } }], validate: [] };
   assert.deepEqual(coverageFindings(one, [{ gate: 'unit-tests', why: 'w' }], twoRepo()), []);
 });
+
+test('a top-level gates.skip silences every deployable row', () => {
+  const config = { stacks: ['rust', 'typescript'], deployables: TWO, gates: { skip: { 'unit-tests': 'r' } }, validate: [] };
+  assert.deepEqual(coverageFindings(config, perDeployable('unit-tests'), twoRepo()), []);
+});
+
+test('a finding shows the rust publish note beside the pack step', () => {
+  const root = repo({ 'package.json': '{"name":"lib"}', 'Cargo.toml': '[package]\nname = "lib"\nversion = "0.1.0"\n' });
+  const config = { stacks: ['typescript'], tools: { 'package-manager': 'pnpm' }, deployables: [{ path: '.', kind: 'library' }], validate: [] };
+  const [finding] = coverageFindings(config, [{ gate: 'publish', why: 'kind library' }], root);
+  assert.match(finding.message, /"name":"pack".*\. Enable the 'rust' stack for its publish step \(cargo publish --dry-run\)\.$/);
+});

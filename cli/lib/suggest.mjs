@@ -61,17 +61,21 @@ export function suggestFor(wanted, { root, config, packageManager }) {
   const candidates = planned.flatMap((plan, group) => plan.candidates.map((c) => ({ ...c, group }))).sort((a, b) => position(a) - position(b));
 
   const taken = new Set(existing.map((s) => s.name ?? s.run));
-  const named = candidates.map(({ name, gates: covers, deployables, stages, run, cwd, group }) => ({
-    group,
-    step: {
-      name: uniqueName(name, taken),
-      gates: covers,
-      ...(deployables && { deployables }),
-      ...(stages && { stages }),
-      run,
-      ...(cwd && { cwd }),
-    },
-  }));
+  const named = candidates.map(({ name, gates: covers, deployables, stages, run, cwd, recipe, group }) => {
+    const unique = uniqueName(name, taken);
+    return {
+      group,
+      step: {
+        name: unique,
+        gates: covers,
+        ...(deployables && { deployables }),
+        ...(stages && { stages }),
+        // A scoped recipe follows the de-duplicated name, so two deployables never share one.
+        run: recipe ? `${runner} ${unique}` : run,
+        ...(cwd && { cwd }),
+      },
+    };
+  });
   const steps = named.map((n) => n.step);
 
   const byGate = {};
@@ -84,6 +88,11 @@ export function suggestFor(wanted, { root, config, packageManager }) {
       if (merged) entry.pointer = merged.gates[0];
       else if (!entry.steps.length) {
         entry.note = noStepText(gate, { root, pm, hasRust: plan.hasRust, library: plan.library, lintCovered: plan.covered.has('lint') });
+        notes.push({ gate, text: entry.note });
+      }
+      // A publishable crate with no Rust stack never gets its cargo step, even beside an npm one.
+      if (gate === 'publish' && plan.library?.cargo === 'publishable' && !plan.hasRust && !entry.note) {
+        entry.note = RUST_PUBLISH_TEXT;
         notes.push({ gate, text: entry.note });
       }
       byGate[plan.group.deployable ? `${gate}@${plan.group.deployable.path}` : gate] = entry;
@@ -231,7 +240,10 @@ function tsSteps(ctx) {
   const steps = [];
   const add = (base, gates, run, stages, cwd = scope.cwd) => steps.push({ name: `${prefix}${base}`, gates, ...scope.key, run, stages, cwd });
   // A recipe runs from the root; a fallback or a fixed command runs in the deployable.
-  const addRecipe = (base, gates, run, stages) => add(base, gates, run, stages, runner ? null : scope.cwd);
+  const addRecipe = (base, gates, run, stages) => {
+    add(base, gates, run, stages, runner ? null : scope.cwd);
+    if (runner && scope.key.deployables) steps.at(-1).recipe = true;
+  };
   // knip checks unused files, exports and dependencies in one command: the merge rule.
   const knip = wanted.has('dead-code') && [undefined, 'knip'].includes(tools['ts-dead-code']);
 
@@ -261,7 +273,10 @@ function rustSteps(ctx) {
   const steps = [];
   const add = (base, gates, run, cwd = scope.cwd) => steps.push({ name: `${prefix}${base}`, gates, ...scope.key, run, cwd });
   // A recipe runs from the root; a fallback or a fixed command runs in the deployable.
-  const addRecipe = (base, gates, run) => add(base, gates, run, runner ? null : scope.cwd);
+  const addRecipe = (base, gates, run) => {
+    add(base, gates, run, runner ? null : scope.cwd);
+    if (runner && scope.key.deployables) steps.at(-1).recipe = true;
+  };
 
   if (wanted.has('install')) add('install', ['install'], 'cargo fetch --locked');
   if (wanted.has('format')) addRecipe('format', ['format'], R('format', 'cargo fmt --all -- --check'));

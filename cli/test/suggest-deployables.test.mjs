@@ -26,6 +26,7 @@ const nutshell = (extra = {}) => ({
   ...extra,
 });
 const files = { 'Cargo.toml': CARGO, 'web/package.json': '{"name":"web"}', 'pnpm-lock.yaml': '' };
+const SV_NAMES = ['secrets', 'install', 'format', 'lint', 'structure', 'types', 'unused-deps', 'audit', 'tests'];
 const row = (gate, deployable) => ({ gate, deployable });
 
 test('suggestFor scopes steps to a deployable with its slug, key and cwd', () => {
@@ -65,13 +66,17 @@ test('a covered or skipped row is left out, and a deployable skip only its own',
 });
 
 test('a repo-level gate and a one-entry skip and stacks keep the unscoped form', () => {
-  const config = { stacks: ['typescript'], deployables: [{ path: '.', kind: 'web-app', stacks: ['typescript'], skip: { build: 'later' } }] };
-  const out = suggestFor(['install', 'build', 'unit-tests'], { root: repo(files), config, packageManager: 'pnpm' });
+  const config = { stacks: ['rust', 'typescript'], deployables: [{ path: '.', kind: 'web-app', stacks: ['typescript'], skip: { build: 'later' } }] };
+  const out = suggestFor(['install', 'lint', 'build', 'unit-tests'], { root: repo(files), config, packageManager: 'pnpm' });
+  assert.deepEqual(
+    out.steps.filter((s) => s.run.includes('cargo')).map((s) => s.name),
+    ['rust-install'],
+  );
   assert.deepEqual(
     out.steps.map((s) => s.name),
-    ['install', 'tests'],
+    ['rust-install', 'ts-install', 'lint', 'tests'],
   );
-  assert.equal(out.steps[1].deployables, undefined);
+  assert.ok(out.steps.every((s) => s.deployables === undefined));
 });
 
 test('suggestFor names the rust stack for an unbuildable crate publish', () => {
@@ -92,11 +97,13 @@ test('suggestFor names the rust stack for an unbuildable crate publish', () => {
   assert.equal(out.byGate['publish@crate'].note, RUST_PUBLISH_TEXT);
 });
 
-test('suggestValidate maps rows with and without a deployable', () => {
-  const root = repo(files);
-  const one = suggestValidate({ root, config: { stacks: ['typescript'] }, packageManager: 'pnpm' });
-  assert.ok(one.length > 0);
-  assert.ok(one.every((s) => s.deployables === undefined));
+test('suggestValidate suggests a step per applicable gate, unscoped with zero deployables', () => {
+  const out = suggestValidate({ root: repo(files), config: { stacks: ['typescript'] }, packageManager: 'pnpm' });
+  assert.deepEqual(
+    out.map((s) => s.name),
+    SV_NAMES,
+  );
+  assert.ok(out.every((s) => s.deployables === undefined));
 });
 
 test('wantedFromRows maps a deployable row to a gate and deployable', () => {
@@ -105,4 +112,63 @@ test('wantedFromRows maps a deployable row to a gate and deployable', () => {
     { gate: 'build', why: 'w', deployable: 'web' },
   ];
   assert.deepEqual(wantedFromRows(rows), ['structure', { gate: 'build', deployable: 'web' }]);
+});
+
+test('a top-level gates.skip silences a deployable gate', () => {
+  const config = nutshell({ gates: { skip: { build: 'later' } } });
+  const out = suggestFor([row('build', 'web')], { root: repo(files), config, packageManager: 'pnpm' });
+  assert.deepEqual(out.steps, []);
+  assert.deepEqual(out.byGate, {});
+});
+
+test('a nested deployable is slugged by its last path segment', () => {
+  const config = {
+    stacks: ['typescript'],
+    deployables: [
+      { path: 'apps/web', kind: 'web-app' },
+      { path: 'packages/web', kind: 'library' },
+    ],
+  };
+  const root = repo({ 'apps/web/package.json': '{"name":"a"}', 'packages/web/package.json': '{"name":"b"}' });
+  const out = suggestFor([row('build', 'apps/web'), row('build', 'packages/web')], { root, config, packageManager: 'pnpm' });
+  assert.deepEqual(
+    out.steps.map((s) => [s.name, s.cwd]),
+    [
+      ['web-build', 'apps/web'],
+      ['web-build-2', 'packages/web'],
+    ],
+  );
+});
+
+test('a recipe follows the de-duplicated step name', () => {
+  const config = {
+    stacks: ['typescript'],
+    tools: { 'task-runner': 'just' },
+    deployables: [
+      { path: 'apps/web', kind: 'web-app' },
+      { path: 'packages/web', kind: 'library' },
+    ],
+  };
+  const root = repo({ 'apps/web/package.json': '{"name":"a"}', 'packages/web/package.json': '{"name":"b"}' });
+  const out = suggestFor([row('build', 'apps/web'), row('build', 'packages/web')], { root, config, packageManager: 'pnpm' });
+  assert.deepEqual(
+    out.steps.map((s) => [s.name, s.run]),
+    [
+      ['web-build', 'just web-build'],
+      ['web-build-2', 'just web-build-2'],
+    ],
+  );
+});
+
+test('the rust publish note shows beside an npm pack step', () => {
+  const RUST_PUBLISH_TEXT = "Enable the 'rust' stack for its publish step (cargo publish --dry-run).";
+  const root = repo({ 'package.json': '{"name":"lib"}', 'Cargo.toml': CARGO });
+  const config = { stacks: ['typescript'], deployables: [{ path: '.', kind: 'library' }] };
+  const out = suggestFor(['publish'], { root, config, packageManager: 'pnpm' });
+  assert.deepEqual(
+    out.steps.map((s) => s.name),
+    ['pack'],
+  );
+  assert.deepEqual(out.notes, [{ gate: 'publish', text: RUST_PUBLISH_TEXT }]);
+  assert.equal(out.byGate.publish.note, RUST_PUBLISH_TEXT);
 });

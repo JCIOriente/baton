@@ -1,7 +1,7 @@
 import { STATIC_GATES } from './catalog.mjs';
 import { stepCoverage } from './deployables.mjs';
 import { detectStacks } from './detect.mjs';
-import { suggestFor } from './suggest.mjs';
+import { suggestFor, wantedFromRows } from './suggest.mjs';
 
 export { applicableGates, GATES, NEVER_ADVISORY, STATIC_GATES } from './catalog.mjs';
 export { suggestValidate, YARN_CLASSIC_NOTE } from './suggest.mjs';
@@ -32,18 +32,20 @@ export function coverageFindings(config, applicable, root) {
   const deployables = config.deployables ?? [];
   const raw = config.validate ?? [];
   const steps = raw.map(normalizeStep);
-  const skipOf = (path) => deployables.find((d) => d.path === path)?.skip ?? {};
-  // With one entry, its skip joins gates.skip; with several, it silences only its own rows.
-  const repoSkip = { ...config.gates?.skip, ...(deployables.length === 1 && deployables[0].skip) };
+  // gates.skip covers the repo and every deployable; an entry's skip adds to it for its own rows
+  // (and, as the only entry, for the repo's rows too).
+  const skipFor = (deployable) => {
+    const entry = deployable === undefined ? (deployables.length === 1 ? deployables[0] : undefined) : deployables.find((d) => d.path === deployable);
+    return { ...config.gates?.skip, ...entry?.skip };
+  };
   const isCovered = ({ gate, deployable }) =>
     steps.some((s, i) => s.gates.includes(gate) && (deployable === undefined || stepCoverage(raw[i], deployables).paths.includes(deployable)));
-  const isSkipped = ({ gate, deployable }) =>
-    Object.hasOwn(config.gates?.skip ?? {}, gate) || Object.hasOwn(deployable === undefined ? repoSkip : skipOf(deployable), gate);
+  const isSkipped = ({ gate, deployable }) => Object.hasOwn(skipFor(deployable), gate);
   const gaps = applicable.filter((row) => !isCovered(row) && !isSkipped(row));
   const findings = [];
   if (gaps.length) {
     const { packageManager } = detectStacks(root);
-    const wanted = gaps.map(({ gate, deployable }) => (deployable === undefined ? gate : { gate, deployable }));
+    const wanted = wantedFromRows(gaps);
     const { byGate } = suggestFor(wanted, { root, config, packageManager });
     for (const { gate, why, deployable } of gaps) {
       const message =
@@ -65,10 +67,9 @@ export function coverageFindings(config, applicable, root) {
 /** The suffix of an uncovered-gate finding: its steps, then a pointer to a merged step, or a note. */
 function suggestion(entry) {
   if (!entry) return '';
-  if (entry.note) return `. ${entry.note}`;
   const parts = entry.steps.map((s) => JSON.stringify(s));
   if (entry.pointer) parts.push(`the step for gate '${entry.pointer}' covers it.`);
-  return parts.length ? `. Suggested: ${parts.join('; ')}` : '';
+  return `${parts.length ? `. Suggested: ${parts.join('; ')}` : ''}${entry.note ? `. ${entry.note}` : ''}`;
 }
 
 /** Doctor findings: a step with static gates that runs after a step with non-static gates. */
