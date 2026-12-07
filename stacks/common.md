@@ -65,10 +65,26 @@ unstated assumptions, overbuild, and change code they don't understand as a side
 | A second feature needs the code | It moves to a shared module in the PR that needs it |
 | A change would push a file past the limit | The same PR splits it first, in a move-only commit |
 | A second adapter needs the use cases (CLI, MCP server, another window) | Service logic moves out of the framework crate or package |
+| A second deployable or publishable thing appears | It gets its own entry in `deployables` with a kind; the repo becomes a workspace |
+| The full gate passes `verify.maxMinutes` | Static checks and tests become separate steps; gates run per deployable (`--repo`, `--deployable`); CI jobs run in parallel |
 
 - Function size, nesting and "one concept per file" stay prompts to look, not limits to
   enforce. Past ~50 lines, or when a function needs section comments, consider splitting. Long
   but linear code (a mapping table, a migration) is fine. Review checks them.
+
+## Monorepos
+
+Each deployable in `deployables` has its own kind and profile (`kinds/<kind>.md`). Four rules
+hold at the root:
+
+1. **One lockfile per ecosystem at the root**, with workspace-level versions where the package
+   manager has them: pnpm catalogs, Cargo `[workspace.dependencies]`. `baton doctor` finds a
+   second lockfile.
+2. **Imports go only through a deployable's public entry**, enforced by the stack's lint rule
+   (the TypeScript guide's Layout names it for TypeScript and JavaScript; Rust holds it by construction, see the Rust guide's Layout).
+3. **Direction is declared in `dependsOn`** on the deployable's entry, and `baton structure`
+   checks it against the manifests.
+4. **One entry point: `baton verify`.** `--deployable <path>` and `--repo` run one slice each.
 
 ## Comments
 

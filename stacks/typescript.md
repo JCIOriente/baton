@@ -56,6 +56,14 @@ Applies to all TypeScript code (frontend and backend). Project conventions overr
   the normal lint run, plus a small script that lints it and fails if the linter passes. The
   script runs as its own `validate` step with `gates: ["structure"]`, beside the
   `baton structure` step, never instead of it. The fixture folder goes in `structure.exclude`.
+- Monorepo root rule 2 (imports only through a deployable's public entry) is a restriction on
+  deep paths, so plain `no-restricted-imports` fits here. ESLint: `no-restricted-imports` with
+  `patterns: [{ group: ["@scope/pkg/src/*"], message }]`. Biome: `noRestrictedImports` (style
+  group, `patterns` need v2.2.0 or later) with `patterns: [{ group: ["@scope/pkg/src/*"],
+  message }]`. Both group values are gitignore-style, so the package's bare name stays allowed.
+  Also cover relative paths into sibling deployables, which the package-name pattern misses:
+  add a `group` entry such as `"../**/src/*"` (adjust to the layout). The fixture recipe above
+  applies, and its fixture includes a relative deep-import case.
 
 ## Errors
 

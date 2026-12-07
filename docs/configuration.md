@@ -29,9 +29,25 @@ anything left out falls back to the defaults. See
 - `tools`: `{ "<key>": "<tool>" }`, the repo-wide tool picks, keyed as in the stack guides' Gate
   tools tables (`ts-lint`, `rust-audit`, `package-manager`, `secrets`, ...). `package-manager` is
   `npm`, `pnpm`, `yarn` (berry, v2+) or `bun`; yarn classic (v1) isn't supported
-- `deployables`: `[{ path, kind }]`, zero or one entry: the repo-relative directory of what the
-  repo ships (`.` or a path of `/`-joined segments) and its kind, one of the kinds under Kinds
-  below. Several deployables (a monorepo) aren't supported yet
+- `deployables`: `[{ path, kind, stacks?, skip?, dependsOn? }]`, one entry per thing the repo
+  ships (several make a monorepo). `path` is the repo-relative directory (`.` or `/`-joined
+  segments, unique) and `kind` one of the kinds under Kinds below. Entries may nest: a file
+  belongs to the deepest deployable holding it. `stacks` is a non-empty subset of the top-level
+  `stacks` that applies to this deployable. `skip` is `{ "<gate>": "<reason>" }` like
+  `gates.skip`, for this deployable only. `dependsOn` lists the deployable paths this one may
+  use (not itself, no duplicates, no cycle; absent means none), and `baton structure` checks
+  it against the manifests. The repo-level gates `secrets`, `install`, `audit` and `structure`
+  can't be skipped in a deployable's `skip` (only in `gates.skip`), whatever the number of
+  entries. With two or more deployables, every other gate must be covered or skipped per
+  deployable
+- a `validate` step's `deployables`: an array of recorded deployable paths the step covers.
+  Without it, a step with a `cwd` other than `.` that a deployable holds covers that deployable.
+  A step with no `cwd`, `cwd` `.`, or a `cwd` no deployable holds is a repo step and covers
+  every deployable
+- `verify`: `{ maxMinutes? }`, an integer of at least 1. When a full `baton verify` run (not
+  narrowed, every selected step run, in text mode and not `--json`) takes longer, it prints a line asking you to split the gate: static checks and tests in separate
+  steps, per-deployable runs with `--repo` and `--deployable`, CI jobs in parallel
+  ([`templates/ci.yml`](../templates/ci.yml))
 - `ci`: `{ enabled, reason? }`, whether the repo has CI; `reason` is required when it hasn't
 - `workflow.phases`: reorder or drop built-in phases, or add your own with
   `workflow.custom: { "<phase>": "docs/process/<phase>.md" }`
@@ -67,3 +83,10 @@ files and workflow. When enabled, release-please maintains a release PR with the
 ## CLI
 
 `baton help` lists every command. Read commands accept `--json`.
+
+`baton verify [--stage S] [--only NAME] [--deployable PATH | --repo]`: `--deployable PATH` runs
+the deployable steps covering PATH; `--repo` the repo steps. They can't be used
+together, compose with `--stage` and `--only`, and make a narrowed run (not a gate run). A CI
+matrix of `baton verify --stage ci --repo` plus one `--deployable <path>` job per entry runs
+every step once, except a step whose `deployables` lists several paths, which runs in each of
+their jobs.
