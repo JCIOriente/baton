@@ -6,7 +6,9 @@ its own approaches when the session context prints
 `No recorded preset for stack <stack>: ...` for a stack the work needs, when the work needs a
 preset stack (`react`, `node` as a service, `rust`) that isn't enabled, when the session context prints
 `No recorded kind (detected <kind>: <evidence>): ...` (then only step 1's kind question and the
-`deployables` record of step 6 run, unless another trigger also holds), or when the user asks to
+`deployables` record of step 6 run, unless another trigger also holds), when the session context
+prints `Package directories outside every recorded deployable: <dirs>. ...` (the same two steps
+run, for each directory listed), or when the user asks to
 change a recorded choice. The presets are the "Preset" sections of
 `${CLAUDE_PLUGIN_ROOT}/stacks/react.md` (`web-frontend`), `${CLAUDE_PLUGIN_ROOT}/stacks/node.md`
 (`node-service`) and `${CLAUDE_PLUGIN_ROOT}/stacks/rust.md` (`rust-service`); the tool rows are
@@ -29,6 +31,11 @@ what detection finds now, separately ("recorded: web-app; detection now: react f
 and ask the user to confirm or change it. Without a recorded kind, the purpose answer maps to one
 of the six; "none of these" records `"deployables": []`. A recorded kind is never changed unless
 the user asks.
+
+When the repo has, or the user names, more than one deployable, ask the kind per deployable: its
+path, what it is for, and the kind it maps to. A package directory the outside-directories line
+lists is a deployable to record too, internal packages included, so `dependsOn` can check who
+uses it.
 
 The kind and the preset are separate records: the purpose answer picks the kind, and, for a
 preset stack, the preset as today. Their names differ on purpose: a `web-app` uses the
@@ -106,7 +113,9 @@ Record, in the worktree of the spec or init that ran the brief:
   a preset's `choices`, which hold libraries only. A Preset row that is a gate tool says the
   `tools` key it is recorded as;
 - `deployables`, the kind step 1 settled, with `path` `.` or the directory the user names
-  (`[]` for "none of these"); a recorded kind stays as it is unless the user asked to change it;
+  (`[]` for "none of these"); with several, one entry each, with `stacks` (a subset of the repo's)
+  when they differ from the repo's and `dependsOn` (recorded deployable paths, no cycle) for the
+  deployables it uses; a recorded kind stays as it is unless the user asked to change it;
 - the stack added to `stacks` when it wasn't enabled;
 - `structure.maxLines` when it isn't 500;
 - each deviation from the preset in the project conventions file, with its reason.
