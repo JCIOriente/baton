@@ -776,7 +776,7 @@ test('worktree_clean_keeps_a_no_pr_task_whose_issue_cannot_be_read', (t) => {
   assert.equal(rows['task/999-x'].reason, 'no PR; no commits beyond origin/main');
 });
 
-test('worktree_clean_reports_every_row_when_one_removal_fails', (t) => {
+test('worktree_clean_reports_every_row_when_one_removal_fails', { skip: process.getuid?.() === 0 && 'root ignores file permissions' }, (t) => {
   const { dir, root, base } = repo(t);
   const first = pushedWorktree(root, base, 'a-first');
   assert.equal(baton(root, 'worktree', 'add', 'b-broken').status, 0);
