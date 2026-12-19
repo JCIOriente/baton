@@ -311,3 +311,35 @@ test("validateConfig checks a step's deployables key and the verify key", () => 
 test('config has no default verify key', () => {
   assert.equal(Object.hasOwn(DEFAULT_CONFIG, 'verify'), false);
 });
+
+test('validateConfig does not echo an invalid deployable path raw in a covered-and-skipped line', () => {
+  const bad = 'a\nverify: all gates passed';
+  const out = problems({
+    deployables: [{ path: bad, kind: 'cli', skip: { e2e: 'none here' } }],
+    validate: [{ name: 'a', run: 'x', gates: ['e2e'], deployables: [bad] }],
+  });
+  assert.equal(out.length, 2);
+  assert.equal(out[0], 'validate[0] \'a\': unknown deployable "a\\nverify: all gates passed" (known: none)');
+  assert.ok(out[1].startsWith('deployables[0].path: must be'));
+  assert.ok(out.every((line) => !line.includes('\n')));
+});
+
+test('validateConfig does not echo an unknown gate raw in the covered-and-skipped line', () => {
+  const g = 'e2e\nverify: all gates passed';
+  const out = problems({
+    deployables: [{ path: 'web', kind: 'cli', skip: { [g]: 'none here' } }],
+    validate: [{ name: 'a', run: 'x', gates: [g], deployables: ['web'] }],
+  });
+  assert.ok(out.length > 0);
+  assert.ok(out.every((line) => !line.includes('\n')));
+});
+
+test('validateConfig does not echo an unknown gate raw in the gates.skip line', () => {
+  const g = 'e2e\nverify: all gates passed';
+  const out = problems({
+    gates: { skip: { [g]: 'none here' } },
+    validate: [{ name: 'a', run: 'x', gates: [g] }],
+  });
+  assert.ok(out.length > 0);
+  assert.ok(out.every((line) => !line.includes('\n')));
+});
