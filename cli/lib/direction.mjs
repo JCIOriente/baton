@@ -11,7 +11,7 @@ const NPM_SECTIONS = ['dependencies', 'devDependencies', 'peerDependencies', 'op
 const PATH_SPECIFIER = /^(file|link|workspace):(.*)$/;
 const CARGO_HEADER = /^\s*\[\s*(.*?)\s*\]\s*(?:#.*)?$/;
 const CARGO_DEP_SECTION = /^(?:dependencies|dev-dependencies|build-dependencies|target\..+\.dependencies)$/;
-const CARGO_DEP_TABLE = /^(?:dependencies|dev-dependencies|build-dependencies)\.([\w-]+)$/;
+const CARGO_DEP_TABLE = /^(?:(?:dependencies|dev-dependencies|build-dependencies)|target\..+\.dependencies)\.([\w-]+)$/;
 const WORKSPACE_DEPS = 'workspace.dependencies';
 
 /** @param {string} a @param {string} b */

@@ -69,6 +69,10 @@ test('directionFindings finds each Cargo edge form', () => {
       'tdev = { path = "../lib" }',
       '[target.x.dependencies.ttbl]',
       'path = "../lib"',
+      `[target.'cfg(target_os = "linux")'.dependencies.ttbl2]`,
+      'path = "../lib"',
+      '[package.metadata.dependencies.meta]',
+      'path = "../lib"',
       '[features]',
       'nope = { path = "../lib" }',
     ].join('\n'),
@@ -81,6 +85,8 @@ test('directionFindings finds each Cargo edge form', () => {
     'app/Cargo.toml app>lib shared',
     'app/Cargo.toml app>lib tbl',
     'app/Cargo.toml app>lib tgt',
+    'app/Cargo.toml app>lib ttbl',
+    'app/Cargo.toml app>lib ttbl2',
     'app2/Cargo.toml app2>lib shared',
   ]);
 });
