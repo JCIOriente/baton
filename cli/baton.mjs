@@ -61,7 +61,7 @@ import {
 } from './lib/tasks.mjs';
 import { BatonError, deepMerge, print, runShell, slugify } from './lib/util.mjs';
 import { formatSummary, runSetup, runStage, stageJson, timeTriggerLine } from './lib/verify.mjs';
-import { cleanDecision, fromGithub, isStale, oneLine } from './lib/worktree-clean.mjs';
+import { cleanDecision, fetchRemote, fromGithub, isStale, oneLine } from './lib/worktree-clean.mjs';
 
 const PLUGIN_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -545,7 +545,7 @@ function createWorktree(root, config, branch) {
     return { path, created: true };
   }
   const { remote, baseBranch } = config.git;
-  const fetched = git(['fetch', remote, baseBranch], { cwd: root, allowFail: true }).code === 0;
+  const fetched = fetchRemote([remote, baseBranch], { cwd: root }).code === 0;
   const remoteBase = git(['rev-parse', '--verify', '--quiet', `${remote}/${baseBranch}`], { cwd: root, allowFail: true });
   const base = remoteBase.code === 0 ? `${remote}/${baseBranch}` : baseBranch;
   if (remoteBase.code !== 0) process.stderr.write(`warning: ${remote}/${baseBranch} not found; branching from the local ${baseBranch}.\n`);
