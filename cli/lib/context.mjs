@@ -12,6 +12,7 @@ import { presetContextLines } from './presets.mjs';
 // Agents skip optional skills often, so the rules that must never be skipped are always in context.
 export const ALWAYS_RULES = [
   'Never work on a task you have not claimed (`baton start <n>`), and edit only inside its worktree.',
+  'GitHub: call `gh api` with REST paths (`repos/{owner}/{repo}/...`), never `gh issue`, `gh pr`, `gh repo` or other gh subcommands: they use GraphQL, which Claude Code cloud sessions refuse. See docs/github.md.',
   'Every changed line traces back to the task: no drive-by refactors or reformatting; mention unrelated problems instead of fixing them.',
   'If a requirement is ambiguous or a simpler approach exists, say so and ask before building.',
   "A technology, dependency or architecture new to the repo, or user-visible behavior, is the user's call even when the request only describes outcomes: present 2-3 options with your lean and wait. Never pick one and write it down as decided.",
