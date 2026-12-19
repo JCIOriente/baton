@@ -267,7 +267,7 @@ test('structure CLI treats a tracked file whose folder became a file as missing'
   assert.equal(res.stderr, 'structure: 0 files checked, limit 500, 0 allowlisted, no failures, 1 files not counted (no guide for their extension)\n');
 });
 
-test('structure CLI names the path it cannot inspect', (t) => {
+test('structure CLI names the path it cannot inspect', { skip: process.getuid?.() === 0 && 'root ignores file permissions' }, (t) => {
   const { root } = repo(t, { files: { 'locked/x.js': lines(1) } });
   chmodSync(join(root, 'locked'), 0o000);
   let res;
