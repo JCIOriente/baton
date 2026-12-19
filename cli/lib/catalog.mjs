@@ -95,14 +95,7 @@ export function applicableGates({ root, config }) {
   if (deployables.length < 2) {
     const [only] = deployables;
     const publish = () => (publishSet && 'release.publish is set') || (only?.kind === 'library' && isPublishable(root, only.path) && 'kind library');
-    return rowsFor(
-      {
-        stacks: only?.stacks ?? topStacks,
-        kind: only?.kind,
-        deps: hasDependencies(root) || deployables.some((d) => hasOwnDependencies(root, d.path, deployables)),
-      },
-      publish,
-    );
+    return rowsFor({ stacks: only?.stacks ?? topStacks, kind: only?.kind, deps: hasDependencies(root) || deployables.some((d) => hasOwnDependencies(root, d.path, deployables)) }, publish);
   }
 
   const repoLevel = rowsFor(
