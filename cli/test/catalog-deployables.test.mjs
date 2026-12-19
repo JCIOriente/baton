@@ -101,6 +101,13 @@ test('install and audit follow manifests deeper than the manifest search of the 
   assert.equal(find(rows, 'audit', undefined).length, 1);
 });
 
+test('install and audit follow a single deployable at a deep path', () => {
+  const config = { stacks: [], release: { publish: [] }, deployables: [{ path: 'tools/web', kind: 'web-app' }] };
+  const rows = applicableGates({ root: repo({ 'tools/web/package.json': '{"dependencies":{"react":"18"}}' }), config });
+  assert.equal(find(rows, 'install', undefined).length, 1);
+  assert.equal(find(rows, 'audit', undefined).length, 1);
+});
+
 test('a public library and a public cli get their own publish rows', () => {
   const files = { 'lib/package.json': '{"name":"l"}', 'tool/package.json': '{"name":"t"}' };
   const deployables = [
