@@ -489,7 +489,8 @@ Each item names its level.
 - `baton structure` keeps `cli/baton.mjs` at or under 1111 lines; `make plugin-validate` for the
   edited skills and templates.
 - Evals (paid, not in ci): rerun `preset-brief`, `spec-new-feature` and `adoption` with `--case`
-  after the brief and skill changes. No new eval (author's call).
+  after the brief and skill changes. `spec-monorepo` (added in #315 at the owner's request)
+  checks the outside-directories trigger and step 1's per-directory kind question.
 
 ## Decisions
 - ADR-0005 (new): deployables scope gate coverage and runs.
@@ -522,10 +523,14 @@ Each item names its level.
     runs the deployable steps covering PATH; `--repo` the repo steps" (#312).
   - `preset-brief` scored 0.89 with and without #305 (3 runs each); `adoption` 1.00 with it
     against 0.89 on main; `spec-new-feature` 1.00.
-  - Known departure, open: the round-1 fix in #309 stopped reading the table form under a target
-    table (`[target.*.dependencies.x]`), which Domain model lists; #320 restores it.
-  - Review minors reported after a task's fix round are in #313 (#304), #315 (#305), #317 (#303)
-    and #320 (#306, #309).
+  - Known departure, closed: the round-1 fix in #309 stopped reading the table form under a
+    target table (`[target.*.dependencies.x]`), which Domain model lists; #331 (#320) restores it.
+  - Review minors reported after a task's fix round were cleared on 2026-12-19 in #329 (#317),
+    #330 (#313), #331 (#320) and #333 (#315). Owner rulings that day: a config with one
+    deployable keeps 4a's root-or-one-level-down manifest rule, so a single entry at a deep path
+    still gets no `install`, `audit` or `unused-deps` rows (#327); the step-6 record eval was
+    dropped because git fails in the eval sandbox (#332). `spec-monorepo` and `preset-brief`
+    scored 1.00 (3 runs each).
 
 ## FAQ
 ### Why are `secrets`, `install`, `audit` and `structure` repo-level?
