@@ -406,7 +406,7 @@ test('worktree_clean_removes_merged_worktrees_and_keeps_their_branches', (t) => 
   assert.match(res.stdout, /spike-spec.*PR #11 merged/);
   assert.ok(!existsSync(plan.path) && !existsSync(spike.path), 'both worktrees are gone');
   assert.equal(git(root, 'branch', '--list', 'app-shell-plan', 'spike-spec'), 'app-shell-plan\n  spike-spec', 'the branches are kept');
-  assert.ok(gh.log().includes('GET repos/{owner}/{repo}/pulls?head={owner}:app-shell-plan&state=all&per_page=100'), gh.log().join('\n'));
+  assert.ok(gh.log().includes('GET repos/{owner}/{repo}/pulls?head={owner}%3Aapp-shell-plan&state=all&per_page=100'), gh.log().join('\n'));
 });
 
 test('worktree_clean_delete_branch_deletes_only_merged_local_branches', (t) => {
@@ -1028,9 +1028,9 @@ test('clean never touches a worktree outside .worktrees', (t) => {
   assert.ok(records.includes(gone.path), 'the stale outside record is kept');
   assert.ok(!records.includes(join(base, 'gone-inside')), 'the stale inside record is pruned');
   assert.match(records, new RegExp(`worktree ${gone.path}\\nHEAD \\w+\\nbranch refs/heads/gone-spec\\nprunable`), 'the outside record is left unlocked');
-  assert.ok(!gh.log().some((call) => /head=\{owner\}:(old|gone)-spec/.test(call)), gh.log().join('\n'));
+  assert.ok(!gh.log().some((call) => /head=\{owner\}%3A(old|gone)-spec/.test(call)), gh.log().join('\n'));
   assert.ok(
-    gh.log().some((call) => call.includes(':inside-one&')),
+    gh.log().some((call) => call.includes('%3Ainside-one&')),
     gh.log().join('\n'),
   );
 });

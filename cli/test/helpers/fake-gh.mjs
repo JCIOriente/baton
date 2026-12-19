@@ -44,7 +44,7 @@ export function restPr(
  * `fallback` ({ title, states: { n: 'closed' }, missing: [n] }): any other issue number answers an issue
  * that `me` already claimed; `comments` ({ n: [...] }); `prs` ({ branch: [REST PRs] }); `openPrs`; `reviews`
  * ({ n: [...] }); `checkRuns` and `statuses` ({ sha: [...] }); `created` (the URL a PR creation answers);
- * `loggedOut`. `setState` merges more, and is read on every call.
+ * `fail` (path substrings that answer HTTP 500); `loggedOut`. `setState` merges more, and is read on every call.
  */
 export function installFakeGh(dir, state = {}) {
   const bin = join(dir, 'bin');
@@ -94,6 +94,7 @@ export async function main(stateFile, logFile) {
   const input = args.includes('--input') ? readFileSync(0, 'utf8') : undefined;
   appendFileSync(logFile, `${JSON.stringify({ args, method, path: target, input })}\n`);
   if (state.loggedOut) fail('To get started with GitHub CLI, please run:  gh auth login', 4);
+  if ((state.fail ?? []).some((part) => target?.includes(part))) fail('gh: Server Error (HTTP 500)');
   if (args[0] !== 'api') fail(`fake gh: only 'gh api' is supported, got 'gh ${args[0]}'`);
   const [route, search = ''] = target.split('?');
   const query = new URLSearchParams(search);

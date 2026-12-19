@@ -61,11 +61,11 @@ const BACKLOG = {
  * their reviews and check runs, and fails anything but `gh api`. With `loggedOut`, every call fails the
  * way gh does without a login.
  */
-function withFakeGh(dir, { issues = [], prs = [], loggedOut = false } = {}) {
+function withFakeGh(dir, { issues = [], prs = [], loggedOut = false, fail = [] } = {}) {
   const checkRuns = Object.fromEntries(
     prs.map((p) => [p.head.sha, p.checks.map((c) => ({ status: c.status.toLowerCase(), conclusion: c.conclusion?.toLowerCase() ?? null }))]),
   );
-  const gh = installFakeGh(dir, { issues, openPrs: prs.map(({ checks, ...rest }) => rest), checkRuns, loggedOut });
+  const gh = installFakeGh(dir, { issues, openPrs: prs.map(({ checks, ...rest }) => rest), checkRuns, loggedOut, fail });
   return {
     log: gh.log,
     run: (cwd, ...args) => spawnSync(process.execPath, [cli, ...args], { cwd, env: { ...env, PATH: `${gh.bin}:${env.PATH}` }, encoding: 'utf8' }),
@@ -247,10 +247,21 @@ test('handoff_gh_call_count', (t) => {
   assert.deepEqual(gh.log(), [
     'GET repos/{owner}/{repo}/issues?state=open&per_page=100&page=1',
     'GET repos/{owner}/{repo}/pulls?state=open&per_page=100&page=1',
-    'GET repos/{owner}/{repo}/pulls/165/reviews?per_page=100',
-    'GET repos/{owner}/{repo}/commits/sha165/check-runs?per_page=100',
-    'GET repos/{owner}/{repo}/commits/sha165/status',
+    'GET repos/{owner}/{repo}/pulls/165/reviews?per_page=100&page=1',
+    'GET repos/{owner}/{repo}/commits/sha165/check-runs?per_page=100&page=1',
+    'GET repos/{owner}/{repo}/commits/sha165/status?per_page=100',
   ]);
+});
+
+test('handoff_status_failure_gets_the_handoff_hint', (t) => {
+  const { dir, root } = repo(t);
+  for (const path of ['/reviews', '/check-runs']) {
+    const res = withFakeGh(dir, { ...BACKLOG, fail: [path] }).run(root, 'handoff', '--json');
+    assert.equal(res.status, 1, path);
+    assert.match(res.stderr, /^baton: Could not read PR status from GitHub/m);
+    assert.match(res.stderr, /^hint: .*gh auth login/m);
+    assert.doesNotMatch(res.stderr, /Nothing was changed/);
+  }
 });
 
 test('handoff_truncation_warns', (t) => {

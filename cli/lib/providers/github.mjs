@@ -3,6 +3,7 @@ import { activeClaim, claimComment, labelNames, releaseComment } from '../tasks.
 import { BatonError, run } from '../util.mjs';
 
 const PAGE = 100;
+const GH_TIMEOUT_MS = 60_000;
 const enc = encodeURIComponent;
 
 const mapIssue = (i) => ({
@@ -19,11 +20,12 @@ const pullState = (pr) => (pr.merged_at ? 'MERGED' : String(pr.state).toUpperCas
 
 /** GitHub Issues task provider, implemented on `gh api` REST calls (no GraphQL, so it works where that is refused). */
 export class GithubProvider {
-  /** `gh` runs `gh <args>` and returns `{ code, stdout, stderr }`; tests inject it. */
-  constructor(config, root, { gh } = {}) {
+  /** `gh` runs `gh <args>` and returns `{ code, stdout, stderr }`; tests inject it. Each call is cut off after `timeout` ms. */
+  constructor(config, root, { gh, timeout = GH_TIMEOUT_MS } = {}) {
     this.config = config;
     this.labels = config.tasks.labels;
     this.root = root;
+    this.timeout = timeout;
     this.runner = gh ?? ((args, opts) => run('gh', args, { cwd: root, ...opts }));
     const [owner, name] = (config.tasks.repo ?? '').split('/');
     // With no `tasks.repo`, gh fills these placeholders from the git remote.
@@ -34,19 +36,20 @@ export class GithubProvider {
   /** One REST call; the parsed JSON body (null when empty). A 4xx/5xx raises, unless its code is in `absorb`. */
   api(path, { method = 'GET', body, absorb = [] } = {}) {
     const args = ['api', ...(method === 'GET' ? [] : ['-X', method]), path, ...(body === undefined ? [] : ['--input', '-'])];
-    const res = this.runner(args, { input: body === undefined ? undefined : JSON.stringify(body), allowFail: true });
+    const res = this.runner(args, { input: body === undefined ? undefined : JSON.stringify(body), allowFail: true, timeout: this.timeout });
     if (res.code !== 0) {
-      if (absorb.some((status) => res.stderr.includes(`HTTP ${status}`))) return null;
+      if (absorb.some((m) => (typeof m === 'number' ? res.stderr.includes(`HTTP ${m}`) : m.test(`${res.stderr}\n${res.stdout}`)))) return null;
       throw new BatonError(`gh ${args.join(' ')} failed (exit ${res.code})\n${res.stderr || res.stdout}`);
     }
     return res.stdout ? JSON.parse(res.stdout) : null;
   }
 
-  /** Items of a list endpoint, page by page, until `limit` kept items or a short page. `keep` filters each item. */
-  paged(path, { limit = Infinity, keep = () => true } = {}) {
+  /** Items of a list endpoint (or of `key` in its body), page by page, until `limit` kept items or a short page. `keep` filters each item. */
+  paged(path, { limit = Infinity, keep = () => true, key } = {}) {
     const out = [];
     for (let page = 1; out.length < limit; page++) {
-      const items = this.api(`${path}${path.includes('?') ? '&' : '?'}per_page=${PAGE}&page=${page}`) ?? [];
+      const body = this.api(`${path}${path.includes('?') ? '&' : '?'}per_page=${PAGE}&page=${page}`);
+      const items = (key ? body?.[key] : body) ?? [];
       out.push(...items.filter(keep));
       if (items.length < PAGE) break;
     }
@@ -164,7 +167,7 @@ export class GithubProvider {
       ...[0, 1, 2, 3].map((p) => [`${this.labels.priorityPrefix}p${p}`, ['d93f0b', 'e99695', 'f9d0c4', 'ededed'][p], `Priority ${p}`]),
     ];
     for (const [name, color, description] of defs) {
-      const made = this.api(`${this.repo}/labels`, { method: 'POST', body: { name, color, description }, absorb: [422] });
+      const made = this.api(`${this.repo}/labels`, { method: 'POST', body: { name, color, description }, absorb: [/already_exists/] });
       if (made === null) this.api(`${this.repo}/labels/${enc(name)}`, { method: 'PATCH', body: { color, description } });
     }
     return defs.map((d) => d[0]);
@@ -175,7 +178,7 @@ export class GithubProvider {
   }
 
   findPullRequest(branch) {
-    const pr = this.api(`${this.repo}/pulls?head=${this.owner}:${enc(branch)}&state=open`)?.[0];
+    const pr = this.api(`${this.repo}/pulls?head=${this.owner}%3A${enc(branch)}&state=open`)?.[0];
     return pr ? { number: pr.number, url: pr.html_url, title: pr.title } : null;
   }
 
@@ -198,7 +201,7 @@ export class GithubProvider {
 
   /** The newest PR (highest number) from `branch` in any state, with its head commit, or null. */
   latestPullRequest(branch) {
-    const prs = this.api(`${this.repo}/pulls?head=${this.owner}:${enc(branch)}&state=all&per_page=${PAGE}`) ?? [];
+    const prs = this.api(`${this.repo}/pulls?head=${this.owner}%3A${enc(branch)}&state=all&per_page=${PAGE}`) ?? [];
     const newest = prs.reduce((best, pr) => (!best || pr.number > best.number ? pr : best), null);
     return newest && { number: newest.number, state: pullState(newest), url: newest.html_url, headRefOid: newest.head.sha };
   }
@@ -209,7 +212,7 @@ export class GithubProvider {
    */
   pullRequestStatus(pr) {
     const latest = new Map();
-    for (const r of this.api(`${this.repo}/pulls/${pr.number}/reviews?per_page=${PAGE}`) ?? []) {
+    for (const r of this.paged(`${this.repo}/pulls/${pr.number}/reviews`)) {
       if (['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(r.state)) latest.set(r.user?.login, r.state);
     }
     const states = [...latest.values()];
@@ -218,8 +221,8 @@ export class GithubProvider {
     else if (states.includes('APPROVED')) reviewDecision = 'APPROVED';
     else if (pr.reviewRequested) reviewDecision = 'REVIEW_REQUIRED';
 
-    const runs = this.api(`${this.repo}/commits/${pr.headRefOid}/check-runs?per_page=${PAGE}`)?.check_runs ?? [];
-    const contexts = this.api(`${this.repo}/commits/${pr.headRefOid}/status`)?.statuses ?? [];
+    const runs = this.paged(`${this.repo}/commits/${pr.headRefOid}/check-runs`, { key: 'check_runs' });
+    const contexts = this.api(`${this.repo}/commits/${pr.headRefOid}/status?per_page=${PAGE}`)?.statuses ?? [];
     return {
       reviewDecision,
       statusCheckRollup: [
