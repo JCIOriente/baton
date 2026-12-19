@@ -261,7 +261,7 @@ function validateGates(config) {
       }
     }
     if (Array.isArray(v.gates)) {
-      for (const g of v.gates) if (Object.hasOwn(skip, g)) problems.push(`${at}: gate '${g}' is both covered and skipped in gates.skip`);
+      for (const g of v.gates) if (GATES.includes(g) && Object.hasOwn(skip, g)) problems.push(`${at}: gate '${g}' is both covered and skipped in gates.skip`);
     }
   });
   return problems;
@@ -271,7 +271,7 @@ function validateGates(config) {
 function coveredAndSkipped(at, step, deployables) {
   if (!Array.isArray(step.gates) || !Array.isArray(step.deployables) || !Array.isArray(deployables)) return [];
   const problems = [];
-  for (const g of step.gates) {
+  for (const g of step.gates.filter((x) => GATES.includes(x))) {
     for (const p of new Set(step.deployables)) {
       const j = deployables.findIndex((d) => isPlainObject(d) && validPath(d.path) && d.path === p);
       if (j !== -1 && isPlainObject(deployables[j].skip) && Object.hasOwn(deployables[j].skip, g)) {

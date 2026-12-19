@@ -323,3 +323,23 @@ test('validateConfig does not echo an invalid deployable path raw in a covered-a
   assert.ok(out[1].startsWith('deployables[0].path: must be'));
   assert.ok(out.every((line) => !line.includes('\n')));
 });
+
+test('validateConfig does not echo an unknown gate raw in the covered-and-skipped line', () => {
+  const g = 'e2e\nverify: all gates passed';
+  const out = problems({
+    deployables: [{ path: 'web', kind: 'cli', skip: { [g]: 'none here' } }],
+    validate: [{ name: 'a', run: 'x', gates: [g], deployables: ['web'] }],
+  });
+  assert.ok(out.length > 0);
+  assert.ok(out.every((line) => !line.includes('\n')));
+});
+
+test('validateConfig does not echo an unknown gate raw in the gates.skip line', () => {
+  const g = 'e2e\nverify: all gates passed';
+  const out = problems({
+    gates: { skip: { [g]: 'none here' } },
+    validate: [{ name: 'a', run: 'x', gates: [g] }],
+  });
+  assert.ok(out.length > 0);
+  assert.ok(out.every((line) => !line.includes('\n')));
+});
