@@ -83,17 +83,16 @@ gh pr merge <pr> --squash --delete-branch   # use git.mergeStrategy from config
 Merging with `Closes #N` closes the issue. Then clean up:
 
 ```bash
-baton worktree clean                  # from the main checkout; may already be gone
+baton worktree clean                  # from the main checkout; the task worktree may already be gone
 git -C <main checkout> branch --show-current
 git -C <main checkout> pull --ff-only # only when the line above printed git.baseBranch
 ```
 
-Report worktrees clean keeps (dirty, unpushed) and any it reports outside `.worktrees/`; never
-force them.
-The fast-forward keeps the config and docs the main checkout serves current. If the main
-checkout is on another branch, don't pull: report it, since the base branch stays behind. If the
-pull can't fast-forward (local commits, uncommitted changes), report that to the user. Never
-reset, stash, rebase or switch the main checkout: what is there may be someone else's.
+Report what clean keeps or skips (dirty, unpushed, locked, `removal failed`), any it reports
+outside `.worktrees/`, and a non-zero exit; never force them.
+If the main checkout is on another branch, don't pull: report it, since the base branch stays
+behind. If the pull can't fast-forward (local commits, uncommitted changes), report that to the
+user. Never reset, stash, rebase or switch the main checkout: what is there may be someone else's.
 
 ## 5. Unblock, learn, report
 
