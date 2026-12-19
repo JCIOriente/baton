@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { installFakeGh, restIssue, restPr } from './helpers/fake-gh.mjs';
 
 const cli = new URL('../baton.mjs', import.meta.url).pathname;
 // Isolated from the user's git config (signing, hooks), with a fixed identity.
@@ -28,23 +29,15 @@ function git(cwd, ...args) {
   return res.stdout.trim();
 }
 
-/** An open issue as `gh issue list --json` returns it. */
+/** An open issue as REST returns it. */
 function issue(number, { labels = [], spec, assignees = [] } = {}) {
   const body = spec ? `Spec: ${spec} · Plan: docs/plans/x.md#t1\r\n\r\n## Scope\r\n` : 'No spec line here.';
-  return {
-    number,
-    title: `Task ${number}`,
-    body,
-    state: 'OPEN',
-    assignees: assignees.map((login) => ({ login })),
-    labels: labels.map((name) => ({ name })),
-    url: '',
-  };
+  return restIssue(number, { body, labels, assignees });
 }
 
-/** An open PR as `gh pr list --json` returns it. */
+/** An open PR as REST returns it, with a review requested and the check runs `checks` (gh's upper-case spelling). */
 function pr(number, headRefName, { title = `PR ${number}`, labels = [], checks = [] } = {}) {
-  return { number, title, headRefName, isDraft: false, reviewDecision: 'REVIEW_REQUIRED', statusCheckRollup: checks, labels: labels.map((name) => ({ name })) };
+  return { ...restPr(number, headRefName, { title, labels, reviewRequested: true }), checks };
 }
 
 /** Two specs, a No-spec task, a triage issue, a task PR and a release PR. */
@@ -64,33 +57,18 @@ const BACKLOG = {
 };
 
 /**
- * A fake `gh` first on PATH: it logs each call to <dir>/gh.log, answers `issue list` with `issues`
- * and `pr list` with `prs`, and fails anything else. With `loggedOut`, every call fails the way gh
- * does without a login.
+ * The shared REST fake `gh` first on PATH (helpers/fake-gh.mjs): it lists `issues` and open `prs`, answers
+ * their reviews and check runs, and fails anything but `gh api`. With `loggedOut`, every call fails the
+ * way gh does without a login.
  */
 function withFakeGh(dir, { issues = [], prs = [], loggedOut = false } = {}) {
-  const bin = join(dir, 'bin');
-  mkdirSync(bin, { recursive: true });
-  const log = join(dir, 'gh.log');
-  const data = join(dir, 'gh-data.json');
-  writeFileSync(data, JSON.stringify({ issues, prs }));
-  writeFileSync(
-    join(bin, 'gh'),
-    `#!${process.execPath}
-const fs = require('fs');
-const a = process.argv.slice(2);
-fs.appendFileSync(${JSON.stringify(log)}, a.join(' ') + '\\n');
-if (${loggedOut}) { console.error('To get started with GitHub CLI, please run:  gh auth login'); process.exit(4); }
-const data = JSON.parse(fs.readFileSync(${JSON.stringify(data)}, 'utf8'));
-if (a[0] === 'issue' && a[1] === 'list') console.log(JSON.stringify(data.issues));
-else if (a[0] === 'pr' && a[1] === 'list') console.log(JSON.stringify(data.prs));
-else { console.error('unexpected call'); process.exit(1); }
-`,
+  const checkRuns = Object.fromEntries(
+    prs.map((p) => [p.head.sha, p.checks.map((c) => ({ status: c.status.toLowerCase(), conclusion: c.conclusion?.toLowerCase() ?? null }))]),
   );
-  chmodSync(join(bin, 'gh'), 0o755);
+  const gh = installFakeGh(dir, { issues, openPrs: prs.map(({ checks, ...rest }) => rest), checkRuns, loggedOut });
   return {
-    log: () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []),
-    run: (cwd, ...args) => spawnSync(process.execPath, [cli, ...args], { cwd, env: { ...env, PATH: `${bin}:${env.PATH}` }, encoding: 'utf8' }),
+    log: gh.log,
+    run: (cwd, ...args) => spawnSync(process.execPath, [cli, ...args], { cwd, env: { ...env, PATH: `${gh.bin}:${env.PATH}` }, encoding: 'utf8' }),
   };
 }
 
@@ -261,15 +239,18 @@ test('handoff_no_open_work', (t) => {
   assert.match(standing(res.stdout), /^No open tasks\.$/m);
 });
 
-test('handoff_two_gh_calls', (t) => {
+test('handoff_gh_call_count', (t) => {
   const { dir, root } = repo(t);
   const gh = withFakeGh(dir, BACKLOG);
   assert.equal(gh.run(root, 'handoff', '--spec', SPEC_A).status, 0);
-  const calls = gh.log();
-  assert.equal(calls.length, 2, calls.join('\n'));
-  assert.match(calls[0], /^issue list .*--limit 1000\b/);
-  assert.match(calls[1], /^pr list .*--limit 1000\b/);
-  assert.match(calls[1], /--json number,title,headRefName,isDraft,reviewDecision,statusCheckRollup,labels\b/);
+  // 2 list calls, then 3 for the one PR linked to an open task (#165 to #161); the release PR is not linked.
+  assert.deepEqual(gh.log(), [
+    'GET repos/{owner}/{repo}/issues?state=open&per_page=100&page=1',
+    'GET repos/{owner}/{repo}/pulls?state=open&per_page=100&page=1',
+    'GET repos/{owner}/{repo}/pulls/165/reviews?per_page=100',
+    'GET repos/{owner}/{repo}/commits/sha165/check-runs?per_page=100',
+    'GET repos/{owner}/{repo}/commits/sha165/status',
+  ]);
 });
 
 test('handoff_truncation_warns', (t) => {
@@ -352,8 +333,11 @@ test('handoff_is_read_only', (t) => {
   // Checked last: this `git status` may itself refresh the index.
   assert.equal(git(root, 'status', '--porcelain'), '');
   assert.deepEqual(
-    gh.log().map((call) => call.split(' ').slice(0, 2).join(' ')),
-    ['issue list', 'pr list', 'issue list', 'pr list'],
+    gh
+      .log()
+      .filter((call) => /issues\?|pulls\?state/.test(call))
+      .map((call) => call.replace(/^GET repos\/\{owner\}\/\{repo\}\//, '').split('?')[0]),
+    ['issues', 'pulls', 'issues', 'pulls'],
   );
 });
 

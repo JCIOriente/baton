@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { ensureExcluded, GITIGNORE_FORMS, isInWorktrees } from '../lib/git.mjs';
+import { installFakeGh, restPr } from './helpers/fake-gh.mjs';
 
 const cli = new URL('../baton.mjs', import.meta.url).pathname;
 // Isolated from the user's git config (signing, hooks), with a fixed identity.
@@ -30,48 +31,25 @@ function baton(cwd, ...args) {
 }
 
 /**
- * A fake `gh` first on PATH: it logs each call to <dir>/gh.log and answers as user `me`, who
- * already holds the claim on any issue `issue view` asks for (titled `title`). `pr list --head B`
- * answers with `prs[B]` (none by default), read on every call so `setPrs` can change it after the
- * commits exist. `issue view N` takes its state from `issueStates[N]`, and fails like gh on a
- * missing issue for a number in `missingIssues`. With `loggedOut`, every call fails the way gh
- * does without a login.
+ * The shared REST fake `gh` first on PATH (helpers/fake-gh.mjs): `me` already holds the claim on any
+ * issue asked for (titled `title`, state from `issueStates[N]`, a 404 for `missingIssues`). PRs by
+ * branch come from `setPrs`, read on every call so it can change after the commits exist.
+ * With `loggedOut`, every call fails the way gh does without a login.
  */
 function withFakeGh(dir, { title = 'Task', issueStates = {}, missingIssues = [], loggedOut = false } = {}) {
-  const bin = join(dir, 'bin');
-  mkdirSync(bin, { recursive: true });
-  const log = join(dir, 'gh.log');
-  const prsFile = join(dir, 'gh-prs.json');
-  writeFileSync(prsFile, '{}');
-  const issue = {
-    number: 12,
-    title,
-    body: '',
-    state: 'OPEN',
-    assignees: [],
-    labels: [],
-    url: '',
-    comments: [{ author: { login: 'me' }, body: '<!-- baton:claim user=me nonce=abc -->' }],
-  };
-  writeFileSync(
-    join(bin, 'gh'),
-    `#!${process.execPath}
-const fs = require('fs');
-const a = process.argv.slice(2);
-fs.appendFileSync(${JSON.stringify(log)}, a.join(' ') + '\\n');
-if (${loggedOut}) { console.error('To get started with GitHub CLI, please run:  gh auth login'); process.exit(4); }
-if (a[0] === 'api') console.log('me');
-else if (a[0] === 'issue' && a[1] === 'list') console.log('[]');
-else if (a[0] === 'issue' && a[1] === 'view' && ${JSON.stringify(missingIssues.map(String))}.includes(a[2])) { console.error('GraphQL: Could not resolve to an issue or pull request'); process.exit(1); }
-else if (a[0] === 'issue' && a[1] === 'view') console.log(JSON.stringify({ ...${JSON.stringify(issue)}, number: Number(a[2]), state: ${JSON.stringify(issueStates)}[a[2]] ?? 'OPEN' }));
-else if (a[0] === 'pr' && a[1] === 'list') console.log(JSON.stringify(JSON.parse(fs.readFileSync(${JSON.stringify(prsFile)}, 'utf8'))[a[a.indexOf('--head') + 1]] ?? []));
-`,
-  );
-  chmodSync(join(bin, 'gh'), 0o755);
+  const gh = installFakeGh(dir, {
+    loggedOut,
+    fallback: { title, states: Object.fromEntries(Object.entries(issueStates).map(([n, v]) => [n, v.toLowerCase()])), missing: missingIssues },
+  });
   return {
-    log: () => (existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : []),
-    setPrs: (prs) => writeFileSync(prsFile, JSON.stringify(prs)),
-    run: (cwd, ...args) => spawnSync(process.execPath, [cli, ...args], { cwd, env: { ...env, PATH: `${bin}:${env.PATH}` }, encoding: 'utf8' }),
+    log: gh.log,
+    setPrs: (prs) =>
+      gh.setState({
+        prs: Object.fromEntries(
+          Object.entries(prs).map(([branch, list]) => [branch, list.map((p) => restPr(p.number, branch, { state: p.state, sha: p.headRefOid }))]),
+        ),
+      }),
+    run: (cwd, ...args) => spawnSync(process.execPath, [cli, ...args], { cwd, env: { ...env, PATH: `${gh.bin}:${env.PATH}` }, encoding: 'utf8' }),
   };
 }
 
@@ -318,7 +296,7 @@ test('init_labels_use_the_config_just_written', (t) => {
   const gh = withFakeGh(dir);
   const res = gh.run(path, 'init', '--force', '--labels');
   assert.equal(res.status, 0, res.stderr);
-  const creates = gh.log().filter((l) => l.startsWith('label create'));
+  const creates = gh.log().filter((l) => /^POST \S*\/labels$/.test(l));
   assert.ok(creates.length > 0, 'labels were ensured');
   assert.ok(
     creates.every((l) => !l.includes('org/old')),
@@ -428,7 +406,7 @@ test('worktree_clean_removes_merged_worktrees_and_keeps_their_branches', (t) => 
   assert.match(res.stdout, /spike-spec.*PR #11 merged/);
   assert.ok(!existsSync(plan.path) && !existsSync(spike.path), 'both worktrees are gone');
   assert.equal(git(root, 'branch', '--list', 'app-shell-plan', 'spike-spec'), 'app-shell-plan\n  spike-spec', 'the branches are kept');
-  assert.ok(gh.log().includes('pr list --head app-shell-plan --state all --json number,state,url,headRefOid'), gh.log().join('\n'));
+  assert.ok(gh.log().includes('GET repos/{owner}/{repo}/pulls?head={owner}:app-shell-plan&state=all&per_page=100'), gh.log().join('\n'));
 });
 
 test('worktree_clean_delete_branch_deletes_only_merged_local_branches', (t) => {
@@ -1050,9 +1028,9 @@ test('clean never touches a worktree outside .worktrees', (t) => {
   assert.ok(records.includes(gone.path), 'the stale outside record is kept');
   assert.ok(!records.includes(join(base, 'gone-inside')), 'the stale inside record is pruned');
   assert.match(records, new RegExp(`worktree ${gone.path}\\nHEAD \\w+\\nbranch refs/heads/gone-spec\\nprunable`), 'the outside record is left unlocked');
-  assert.ok(!gh.log().some((call) => /--head (old|gone)-spec/.test(call)), gh.log().join('\n'));
+  assert.ok(!gh.log().some((call) => /head=\{owner\}:(old|gone)-spec/.test(call)), gh.log().join('\n'));
   assert.ok(
-    gh.log().some((call) => call.includes('--head inside-one')),
+    gh.log().some((call) => call.includes(':inside-one&')),
     gh.log().join('\n'),
   );
 });

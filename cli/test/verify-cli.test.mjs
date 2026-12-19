@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { installFakeGh } from './helpers/fake-gh.mjs';
 
 const cli = new URL('../baton.mjs', import.meta.url).pathname;
 // Isolated from the user's git config (signing, hooks), with a fixed identity.
@@ -233,36 +234,11 @@ test('verify on an old config keeps the step lines and shows no gate', (t) => {
 });
 
 /**
- * A fake `gh` first on PATH that answers as user `me`, who already holds the claim on any issue.
- * Each call's arguments go to <dir>/gh.log as one JSON line; `pr create` answers with a PR URL.
+ * The shared REST fake `gh` first on PATH (helpers/fake-gh.mjs): `me` already holds the claim on any
+ * issue, and PR creation answers with a PR URL. Every call is logged in <dir>/gh.log.
  */
 function withFakeGh(dir, nodeArgs = []) {
-  const log = join(dir, 'gh.log');
-  const bin = join(dir, 'bin');
-  mkdirSync(bin, { recursive: true });
-  const issue = {
-    number: 12,
-    title: 'Task',
-    body: '',
-    state: 'OPEN',
-    assignees: [],
-    labels: [],
-    url: '',
-    comments: [{ author: { login: 'me' }, body: '<!-- baton:claim user=me nonce=abc -->' }],
-  };
-  writeFileSync(
-    join(bin, 'gh'),
-    `#!${process.execPath}
-const a = process.argv.slice(2);
-require('fs').appendFileSync(${JSON.stringify(log)}, JSON.stringify(a) + '\\n');
-if (a[0] === 'api') console.log('me');
-else if (a[0] === 'issue' && a[1] === 'list') console.log('[]');
-else if (a[0] === 'issue' && a[1] === 'view') console.log(JSON.stringify(${JSON.stringify(issue)}));
-else if (a[0] === 'pr' && a[1] === 'list') console.log('[]');
-else if (a[0] === 'pr' && a[1] === 'create') console.log('https://example.test/pr/1');
-`,
-  );
-  chmodSync(join(bin, 'gh'), 0o755);
+  const { bin } = installFakeGh(dir, { fallback: { title: 'Task' } });
   return (cwd, ...args) => spawnSync(process.execPath, [...nodeArgs, cli, ...args], { cwd, env: { ...env, PATH: `${bin}:${env.PATH}` }, encoding: 'utf8' });
 }
 
@@ -303,12 +279,12 @@ test('done runs only the local stage and opens the PR past an advisory failure',
   const res = withFakeGh(dir)(path, 'done', '--draft');
   assert.equal(res.status, 0, res.stderr);
   assert.deepEqual(ran(path), ['api', 'tests']);
-  const create = readFileSync(join(dir, 'gh.log'), 'utf8')
+  const created = readFileSync(join(dir, 'gh.log'), 'utf8')
     .trim()
     .split('\n')
     .map((l) => JSON.parse(l))
-    .find((a) => a[0] === 'pr' && a[1] === 'create');
-  const body = create[create.indexOf('--body') + 1];
+    .find((c) => c.method === 'POST' && c.path.endsWith('/pulls'));
+  const { body } = JSON.parse(created.input);
   assert.match(body, /^Validated \(local\): tests \(`echo tests >> ran.log; exit 0`\)$/m);
   assert.match(body, /^Advisory failed: api \(`echo api >> ran.log; exit 1`\): no baseline yet$/m);
   assert.match(body, /^CI only: e2e \(`echo e2e >> ran.log; exit 1`\)$/m);
