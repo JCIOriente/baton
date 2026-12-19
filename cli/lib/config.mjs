@@ -273,7 +273,7 @@ function coveredAndSkipped(at, step, deployables) {
   const problems = [];
   for (const g of step.gates) {
     for (const p of new Set(step.deployables)) {
-      const j = deployables.findIndex((d) => isPlainObject(d) && d.path === p);
+      const j = deployables.findIndex((d) => isPlainObject(d) && validPath(d.path) && d.path === p);
       if (j !== -1 && isPlainObject(deployables[j].skip) && Object.hasOwn(deployables[j].skip, g)) {
         problems.push(`${at}: gate '${g}' is covered for deployable '${p}' and skipped in deployables[${j}].skip`);
       }
