@@ -4,6 +4,10 @@
 set -euo pipefail
 bash "$(dirname "$0")/../_fixtures/baton-repo.sh"
 mkdir -p packages/a packages/b packages/c
+# npm workspace root: the package-directory search skips it, so `.` is not listed as outside.
+cat > package.json <<'JSON'
+{ "name": "members", "type": "module", "private": true, "workspaces": ["packages/*"], "scripts": { "test": "node --test" } }
+JSON
 cat > packages/a/package.json <<'JSON'
 { "name": "a", "version": "1.0.0", "dependencies": { "b": "workspace:*" } }
 JSON
