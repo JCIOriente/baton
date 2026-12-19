@@ -45,8 +45,8 @@ anything left out falls back to the defaults. See
   A step with no `cwd`, `cwd` `.`, or a `cwd` no deployable holds is a repo step and covers
   every deployable
 - `verify`: `{ maxMinutes? }`, an integer of at least 1. When a full `baton verify` run (not
-  narrowed, every selected step run, in text mode and not `--json`) takes longer, it prints a line asking you to split the gate: static checks and tests in separate
-  steps, per-deployable runs with `--repo` and `--deployable`, CI jobs in parallel
+  narrowed, every selected step run, in text mode and not `--json`) takes longer, it prints a
+  line asking you to split the gate: static checks and tests in separate steps, per-deployable runs with `--repo` and `--deployable`, CI jobs in parallel
   ([`templates/ci.yml`](../templates/ci.yml))
 - `ci`: `{ enabled, reason? }`, whether the repo has CI; `reason` is required when it hasn't
 - `workflow.phases`: reorder or drop built-in phases, or add your own with

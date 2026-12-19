@@ -62,8 +62,9 @@ Applies to all TypeScript code (frontend and backend). Project conventions overr
   group, `patterns` need v2.2.0 or later) with `patterns: [{ group: ["@scope/pkg/src/*"],
   message }]`. Both group values are gitignore-style, so the package's bare name stays allowed.
   Also cover relative paths into sibling deployables, which the package-name pattern misses:
-  add a `group` entry such as `"../**/src/*"` (adjust to the layout). The fixture recipe above
-  applies, and its fixture includes a relative deep-import case.
+  add one `group` entry per sibling that names its path, such as `"**/services/api/src/*"`
+  (adjust to the layout), so it cannot match a deployable's own `../src`. The fixture recipe
+  above applies, and its fixture includes a relative deep-import case.
 
 ## Errors
 
