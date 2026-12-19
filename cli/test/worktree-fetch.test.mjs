@@ -115,7 +115,10 @@ test('the fetch does not inherit stdin', () => {
   const { dir, root } = setup('exit 1');
   const bin = join(dir, 'bin');
   mkdirSync(bin);
-  writeFileSync(join(bin, 'git'), `#!/bin/sh\nif [ "$1" = fetch ]; then if [ -c /dev/stdin ]; then echo inherited; else echo piped; fi > "${dir}/stdin.log"; fi\nexec /usr/bin/git "$@"\n`);
+  writeFileSync(
+    join(bin, 'git'),
+    `#!/bin/sh\nif [ "$1" = fetch ]; then if [ -c /dev/stdin ]; then echo inherited; else echo piped; fi > "${dir}/stdin.log"; fi\nexec /usr/bin/git "$@"\n`,
+  );
   chmodSync(join(bin, 'git'), 0o755);
   git(root, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
   mkdirSync(join(root, '.baton'));
