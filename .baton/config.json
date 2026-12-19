@@ -25,6 +25,7 @@
     "mergeStrategy": "squash"
   },
   "setup": [
+    { "name": "gitleaks", "run": "scripts/install-gitleaks.sh" },
     {
       "name": "install",
       "run": "npm ci"

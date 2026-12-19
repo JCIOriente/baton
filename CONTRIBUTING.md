@@ -13,6 +13,11 @@ commits there.
 `make ci` runs everything CI runs: the tests, `claude plugin validate .` and a gitleaks scan.
 Requirements: Node >= 22, [Claude Code](https://code.claude.com), [gitleaks](https://github.com/gitleaks/gitleaks).
 
+Run `make setup` once per clone, or at the start of a Claude cloud session. It installs the
+pinned gitleaks (checksum-verified, into `/usr/local/bin` when writable, else `~/.local/bin`) and
+the npm dependencies. CI installs gitleaks with the same script. Some permission tests skip as
+root, which ignores file permissions, as cloud containers do.
+
 ## Changes to skills, guides and reviewer briefs
 
 - Follow `.claude/skills/writing-skills`: run red/green scenarios with fresh subagents before
