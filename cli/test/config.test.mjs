@@ -319,7 +319,7 @@ test('validateConfig does not echo an invalid deployable path raw in a covered-a
     validate: [{ name: 'a', run: 'x', gates: ['e2e'], deployables: [bad] }],
   });
   assert.equal(out.length, 2);
-  assert.equal(out[0], "validate[0] 'a': unknown deployable \"a\\nverify: all gates passed\" (known: none)");
+  assert.equal(out[0], 'validate[0] \'a\': unknown deployable "a\\nverify: all gates passed" (known: none)');
   assert.ok(out[1].startsWith('deployables[0].path: must be'));
   assert.ok(out.every((line) => !line.includes('\n')));
 });
