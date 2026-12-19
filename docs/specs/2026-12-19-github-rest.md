@@ -1,6 +1,6 @@
 # GitHub over REST — Spec
 
-- Status: draft
+- Status: approved
 - Date: 2026-12-19
 - Owner: Arnold Gandarillas
 - Related: docs/specs/2026-11-15-session-handoffs.md (its "one PR list" call count is superseded
@@ -228,7 +228,7 @@ by a test, and an agent can follow it without knowing gh's internals.
 None.
 
 ## Implementation status
-- [ ] Plan: docs/plans/2026-12-19-github-rest.md
-- [ ] T1 provider and CLI on REST
-- [ ] T2 skills and templates on REST
-- [ ] T3 docs/github.md
+- [x] Plan: docs/plans/2026-12-19-github-rest.md
+- [ ] T1 provider and CLI on REST (#344)
+- [ ] T2 skills and templates on REST (#345)
+- [ ] T3 docs/github.md (#346)

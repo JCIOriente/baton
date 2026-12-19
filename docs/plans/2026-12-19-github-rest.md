@@ -2,7 +2,7 @@
 
 - Spec: docs/specs/2026-12-19-github-rest.md
 - Date: 2026-12-19
-- Status: draft
+- Status: in backlog
 
 ## Overview
 There are three tasks, one per surface. T1 moves the CLI to REST. It goes first because `baton start` and
@@ -35,7 +35,7 @@ Can start immediately: T1. After T1 merges: T2 and T3 in parallel.
 
 ## Tasks
 
-### T1: The GitHub provider and the CLI call GitHub over REST
+### T1: The GitHub provider and the CLI call GitHub over REST  (#344)
 - Priority: 1
 - Depends on: none
 - Owns: `cli/lib/providers/github.mjs`, `cli/test/github-provider.test.mjs` (new),
@@ -66,7 +66,7 @@ Can start immediately: T1. After T1 merges: T2 and T3 in parallel.
   `input`. Use `per_page=100&page=N`, never `--paginate`. The fixture issue and PR builders in
   the CLI tests change to REST JSON (`html_url`, `head.ref`, `user.login`, lowercase `state`).
 
-### T2: Skills and templates call GitHub over REST
+### T2: Skills and templates call GitHub over REST  (#345)
 - Priority: 1
 - Depends on: T1
 - Owns: `skills/backlog/SKILL.md`, `skills/init/SKILL.md`, `skills/integrate/SKILL.md`,
@@ -88,7 +88,7 @@ Can start immediately: T1. After T1 merges: T2 and T3 in parallel.
 - Notes: load `.claude/skills/writing-skills`. The controller runs the red/green subagents. No
   router or description change, so `make evals` doesn't apply.
 
-### T3: docs/github.md documents GitHub access over REST
+### T3: docs/github.md documents GitHub access over REST  (#346)
 - Priority: 2
 - Depends on: T1
 - Owns: `docs/github.md` (new); `README.md` and `docs/configuration.md` (one link each: README's
