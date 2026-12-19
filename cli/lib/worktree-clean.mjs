@@ -3,6 +3,25 @@ import { existsSync } from 'node:fs';
 import { git, hasUncommittedChanges, isInWorktrees, issueFromBranch } from './git.mjs';
 import { BatonError } from './util.mjs';
 
+const FETCH_TIMEOUT_MS = 60_000;
+
+/**
+ * `git fetch` that can't wait on a person: no credential prompt, no stdin, and a timeout. Never
+ * throws; a fetch that fails or times out comes back with a non-zero `code` and the reason in `stderr`.
+ * `BATON_FETCH_TIMEOUT_MS` is a test-only seam that shortens the timeout, not a user setting; anything
+ * but a positive whole number is ignored.
+ */
+export function fetchRemote(args, { cwd } = {}) {
+  const override = Number(process.env.BATON_FETCH_TIMEOUT_MS);
+  const timeout = Number.isInteger(override) && override > 0 ? override : FETCH_TIMEOUT_MS;
+  try {
+    return git(['fetch', ...args], { cwd, allowFail: true, timeout, env: { GIT_TERMINAL_PROMPT: '0' } });
+  } catch (err) {
+    if (!(err instanceof BatonError)) throw err;
+    return { code: 1, stdout: '', stderr: err.message };
+  }
+}
+
 /** A worktree record whose directory is gone (removed by hand without `git worktree prune`). */
 export function isStale(w) {
   return w.prunable || !existsSync(w.path);
@@ -37,7 +56,7 @@ export function cleanDecision(provider, config, w, { root, here, force }) {
   const pullRef = `pull/${pr.number}/head`;
   let fetched = null;
   if (ancestry !== 0 && ancestry !== 1) {
-    fetched = git(['fetch', '--quiet', config.git.remote, pullRef], { cwd: w.path, allowFail: true });
+    fetched = fetchRemote(['--quiet', config.git.remote, pullRef], { cwd: w.path });
     if (fetched.code === 0) ancestry = isAncestor();
   }
   if (ancestry === 1) return decide('dirty', 'keep', `commits not in PR #${pr.number}`, prNumber);

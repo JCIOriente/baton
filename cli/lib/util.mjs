@@ -9,10 +9,11 @@ export class BatonError extends Error {
   }
 }
 
-/** Run a command synchronously. Throws BatonError on non-zero exit unless `allowFail`. */
-export function run(cmd, args, { cwd, input, allowFail = false, inherit = false, timeout } = {}) {
+/** Run a command synchronously. Throws BatonError on non-zero exit unless `allowFail`; `env` adds to the inherited environment. */
+export function run(cmd, args, { cwd, input, allowFail = false, inherit = false, timeout, env } = {}) {
   const res = spawnSync(cmd, args, {
     cwd,
+    env: env && { ...process.env, ...env },
     timeout,
     input,
     encoding: 'utf8',
