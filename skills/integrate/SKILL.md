@@ -90,10 +90,9 @@ git -C <main checkout> pull --ff-only # only when the line above printed git.bas
 
 Report what clean keeps or skips (dirty, unpushed, locked, `removal failed`), any it reports
 outside `.worktrees/`, and a non-zero exit; never force them.
-If the main
-checkout is on another branch, don't pull: report it, since the base branch stays behind. If the
-pull can't fast-forward (local commits, uncommitted changes), report that to the user. Never
-reset, stash, rebase or switch the main checkout: what is there may be someone else's.
+If the main checkout is on another branch, don't pull: report it, since the base branch stays
+behind. If the pull can't fast-forward (local commits, uncommitted changes), report that to the
+user. Never reset, stash, rebase or switch the main checkout: what is there may be someone else's.
 
 ## 5. Unblock, learn, report
 
