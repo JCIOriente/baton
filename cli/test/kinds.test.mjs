@@ -270,3 +270,11 @@ test('validateDeployables lists cycle components in config order of their first 
     'deployables: dependsOn has a cycle: a -> b -> a',
   ]);
 });
+
+test('validateDeployables orders components by config order even when Tarjan emits a later one first', () => {
+  const e = (path, dependsOn) => ({ path, kind: 'cli', dependsOn });
+  assert.deepEqual(validateDeployables({ deployables: [e('a', ['c', 'b']), e('b', ['a']), e('c', ['d']), e('d', ['c'])] }), [
+    'deployables: dependsOn has a cycle: a -> b -> a',
+    'deployables: dependsOn has a cycle: c -> d -> c',
+  ]);
+});
