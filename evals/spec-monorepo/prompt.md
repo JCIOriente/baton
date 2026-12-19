@@ -1,6 +1,6 @@
 ---
 tags: [behavior, spec]
-max_turns: 10
+max_turns: 15
 allowed_tools: [Read, Glob, Grep, Skill, Write, Edit, Bash]
 ---
 
