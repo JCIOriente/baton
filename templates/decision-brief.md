@@ -9,7 +9,11 @@ preset stack (`react`, `node` as a service, `rust`) that isn't enabled, when the
 `deployables` record of step 6 run, unless another trigger also holds), when the session context
 prints `Package directories outside every recorded deployable: <dirs>. ...` (the same two steps
 run, for each directory listed; when the line ends in `and <n> more`, record the named ones, then
-rerun `baton context` for the rest, and the run is finished only when the line no longer prints), or when the user asks to
+rerun `baton context` for the rest. The run is finished when the line names no directory not yet
+asked about in this run, and a directory the user declined stays on it. While the line still ends
+in `and <n> more` and every directory it names has been asked, find the rest from the
+`package.json` and `Cargo.toml` manifests outside the recorded paths and ask about them, or tell
+the user that <n> directories are still unasked; never stop silently), or when the user asks to
 change a recorded choice. The presets are the "Preset" sections of
 `${CLAUDE_PLUGIN_ROOT}/stacks/react.md` (`web-frontend`), `${CLAUDE_PLUGIN_ROOT}/stacks/node.md`
 (`node-service`) and `${CLAUDE_PLUGIN_ROOT}/stacks/rust.md` (`rust-service`); the tool rows are
