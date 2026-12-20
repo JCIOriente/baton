@@ -8,7 +8,7 @@ const CLI_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 
 // Shrinking exception lists: later steps of #362 remove entries, the last one asserts both are empty.
 // A cycle is a list of `cli/`-relative paths, order and start do not matter.
-const KNOWN_CYCLES = [['cli/lib/config.mjs', 'cli/lib/presets.mjs']];
+const KNOWN_CYCLES = [];
 // `cli/lib/` modules that still write to the terminal or set the exit code.
 const KNOWN_LIB_IO = ['cli/lib/structure.mjs', 'cli/lib/util.mjs', 'cli/lib/verify.mjs'];
 
