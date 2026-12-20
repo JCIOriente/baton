@@ -3,6 +3,79 @@
 Generated from PR titles at release by release-please. Versions follow
 [semver](https://semver.org); before 1.0, minor versions may change behavior.
 
+## [0.8.0](https://github.com/JCIOriente/baton/compare/v0.7.0...v0.8.0) (2026-12-20)
+
+
+### ⚠ BREAKING CHANGES
+
+* **config:** refuse an advisory step on a never-advisory gate ([#261](https://github.com/JCIOriente/baton/issues/261))
+
+### Features
+
+* **cli:** baton init and doctor suggest a step for every applicable gate ([#272](https://github.com/JCIOriente/baton/issues/272)) ([2f7811e](https://github.com/JCIOriente/baton/commit/2f7811e5d9e77fd32f06e257cc0b812c2cad1338))
+* **cli:** coverage and suggestions per deployable ([#323](https://github.com/JCIOriente/baton/issues/323)) ([9791e3b](https://github.com/JCIOriente/baton/commit/9791e3b4d8fe386ecdf5fe0f70a94872a63b2525))
+* **cli:** dependsOn direction check in baton structure ([#322](https://github.com/JCIOriente/baton/issues/322)) ([83fa499](https://github.com/JCIOriente/baton/commit/83fa499fccd168e2b38189f831de8c1cdee7c460))
+* **cli:** doctor reports gate gaps, and context and init show gates ([#181](https://github.com/JCIOriente/baton/issues/181)) ([5f9bcda](https://github.com/JCIOriente/baton/commit/5f9bcdab3f3b6c68ab17704d9ddb9ace991820c4))
+* **cli:** gate applicability by kind ([#296](https://github.com/JCIOriente/baton/issues/296)) ([4b9b506](https://github.com/JCIOriente/baton/commit/4b9b506c634807c35f22690b470beb7b43b1f7e0))
+* **cli:** gate applicability per deployable ([#321](https://github.com/JCIOriente/baton/issues/321)) ([50051c0](https://github.com/JCIOriente/baton/commit/50051c024e132b0952b234f676bba0b7a56196c5))
+* **cli:** gate catalog, applicability and config validation ([#177](https://github.com/JCIOriente/baton/issues/177)) ([fa1a0f9](https://github.com/JCIOriente/baton/commit/fa1a0f9a7066aefbcc7aa0773d021e05f9959b57))
+* **cli:** kinds in the session context, baton init and doctor ([#298](https://github.com/JCIOriente/baton/issues/298)) ([80d914b](https://github.com/JCIOriente/baton/commit/80d914b3a82a9d0fd012599562ab4db09ab81b5d))
+* **cli:** kinds module and deployables validation ([#290](https://github.com/JCIOriente/baton/issues/290)) ([a1d0fc2](https://github.com/JCIOriente/baton/commit/a1d0fc2f50f595112424a4a38ab83ee43f12b504))
+* **cli:** monorepo session context, doctor findings and the verify slice flags ([#324](https://github.com/JCIOriente/baton/issues/324)) ([65b2be2](https://github.com/JCIOriente/baton/commit/65b2be2990315b0244083c1d5462f763ec088fbc))
+* **cli:** publish the CLI to npm as @jcioriente/baton ([#176](https://github.com/JCIOriente/baton/issues/176)) ([16dc696](https://github.com/JCIOriente/baton/commit/16dc696f45278a4019534c6f59ce757f85e00b2b))
+* **cli:** run validate by stage, with advisory steps and gate lines in the PR body ([#180](https://github.com/JCIOriente/baton/issues/180)) ([9df3714](https://github.com/JCIOriente/baton/commit/9df3714c4bba7d3949ff5cac448409107f633fac))
+* **cli:** several deployables in the config, with ownership and validation ([#318](https://github.com/JCIOriente/baton/issues/318)) ([6c365fe](https://github.com/JCIOriente/baton/commit/6c365fe0ac040f0f7070e837440aa6e3cce08460))
+* **cli:** suggestion module for every applicable gate ([#270](https://github.com/JCIOriente/baton/issues/270)) ([97880a9](https://github.com/JCIOriente/baton/commit/97880a90a062aa2c7fba1a089bbc4204b5687ff5))
+* **cli:** suggestions for the kind gates ([#297](https://github.com/JCIOriente/baton/issues/297)) ([8bb8d7a](https://github.com/JCIOriente/baton/commit/8bb8d7aed327625a57d0ea84e0d59427c397419d))
+* **cli:** verify slices by deployable and repo, and the time trigger ([#319](https://github.com/JCIOriente/baton/issues/319)) ([fd463fb](https://github.com/JCIOriente/baton/commit/fd463fbcdb35f84003eae45432c1442782ce3334))
+* **config:** baton records its own cli preset, tools and ci ([#247](https://github.com/JCIOriente/baton/issues/247)) ([a47702b](https://github.com/JCIOriente/baton/commit/a47702bb491a4d2c118150918ace93daf0d9d068))
+* **config:** record presets, tools and ci, and print them in the session context ([#241](https://github.com/JCIOriente/baton/issues/241)) ([c6f30ff](https://github.com/JCIOriente/baton/commit/c6f30ff2ea204a30c13b5a5721576b8e66f41767))
+* **config:** refuse an advisory step on a never-advisory gate ([#261](https://github.com/JCIOriente/baton/issues/261)) ([5bf7d07](https://github.com/JCIOriente/baton/commit/5bf7d07ade940ca9ce46fa5516d593dba9a3f317))
+* **gates:** apply the structure gate to every repo, and run it on baton ([#221](https://github.com/JCIOriente/baton/issues/221)) ([3b0cfa6](https://github.com/JCIOriente/baton/commit/3b0cfa63c390083db6aa72ca800033604249186e))
+* **guard:** refuse commits and edits in worktrees outside .worktrees/ ([#216](https://github.com/JCIOriente/baton/issues/216)) ([3f1cc26](https://github.com/JCIOriente/baton/commit/3f1cc2699c61498bfe15408f82414ec3260f1c80))
+* **hooks:** refuse git commit --no-verify in baton repos ([#174](https://github.com/JCIOriente/baton/issues/174)) ([92ea591](https://github.com/JCIOriente/baton/commit/92ea5916af33ef22ad99b589221e33c0deb70e60))
+* **hooks:** run commit-stage gates from the pre-commit hook ([#178](https://github.com/JCIOriente/baton/issues/178)) ([ea90604](https://github.com/JCIOriente/baton/commit/ea90604cc25d45f43c72fbeb2db0c15717b54818))
+* **kinds:** the six kind profiles ([#292](https://github.com/JCIOriente/baton/issues/292)) ([5900f63](https://github.com/JCIOriente/baton/commit/5900f63ebc4ea22c4282ba1d10f76f1f513c1648))
+* **skills:** document the .worktrees/ folder in the skills, guides and architecture ([#213](https://github.com/JCIOriente/baton/issues/213)) ([eea8360](https://github.com/JCIOriente/baton/commit/eea836048e0a056d3d6199c5f813b03c12b0fcf9))
+* **skills:** init, plan, implement and review read the recorded choices ([#239](https://github.com/JCIOriente/baton/issues/239)) ([fa4757d](https://github.com/JCIOriente/baton/commit/fa4757de8b17be9a282bab97af1853d8096b5bbb))
+* **skills:** kind in the decision brief, init and spec skills ([#295](https://github.com/JCIOriente/baton/issues/295)) ([01a95b8](https://github.com/JCIOriente/baton/commit/01a95b89319a2026c50aaf456cdca3502f94d4a1))
+* **skills:** one step per check in init, coverage in plan, no weakened gates in verify ([#262](https://github.com/JCIOriente/baton/issues/262)) ([c352e65](https://github.com/JCIOriente/baton/commit/c352e65ff1cddbfe228c41e4ebd043aa745d3c89))
+* **skills:** several deployables in the decision brief and the spec and init skills ([#316](https://github.com/JCIOriente/baton/issues/316)) ([a94f414](https://github.com/JCIOriente/baton/commit/a94f4142d2aec0465d015a12d7e6178ee205edc4))
+* **skills:** split files in the same PR, never raise the allowlist, review structure ([#208](https://github.com/JCIOriente/baton/issues/208)) ([5241417](https://github.com/JCIOriente/baton/commit/5241417a5497d5409d68b0f2450c7c20cdf383a8))
+* **skills:** test levels in the common guide, templates, skills and tests reviewer ([#294](https://github.com/JCIOriente/baton/issues/294)) ([e858340](https://github.com/JCIOriente/baton/commit/e8583406b9e2281f9ae3bdf8540f10290fe7a22a))
+* **spec:** gate policy items in the decision brief, and an adoption flow for existing repos ([#269](https://github.com/JCIOriente/baton/issues/269)) ([d938636](https://github.com/JCIOriente/baton/commit/d938636d4c683657fb6c22c70cbeaa2b58b088dc))
+* **spec:** run the decision brief first for an unrecorded or new preset stack ([#243](https://github.com/JCIOriente/baton/issues/243)) ([632f8f7](https://github.com/JCIOriente/baton/commit/632f8f7faf59b43d36d5fbb8e2d04d9e6b60563b))
+* **stacks:** audit policy, coverage rule, e2e smoke set, and yarn berry only ([#268](https://github.com/JCIOriente/baton/issues/268)) ([b6b72f2](https://github.com/JCIOriente/baton/commit/b6b72f2546760cf56bad4816230b34b1e98f141d))
+* **stacks:** kind gates in the Suggested steps and the user docs ([#293](https://github.com/JCIOriente/baton/issues/293)) ([b389bb1](https://github.com/JCIOriente/baton/commit/b389bb135a0f350088248a4e97d3f83ca51cb58b))
+* **stacks:** monorepo rules in the guides, the CI matrix and the configuration docs ([#314](https://github.com/JCIOriente/baton/issues/314)) ([d90213a](https://github.com/JCIOriente/baton/commit/d90213ada96a57a12123b2b96e2012156983dbe9))
+* **stacks:** rust-service and node-service presets and the Rust gate tools ([#240](https://github.com/JCIOriente/baton/issues/240)) ([247249a](https://github.com/JCIOriente/baton/commit/247249ae372148c941415b12da5cd8dbd739c83c))
+* **stacks:** size and structure rules and a Layout section per stack guide ([#209](https://github.com/JCIOriente/baton/issues/209)) ([84a0423](https://github.com/JCIOriente/baton/commit/84a04231e21be4f9aae10fdfa3137e9f5dbb4f78))
+* **stacks:** suggested steps and coverage in the TypeScript and Rust Gate tools tables ([#273](https://github.com/JCIOriente/baton/issues/273)) ([b970267](https://github.com/JCIOriente/baton/commit/b970267b688c115d6cd481193499749a9fdcddf5))
+* **stacks:** web-frontend preset and the TypeScript gate tools ([#242](https://github.com/JCIOriente/baton/issues/242)) ([357db2b](https://github.com/JCIOriente/baton/commit/357db2b5a58686cccd002f8bb75a0f7138171143))
+* **structure:** add the baton structure command and its config ([#220](https://github.com/JCIOriente/baton/issues/220)) ([a3f35cc](https://github.com/JCIOriente/baton/commit/a3f35ccfdb0895cfc0fc0532cc155f9d2403dc32))
+* **structure:** line counting, glob matching and allowlist classification ([#211](https://github.com/JCIOriente/baton/issues/211)) ([0d95203](https://github.com/JCIOriente/baton/commit/0d9520308c998e3d9eafe95991822ca2a4afbb51))
+* **worktree:** clean, status and doctor report worktrees outside .worktrees/ ([#218](https://github.com/JCIOriente/baton/issues/218)) ([1c9d5bf](https://github.com/JCIOriente/baton/commit/1c9d5bfe8f262841c77343233f3ad74939b5f9f5))
+* **worktree:** create every worktree in .worktrees/ ([#215](https://github.com/JCIOriente/baton/issues/215)) ([19704e8](https://github.com/JCIOriente/baton/commit/19704e82fb7ebcf0529c2c963b482b3996e1c21f))
+
+
+### Bug Fixes
+
+* **cli:** keep invalid paths and unknown gates out of covered-and-skipped lines ([#329](https://github.com/JCIOriente/baton/issues/329)) ([8219166](https://github.com/JCIOriente/baton/commit/82191662aed18bf87657fe92df9be837265f68d5))
+* **cli:** reach GitHub over REST, so baton's task commands work where GraphQL is refused (Claude Code cloud sessions) ([#348](https://github.com/JCIOriente/baton/issues/348)) ([1825c68](https://github.com/JCIOriente/baton/commit/1825c682ac891efb60c0c3fa0939289f06d6a4b2))
+* **cli:** read the Cargo target dependency table form in the direction check ([#331](https://github.com/JCIOriente/baton/issues/331)) ([f87df6b](https://github.com/JCIOriente/baton/commit/f87df6b195a31f4e7c7b88f6773111caab2a7a2b))
+* **config:** read .baton/config.json from the current worktree ([#212](https://github.com/JCIOriente/baton/issues/212)) ([a834a15](https://github.com/JCIOriente/baton/commit/a834a15c18ab20af546136f3c753c28030f312bc))
+* **context:** tell a branch that predates the config to rebase or merge, not to run baton:init ([#355](https://github.com/JCIOriente/baton/issues/355)) ([593eb52](https://github.com/JCIOriente/baton/commit/593eb52021465e41c789169a56642de5832b0094))
+* **deps:** baton:deps stops on yarn classic (v1) repos and says it isn't supported, matching init and doctor ([#357](https://github.com/JCIOriente/baton/issues/357)) ([8fdecf5](https://github.com/JCIOriente/baton/commit/8fdecf559ce3e528bff9d7af3a22f5348519aba8))
+* **detect:** tell yarn berry from yarn classic, and suggest no v1 commands ([#267](https://github.com/JCIOriente/baton/issues/267)) ([fd910a6](https://github.com/JCIOriente/baton/commit/fd910a6bd25497739c37c043c109e404b914b89b))
+* **release:** create the pack directory before npm pack in the release workflow ([#361](https://github.com/JCIOriente/baton/issues/361)) ([5c4021d](https://github.com/JCIOriente/baton/commit/5c4021d836033e6964c82a98efa5afb34e7e6d3d))
+* **skills:** end the outside-directories brief run once every listed directory was asked ([#333](https://github.com/JCIOriente/baton/issues/333)) ([090b2d5](https://github.com/JCIOriente/baton/commit/090b2d5fe0b49aaa4f76da6f692c0c1026445c34))
+* **skills:** integrate reports what worktree clean skips or fails to remove ([#339](https://github.com/JCIOriente/baton/issues/339)) ([2d62355](https://github.com/JCIOriente/baton/commit/2d62355b77554fe9f5174e844e16b915a4e15094))
+* **skills:** skills call GitHub over REST (gh api), so they work where GraphQL is refused (Claude Code cloud sessions) ([#350](https://github.com/JCIOriente/baton/issues/350)) ([5a1e58c](https://github.com/JCIOriente/baton/commit/5a1e58c8daeaad5476a3d247f90645c1d4ba9c8b))
+* **stacks:** Biome lint passes on warnings, so the TypeScript guide says to set required rules to error ([9189c13](https://github.com/JCIOriente/baton/commit/9189c13b56feaa317301831ededc4b75708c59c3))
+* **stacks:** sibling-import example that can't match a deployable's own src ([#330](https://github.com/JCIOriente/baton/issues/330)) ([e926dd6](https://github.com/JCIOriente/baton/commit/e926dd60827d7affa2b803ee942888f0827390ed))
+* **templates:** drop baton issue numbers from shipped templates and use cargo test --workspace in the example config ([#354](https://github.com/JCIOriente/baton/issues/354)) ([818fe06](https://github.com/JCIOriente/baton/commit/818fe06000697625e10c0a3704e1fe8f073baf33))
+* **worktree:** fetch without credential prompts and with a timeout in clean and add ([#341](https://github.com/JCIOriente/baton/issues/341)) ([6ec5121](https://github.com/JCIOriente/baton/commit/6ec512166e0d5ec3abf93875b8a9e3843638198b))
+
 ## [0.7.0](https://github.com/JCIOriente/baton/compare/v0.6.0...v0.7.0) (2026-11-16)
 
 
