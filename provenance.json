@@ -222,15 +222,6 @@
       "note": "11.5.1 and 12.18.0 read it there, not from the package.json pnpm field; `pnpm audit --ignore <id>` appends the id to that file"
     },
     {
-      "id": "deps.yarn-classic-audit-bitmask",
-      "file": "skills/deps/SKILL.md",
-      "anchor": "`exit & 24`",
-      "pkg": "npm:yarn",
-      "requires": ">=1.22 <2",
-      "verified": "2026-11-06",
-      "note": "yarn 1.22.22: `yarn audit --level critical` exits 12 (lodash@4.17.15) and 10 (node-fetch@2.6.0) with no critical advisory"
-    },
-    {
       "id": "deps.yarn-berry-audit-all",
       "file": "skills/deps/SKILL.md",
       "anchor": "`yarn npm audit --all --recursive --severity high`",
