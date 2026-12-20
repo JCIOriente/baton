@@ -17,15 +17,27 @@ const walk = (dir, keep) => {
 };
 
 const files = [...walk(join(root, 'skills'), (p) => p.endsWith('.md')), ...walk(join(root, 'templates'), () => true)];
-// `gh`, optional global flags (-R/--repo), then a subcommand other than `api` and `auth login`;
-// or `gh api graphql`. \s spans newlines, so a command split over two lines is caught.
-const PORCELAIN = /\bgh(?:\s+(?:-R|--repo)(?:=|\s+)\S+)*\s+(?:api\s+graphql\b|(?!api\b|auth\s+login\b)[a-z][a-z-]*)/;
+// `gh`, any global flags (`-R o/r`, `--hostname h`), then a subcommand other than `api` and
+// `auth login`; or `gh api`, any flags, `graphql`. \s spans newlines, so a command split over two
+// lines is caught.
+const FLAGS = String.raw`(?:\s+-{1,2}[A-Za-z][\w-]*(?:[ =]\S+)?)*`;
+const PORCELAIN = new RegExp(String.raw`\bgh(?:${FLAGS}\s+(?!api\b|auth\s+login\b)[a-z][a-z-]*|\s+api${FLAGS}\s+graphql\b)`);
 
 const SELF_CHECK = () => {
-  for (const text of ['gh pr view 1', 'gh auth status', 'gh -R o/r pr list', 'gh --repo o/r issue list', 'gh\n  pr create', 'gh api graphql -f query=x']) {
+  for (const text of [
+    'gh pr view 1',
+    'gh auth status',
+    'gh -R o/r pr list',
+    'gh --repo o/r issue list',
+    'gh\n  pr create',
+    'gh api graphql -f query=x',
+    'gh api -X POST graphql -f query=x',
+    'gh api --method POST graphql',
+    'gh --hostname h pr list',
+  ]) {
     assert.ok(PORCELAIN.test(text), `should match: ${JSON.stringify(text)}`);
   }
-  for (const text of ['gh api user', 'gh auth login', 'gh api repos/{owner}/{repo}/pulls', 'with `gh`, you']) {
+  for (const text of ['gh api user', 'gh auth login', 'gh api repos/{owner}/{repo}/pulls', 'gh api -X POST repos/{owner}/{repo}/pulls', 'with `gh`, you']) {
     assert.ok(!PORCELAIN.test(text), `should not match: ${JSON.stringify(text)}`);
   }
 };
