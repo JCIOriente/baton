@@ -10,7 +10,7 @@ const CLI_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 // A cycle is a list of `cli/`-relative paths, order and start do not matter.
 const KNOWN_CYCLES = [];
 // `cli/lib/` modules that still write to the terminal or set the exit code.
-const KNOWN_LIB_IO = ['cli/lib/structure.mjs', 'cli/lib/util.mjs', 'cli/lib/verify.mjs', 'cli/lib/worktrees.mjs'];
+const KNOWN_LIB_IO = ['cli/lib/structure.mjs', 'cli/lib/util.mjs', 'cli/lib/verify.mjs'];
 
 const TERMINAL_IO = ['process.stdout', 'process.stderr', 'console.', 'process.exit', 'process.exitCode'];
 

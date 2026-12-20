@@ -7,6 +7,21 @@ import { cleanDecision, isStale } from '../lib/worktree-clean.mjs';
 import { createWorktree, removeWorktree, worktreeRows } from '../lib/worktrees.mjs';
 import { issueArg, opts, print, requireConfig, runValidation } from './shared.mjs';
 
+/** createWorktree, with its warnings written to stderr: also when it throws, before the error line. */
+function createWorktreeWarning(root, config, branch) {
+  const writeAll = (warnings = []) => {
+    for (const w of warnings) process.stderr.write(`warning: ${w}\n`);
+  };
+  try {
+    const res = createWorktree(root, config, branch);
+    writeAll(res.warnings);
+    return res;
+  } catch (err) {
+    writeAll(err.warnings);
+    throw err;
+  }
+}
+
 export function claim(argv) {
   const { values, positionals } = opts(argv, { force: { type: 'boolean' } });
   const { root, config } = requireConfig();
@@ -42,7 +57,8 @@ export function start(argv) {
   const res = claimTask(getProvider(config, root), n, values.force);
   const existing = listWorktrees(root).find((w) => issueFromBranch(config, w.branch) === n);
   // A stale record (directory gone) keeps its branch: createWorktree prunes it and checks the branch out again.
-  const path = existing && !isStale(existing) ? existing.path : createWorktree(root, config, existing?.branch ?? branchName(config, n, res.task.title)).path;
+  const path =
+    existing && !isStale(existing) ? existing.path : createWorktreeWarning(root, config, existing?.branch ?? branchName(config, n, res.task.title)).path;
 
   const setup = runSetup(config.setup, path);
   if (!setup.ok) {
@@ -95,7 +111,7 @@ export function worktree(argv) {
         hint: `Switch the main checkout back to ${config.git.baseBranch}, or pick another name.`,
       });
     }
-    const { path, created } = createWorktree(root, config, branch);
+    const { path, created } = createWorktreeWarning(root, config, branch);
     if (values.setup && !runSetup(config.setup, path).ok) {
       throw new BatonError(`Setup failed in ${path}`, { hint: 'Fix the setup step (see output above), then rerun with --setup. The worktree is kept.' });
     }
@@ -127,14 +143,15 @@ export function worktree(argv) {
     git(['worktree', 'prune'], { cwd: root });
     return print('Pruned stale worktree records.');
   }
-  if (sub === 'clean') return cleanWorktrees(root, config, values);
+  if (sub === 'clean') return printClean(root, cleanWorktrees(root, config, values), values);
   throw new BatonError(`Unknown worktree subcommand '${sub}'`);
 }
 
 /**
  * `worktree clean`: removes the worktrees whose PR is merged (or closed, with --force). The whole
  * plan is made before anything changes, so a gh failure leaves every worktree as it was. Only
- * worktrees inside `.worktrees/` are judged; the others are listed and never touched.
+ * worktrees inside `.worktrees/` are judged; the others are listed and never touched. Returns
+ * `{ rows, failed, warnings }`; the caller prints.
  */
 function cleanWorktrees(root, config, values) {
   const provider = getProvider(config, root);
@@ -143,7 +160,7 @@ function cleanWorktrees(root, config, values) {
     .filter((w) => w.path !== root)
     .map((w) => ({ w, ...cleanDecision(provider, config, w, { root, here, force: values.force }) }));
   const dryRun = values['dry-run'];
-  let hasFailure = false;
+  let failed = false;
   // `git worktree prune` is repo-wide, so a stale outside record is locked while the plan runs,
   // then unlocked; one that was already locked is left as it is.
   const shielded = [];
@@ -168,7 +185,7 @@ function cleanWorktrees(root, config, values) {
         removeWorktree(root, w);
       } catch (err) {
         if (!(err instanceof BatonError)) throw err;
-        hasFailure = true;
+        failed = true;
         return { ...row, action: 'skip', reason: `removal failed: ${oneLine(err.message)}` };
       }
       if (!isMergedRemoval) return row;
@@ -177,7 +194,7 @@ function cleanWorktrees(root, config, values) {
       // -D, not -d: after a squash merge git never sees the branch as merged.
       const deleted = git(['branch', '-D', w.branch], { cwd: root, allowFail: true });
       if (deleted.code !== 0) {
-        hasFailure = true;
+        failed = true;
         return { ...row, reason: `${reason}; branch deletion failed: ${oneLine(deleted.stderr)}` };
       }
       return { ...row, reason: `${reason}; branch deleted (was ${tip})` };
@@ -185,7 +202,13 @@ function cleanWorktrees(root, config, values) {
   } finally {
     for (const path of shielded) git(['worktree', 'unlock', path], { cwd: root, allowFail: true });
   }
-  if (hasFailure) process.exitCode = 1;
+  return { rows, failed, warnings: [] };
+}
+
+function printClean(root, { rows, failed, warnings }, values) {
+  for (const w of warnings) process.stderr.write(`warning: ${w}\n`);
+  if (failed) process.exitCode = 1;
+  const dryRun = values['dry-run'];
   if (values.json) return print(rows);
   if (!rows.length) return print('No worktrees to clean.');
   const groups = [
