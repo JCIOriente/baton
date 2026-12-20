@@ -188,3 +188,19 @@ export function fetchRemote(args, { cwd } = {}) {
     return { code: 1, stdout: '', stderr: err.message };
   }
 }
+
+/**
+ * This branch's changes vs the base branch, with the base ref it compared against, or undefined
+ * if git can't tell (then nothing is skipped).
+ */
+export function branchDiff(config) {
+  const { remote, baseBranch } = config.git;
+  for (const base of [`${remote}/${baseBranch}`, baseBranch]) {
+    // --no-renames lists both sides of a rename, so moving CHANGELOG.md away still counts as touching it.
+    const names = git(['diff', '--name-only', '--no-renames', `${base}...HEAD`], { allowFail: true });
+    if (names.code !== 0) continue;
+    const text = git(['diff', '--unified=0', `${base}...HEAD`], { allowFail: true });
+    return { base, files: names.stdout ? names.stdout.split('\n') : [], text: text.code === 0 ? text.stdout : '' };
+  }
+  return undefined;
+}
