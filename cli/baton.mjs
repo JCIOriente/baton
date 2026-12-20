@@ -44,21 +44,10 @@ import {
 import { deployablePathFindings, detectKind } from './lib/kinds.mjs';
 import { factsVsInstalled, installedVersions, loadProvenance, upstreamFindings } from './lib/provenance.mjs';
 import { getProvider } from './lib/providers/github.mjs';
+import { prBody, reviewState } from './lib/pull-request.mjs';
+import { changelogGuard, overrideFindings, RELEASE_FILES, releaseEnabledIn, releaseFindings } from './lib/release.mjs';
 import { runStructure } from './lib/structure.mjs';
-import {
-  changelogGuard,
-  labelNames,
-  overrideFindings,
-  parseDependencies,
-  prBody,
-  RELEASE_FILES,
-  rankClaimable,
-  releaseEnabledIn,
-  releaseFindings,
-  reviewState,
-  statusOf,
-  unblockable,
-} from './lib/tasks.mjs';
+import { labelNames, parseDependencies, rankClaimable, statusOf, unblockable } from './lib/tasks.mjs';
 import { BatonError, deepMerge, print, runShell, slugify } from './lib/util.mjs';
 import { formatSummary, runSetup, runStage, stageJson, timeTriggerLine } from './lib/verify.mjs';
 import { cleanDecision, fetchRemote, fromGithub, isStale, oneLine } from './lib/worktree-clean.mjs';
