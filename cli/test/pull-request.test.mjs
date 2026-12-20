@@ -4,9 +4,8 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { donePreflight } from '../commands/integration.mjs';
 import { DEFAULT_CONFIG } from '../lib/config.mjs';
-import { prBody } from '../lib/pull-request.mjs';
+import { donePreflight, prBody } from '../lib/pull-request.mjs';
 import { overrideFindings } from '../lib/release.mjs';
 
 const BEGIN = 'BEGIN_COMMIT_OVERRIDE';

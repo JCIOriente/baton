@@ -1,10 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { CONFIG_DIR, CONFIG_FILE, loadConfig } from '../lib/config.mjs';
+import { loadConfig } from '../lib/config.mjs';
 import { branchDiff, currentBranch, currentTop, git, hasUncommittedChanges } from '../lib/git.mjs';
 import { getProvider } from '../lib/providers/github.mjs';
-import { prBody, reviewState } from '../lib/pull-request.mjs';
-import { changelogGuard, overrideFindings, releaseEnabledIn } from '../lib/release.mjs';
+import { checkOverrides, donePreflight, prBody } from '../lib/pull-request.mjs';
 import { selectReviewers } from '../lib/reviewers.mjs';
 import { runStructure } from '../lib/structure.mjs';
 import { BatonError } from '../lib/util.mjs';
@@ -37,70 +36,6 @@ export function reviewers(argv) {
   const lines = rows.map((r) => `${r.name.padEnd(16)} ${r.brief}`);
   if (skipped.length) lines.push(`(skipped, the diff provably doesn't touch their stack: ${skipped.join(', ')}; --all to include)`);
   print(lines.join('\n'));
-}
-
-/**
- * The gates of `baton done` that run before validation, in order: changelog (read from the base
- * branch, not the worktree, so the PR that turns releases on can still remove the hand-written
- * `## Unreleased` section), review, and commit overrides on the author's text. `body` is the
- * author's text; the result's `body` adds a skipped review's reason. A throw after a warning
- * carries it as `err.warnings`.
- */
-export function donePreflight({ config, top, n, body, draft, skipReview }) {
-  const warnings = [];
-  try {
-    let extra = body;
-    const diff = branchDiff(config);
-    let releaseEnabled = false;
-    if (diff) {
-      // Only "not in the base tree" means off; any other git failure is reported, not read as off.
-      const path = `${CONFIG_DIR}/${CONFIG_FILE}`;
-      const inBase = git(['ls-tree', '--name-only', diff.base, '--', path], { cwd: top }).stdout !== '';
-      const baseConfig = inBase ? git(['show', `${diff.base}:${path}`], { cwd: top }).stdout : '';
-      releaseEnabled = releaseEnabledIn(baseConfig);
-      const guard = changelogGuard({ files: diff.files, releaseEnabled });
-      if (!guard.ok) throw new BatonError(guard.reason);
-    } else {
-      warnings.push('the base branch could not be resolved, so the CHANGELOG and commit override checks were skipped.');
-    }
-
-    // Review gate: a draft PR may precede review; a ready PR needs a review of exactly this commit,
-    // or an explicit, visible reason for skipping it.
-    if (config.workflow.requireReview && !draft) {
-      if (skipReview) {
-        extra = `${extra.trim()}\n\n**Review skipped:** ${skipReview}\n`;
-      } else {
-        const state = reviewState(extra, git(['rev-parse', 'HEAD'], { cwd: top }).stdout);
-        if (!state.ok) {
-          throw new BatonError(`Not reviewed: ${state.reason}`, {
-            hint: 'Run baton:review on the current HEAD, put a `Reviewed-at: <sha>` line in --body-file, or pass --draft / --skip-review "<reason>".',
-          });
-        }
-      }
-    }
-
-    // Commit override gate: release-please reads the squash-merged PR body, so a stray marker would
-    // replace this PR's changelog entry. Checked before validation to fail fast on the author's text.
-    checkOverrides(prBody(n, extra, null), releaseEnabled);
-    return { body: extra, releaseEnabled, warnings };
-  } catch (err) {
-    if (warnings.length) err.warnings = warnings;
-    throw err;
-  }
-}
-
-/**
- * The commit override gate. Run on the author's text before validation and again on the final
- * body, whose lines carry config step names and skip or advisory reasons.
- */
-export function checkOverrides(body, releaseEnabled) {
-  if (!releaseEnabled) return;
-  const findings = overrideFindings(body);
-  if (findings.length) {
-    throw new BatonError(`The PR body would drop changelog entries:\n${findings.map((f) => `  - ${f}`).join('\n')}`, {
-      hint: 'In prose, write "commit override block" instead of the marker. Keep a real block well-formed: the BEGIN line, Conventional Commit headers or Release-As / BREAKING CHANGE footers, then the END line.',
-    });
-  }
 }
 
 /** donePreflight, with its warnings written to stderr: also when it throws, before the error line. */
