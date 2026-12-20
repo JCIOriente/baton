@@ -240,3 +240,13 @@ export function getProvider(config, root, options) {
   if (config.tasks.provider === 'github') return new GithubProvider(config, root, options);
   throw new BatonError(`Unsupported task provider '${config.tasks.provider}'`);
 }
+
+/** Runs a GitHub lookup, turning a gh failure into a hint to log in; the defaults are `worktree clean`'s. */
+export function fromGithub(lookup, { what = 'PR state', hint = 'Install gh and run `gh auth login`, then retry. Nothing was changed.' } = {}) {
+  try {
+    return lookup();
+  } catch (err) {
+    if (!(err instanceof BatonError)) throw err;
+    throw new BatonError(`Could not read ${what} from GitHub: ${err.message}`, { hint });
+  }
+}

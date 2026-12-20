@@ -1,26 +1,8 @@
 // How `baton worktree clean` judges a worktree, and the helpers it shares with the worktree commands.
 import { existsSync } from 'node:fs';
-import { git, hasUncommittedChanges, isInWorktrees, issueFromBranch } from './git.mjs';
-import { BatonError } from './util.mjs';
-
-const FETCH_TIMEOUT_MS = 60_000;
-
-/**
- * `git fetch` that can't wait on a person: no credential prompt, no stdin, and a timeout. Never
- * throws; a fetch that fails or times out comes back with a non-zero `code` and the reason in `stderr`.
- * `BATON_FETCH_TIMEOUT_MS` is a test-only seam that shortens the timeout, not a user setting; anything
- * but a positive whole number is ignored.
- */
-export function fetchRemote(args, { cwd } = {}) {
-  const override = Number(process.env.BATON_FETCH_TIMEOUT_MS);
-  const timeout = Number.isInteger(override) && override > 0 ? override : FETCH_TIMEOUT_MS;
-  try {
-    return git(['fetch', ...args], { cwd, allowFail: true, timeout, env: { GIT_TERMINAL_PROMPT: '0' } });
-  } catch (err) {
-    if (!(err instanceof BatonError)) throw err;
-    return { code: 1, stdout: '', stderr: err.message };
-  }
-}
+import { fetchRemote, git, hasUncommittedChanges, isInWorktrees, issueFromBranch } from './git.mjs';
+import { fromGithub } from './providers/github.mjs';
+import { BatonError, oneLine } from './util.mjs';
 
 /** A worktree record whose directory is gone (removed by hand without `git worktree prune`). */
 export function isStale(w) {
@@ -94,19 +76,5 @@ function isIssueClosed(provider, task) {
   } catch (err) {
     if (!(err instanceof BatonError)) throw err;
     return false;
-  }
-}
-
-export function oneLine(text) {
-  return text.replace(/\s+/g, ' ').trim();
-}
-
-/** Runs a GitHub lookup, turning a gh failure into a hint to log in; the defaults are `worktree clean`'s. */
-export function fromGithub(lookup, { what = 'PR state', hint = 'Install gh and run `gh auth login`, then retry. Nothing was changed.' } = {}) {
-  try {
-    return lookup();
-  } catch (err) {
-    if (!(err instanceof BatonError)) throw err;
-    throw new BatonError(`Could not read ${what} from GitHub: ${err.message}`, { hint });
   }
 }

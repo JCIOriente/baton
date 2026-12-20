@@ -72,3 +72,7 @@ export function print(obj, { json = false } = {}) {
   if (json || typeof obj !== 'string') process.stdout.write(`${JSON.stringify(obj, null, 2)}\n`);
   else process.stdout.write(`${obj}\n`);
 }
+
+export function oneLine(text) {
+  return text.replace(/\s+/g, ' ').trim();
+}

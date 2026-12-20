@@ -169,3 +169,22 @@ export function detectBaseBranch(root) {
 }
 
 export { join };
+
+const FETCH_TIMEOUT_MS = 60_000;
+
+/**
+ * `git fetch` that can't wait on a person: no credential prompt, no stdin, and a timeout. Never
+ * throws; a fetch that fails or times out comes back with a non-zero `code` and the reason in `stderr`.
+ * `BATON_FETCH_TIMEOUT_MS` is a test-only seam that shortens the timeout, not a user setting; anything
+ * but a positive whole number is ignored.
+ */
+export function fetchRemote(args, { cwd } = {}) {
+  const override = Number(process.env.BATON_FETCH_TIMEOUT_MS);
+  const timeout = Number.isInteger(override) && override > 0 ? override : FETCH_TIMEOUT_MS;
+  try {
+    return git(['fetch', ...args], { cwd, allowFail: true, timeout, env: { GIT_TERMINAL_PROMPT: '0' } });
+  } catch (err) {
+    if (!(err instanceof BatonError)) throw err;
+    return { code: 1, stdout: '', stderr: err.message };
+  }
+}

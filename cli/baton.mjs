@@ -19,6 +19,7 @@ import {
   currentTop,
   detectBaseBranch,
   ensureExcluded,
+  fetchRemote,
   GITIGNORE_FORMS,
   git,
   hasUncommittedChanges,
@@ -43,15 +44,15 @@ import {
 } from './lib/handoff.mjs';
 import { deployablePathFindings, detectKind } from './lib/kinds.mjs';
 import { factsVsInstalled, installedVersions, loadProvenance, upstreamFindings } from './lib/provenance.mjs';
-import { getProvider } from './lib/providers/github.mjs';
+import { fromGithub, getProvider } from './lib/providers/github.mjs';
 import { prBody, reviewState } from './lib/pull-request.mjs';
 import { changelogGuard, overrideFindings, RELEASE_FILES, releaseEnabledIn, releaseFindings } from './lib/release.mjs';
 import { selectReviewers } from './lib/reviewers.mjs';
 import { runStructure } from './lib/structure.mjs';
 import { labelNames, parseDependencies, rankClaimable, statusOf, unblockable } from './lib/tasks.mjs';
-import { BatonError, deepMerge, print, runShell, slugify } from './lib/util.mjs';
+import { BatonError, deepMerge, oneLine, print, runShell, slugify } from './lib/util.mjs';
 import { formatSummary, runSetup, runStage, stageJson, timeTriggerLine } from './lib/verify.mjs';
-import { cleanDecision, fetchRemote, fromGithub, isStale, oneLine } from './lib/worktree-clean.mjs';
+import { cleanDecision, isStale } from './lib/worktree-clean.mjs';
 
 const PLUGIN_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
