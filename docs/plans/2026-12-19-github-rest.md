@@ -2,7 +2,7 @@
 
 - Spec: docs/specs/2026-12-19-github-rest.md
 - Date: 2026-12-19
-- Status: in backlog
+- Status: done (#344-#346 merged: PRs #348, #350, #351)
 
 ## Overview
 There are three tasks, one per surface. T1 moves the CLI to REST. It goes first because `baton start` and

@@ -232,6 +232,6 @@ None.
 
 ## Implementation status
 - [x] Plan: docs/plans/2026-12-19-github-rest.md
-- [ ] T1 provider and CLI on REST (#344)
-- [ ] T2 skills and templates on REST (#345)
-- [ ] T3 docs/github.md (#346)
+- [x] T1 provider and CLI on REST (#344, PR #348)
+- [x] T2 skills and templates on REST (#345, PR #350)
+- [x] T3 docs/github.md (#346, PR #351)
