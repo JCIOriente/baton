@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
-import { activeClaim, claimComment, labelNames, releaseComment } from '../tasks.mjs';
+import { activeClaim, claimComment, releaseComment } from '../claims.mjs';
+import { labelNames } from '../tasks.mjs';
 import { BatonError, run } from '../util.mjs';
 
 const PAGE = 100;

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { ALWAYS_RULES } from '../lib/context.mjs';
 import { summarizeChecks } from '../lib/handoff.mjs';
-import { claimComment } from '../lib/tasks.mjs';
+import { claimComment } from '../lib/claims.mjs';
 import { httpFail, ok, provider, R, rest, review } from './helpers/provider-fixture.mjs';
 
 const CLI = fileURLToPath(new URL('..', import.meta.url));

@@ -6,22 +6,18 @@ import { test } from 'node:test';
 import { DEFAULT_CONFIG, loadConfig, validateConfig } from '../lib/config.mjs';
 import { branchName, git, issueFromBranch, parseWorktreeList } from '../lib/git.mjs';
 import {
-  activeClaim,
   changelogGuard,
-  claimComment,
   overrideFindings,
   parseDependencies,
   prBody,
   priorityOf,
   rankClaimable,
-  releaseComment,
   releaseEnabledIn,
   statusOf,
 } from '../lib/tasks.mjs';
 import { deepMerge, slugify } from '../lib/util.mjs';
 
 const labels = DEFAULT_CONFIG.tasks.labels;
-const c = (login, body) => ({ author: { login }, body });
 
 test('parseDependencies reads Depends on / Blocked by lines, ignores other refs', () => {
   const body = 'See #99 for context.\n\nDepends on: #12, #14\n- Blocked by: #3\nother/repo#7 is unrelated';
@@ -55,25 +51,6 @@ test('rankClaimable filters assigned and dependency-blocked tasks, sorts by prio
     rankClaimable(tasks, labels, open).map((t) => t.number),
     [8, 3, 5],
   );
-});
-
-test('activeClaim: earliest claim wins', () => {
-  const comments = [c('ana', claimComment('ana', 'a1')), c('bob', claimComment('bob', 'b1'))];
-  assert.deepEqual(activeClaim(comments), { user: 'ana', nonce: 'a1' });
-});
-
-test('activeClaim: release clears the claim, next claim wins', () => {
-  const comments = [c('ana', claimComment('ana', 'a1')), c('ana', releaseComment('ana')), c('bob', claimComment('bob', 'b1'))];
-  assert.deepEqual(activeClaim(comments), { user: 'bob', nonce: 'b1' });
-});
-
-test('activeClaim: losing claimant rollback does not clear the winner', () => {
-  const comments = [c('ana', claimComment('ana', 'a1')), c('bob', claimComment('bob', 'b1')), c('bob', releaseComment('bob', 'lost claim race'))];
-  assert.deepEqual(activeClaim(comments), { user: 'ana', nonce: 'a1' });
-});
-
-test('activeClaim: a claim marker written by someone else is ignored', () => {
-  assert.equal(activeClaim([c('mallory', claimComment('ana', 'x'))]), null);
 });
 
 test('branch names round-trip to issue numbers', () => {
@@ -136,21 +113,6 @@ test('validateConfig requires instructions for custom phases', () => {
   assert.match(validateConfig(cfg)[0], /security-audit/);
   const ok = deepMerge(cfg, { workflow: { custom: { 'security-audit': 'docs/process/audit.md' } } });
   assert.deepEqual(validateConfig(ok), []);
-});
-
-test('activeClaim: same user racing from two sessions keeps the winner', () => {
-  const comments = [c('ana', claimComment('ana', 'a1')), c('ana', claimComment('ana', 'a2')), c('ana', releaseComment('ana', 'lost claim race to @ana', 'a2'))];
-  assert.deepEqual(activeClaim(comments), { user: 'ana', nonce: 'a1' });
-});
-
-test('activeClaim: a release posted by someone else is ignored', () => {
-  const comments = [c('ana', claimComment('ana', 'a1')), c('mallory', releaseComment('ana', 'forged', 'a1'))];
-  assert.deepEqual(activeClaim(comments), { user: 'ana', nonce: 'a1' });
-});
-
-test('activeClaim: the claimant releases its own claim by nonce', () => {
-  const comments = [c('ana', claimComment('ana', 'a1')), c('ana', releaseComment('ana', 'done', 'a1')), c('bob', claimComment('bob', 'b1'))];
-  assert.deepEqual(activeClaim(comments), { user: 'bob', nonce: 'b1' });
 });
 
 const CHANGELOG_REFUSAL = 'CHANGELOG.md is generated at release. Revert it; the PR title is the changelog entry.';

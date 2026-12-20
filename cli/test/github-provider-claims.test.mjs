@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { claimComment, releaseComment } from '../lib/tasks.mjs';
+import { claimComment, releaseComment } from '../lib/claims.mjs';
 import { ok, provider, R, rest } from './helpers/provider-fixture.mjs';
 
 const comment = (user, body, i) => ({ user: { login: user }, body, created_at: `2026-01-01T00:00:${String(i).padStart(2, '0')}Z` });
