@@ -6,12 +6,8 @@ import { fileURLToPath } from 'node:url';
 
 const CLI_DIR = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-// Shrinking exception lists: later steps of #362 remove entries, the last one asserts both are empty.
-// A cycle is a list of `cli/`-relative paths, order and start do not matter.
-const KNOWN_CYCLES = [];
-// `cli/lib/` modules that still write to the terminal or set the exit code.
-const KNOWN_LIB_IO = [];
-
+// There are no exceptions: no import cycles under `cli/`, and no `cli/lib/` module writes to the
+// terminal or sets the exit code. A cycle is a list of `cli/`-relative paths, order and start do not matter.
 const TERMINAL_IO = ['process.stdout', 'process.stderr', 'console.', 'process.exit', 'process.exitCode'];
 
 // `export ... from` re-exports, multi-line ones included, in `cli/lib/` modules.
@@ -148,17 +144,13 @@ test('lib_importing_commands_fails', () => {
   assert.deepEqual(libImportingCommands(buildGraph(sources)), []);
 });
 
-test('cli_import_graph_has_no_unlisted_cycles', () => {
-  const found = findCycles(buildGraph(readSources()));
-  const known = new Set(KNOWN_CYCLES.map(cycleKey));
-  const unlisted = found.filter((cycle) => !known.has(cycleKey(cycle)));
-  assert.deepEqual(unlisted, [], 'import cycles under cli/ that are not in KNOWN_CYCLES');
+test('cli_import_graph_has_no_cycles', () => {
+  assert.deepEqual(findCycles(buildGraph(readSources())).map(cycleKey), [], 'import cycles under cli/');
   assert.deepEqual(libImportingCommands(buildGraph(readSources())), []);
 });
 
 test('lib_modules_do_no_terminal_io', () => {
-  const unlisted = libFilesWithIo(readSources()).filter((file) => !KNOWN_LIB_IO.includes(file));
-  assert.deepEqual(unlisted, [], `cli/lib modules mentioning ${TERMINAL_IO.join(', ')} outside KNOWN_LIB_IO`);
+  assert.deepEqual(libFilesWithIo(readSources()), [], `cli/lib modules mentioning ${TERMINAL_IO.join(', ')}`);
 });
 
 test('terminal_io_patterns_are_all_detected_in_lib_files_only', () => {
@@ -193,12 +185,7 @@ test('the_walk_finds_the_cli_sources', () => {
   assert.ok(![...sources.keys()].some((file) => file.startsWith('cli/test/')));
 });
 
-test('exception_lists_have_no_stale_entries', () => {
-  const sources = readSources();
-  const found = new Set(findCycles(buildGraph(sources)).map(cycleKey));
-  const staleCycles = KNOWN_CYCLES.filter((cycle) => !found.has(cycleKey(cycle))).map(cycleKey);
-  assert.deepEqual(staleCycles, [], 'KNOWN_CYCLES entries that are no longer cycles: remove them');
-  const withIo = new Set(libFilesWithIo(sources));
-  const staleIo = KNOWN_LIB_IO.filter((file) => !withIo.has(file));
-  assert.deepEqual(staleIo, [], 'KNOWN_LIB_IO entries that no longer mention terminal I/O: remove them');
+test('baton_entry_is_under_200_lines', () => {
+  const lines = readSources().get('cli/baton.mjs').split('\n').length;
+  assert.ok(lines < 200, `cli/baton.mjs has ${lines} lines: usage, command table, main() and the error handler only`);
 });
