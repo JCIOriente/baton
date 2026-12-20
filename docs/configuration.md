@@ -50,6 +50,8 @@ anything left out falls back to the defaults. See
   per-deployable runs with `--repo` and `--deployable`, CI jobs in parallel
   ([`templates/ci.yml`](../templates/ci.yml))
 - `ci`: `{ enabled, reason? }`, whether the repo has CI; `reason` is required when it hasn't
+- `tasks.repo`: `"owner/name"`, or `null` to use the git remote. How baton reaches GitHub:
+  [GitHub access](github.md)
 - `workflow.phases`: reorder or drop built-in phases, or add your own with
   `workflow.custom: { "<phase>": "docs/process/<phase>.md" }`
 - `workflow.requireSpec | requireTdd | requireReview | baselineOnStart`: the gates
