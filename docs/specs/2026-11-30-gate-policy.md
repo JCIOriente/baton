@@ -573,7 +573,9 @@ The steps:
   - install row: also offered yarn berry (v2+), `yarn install --immutable`. The row says yarn
     classic (v1) isn't supported;
   - format row: Biome's example `biome format`;
-  - lint row: Biome's example `biome lint`, and `biome ci` for one step covering both;
+  - lint row: Biome's example `biome lint`, and `biome ci` for one step covering both. The row
+    says both pass on warnings, so the repo sets the required rules to `error` in `biome.json`
+    (amended 2026-12-19, see Decisions);
   - audit row: the commands from the Commands table;
   - e2e row: example `playwright test --grep @smoke`;
   - secrets row: the branch-range command above;
@@ -766,6 +768,12 @@ Amended on 2026-12-03, during implementation:
 - **Finding a `package.json`** (the builder's call, during #257): the "no step from any
   ecosystem" rule reuses `detectStacks`' manifest search, which also looks in `apps/`,
   `packages/`, `crates/` and `services/`, rather than a second search one level down.
+
+Amended on 2026-12-19, after review of #259:
+- **Biome lint severity** (owner's pick, 2026-12-19): `biome lint` and `biome ci` exit 0 on
+  warning-severity diagnostics, unlike ESLint's `--max-warnings 0`. Biome rules must be set to
+  `error` in `biome.json`; the example commands stay bare. The `stacks/typescript.md` lint row,
+  "Lint under Biome" and the Guides lint-row bullet say so.
 
 ## FAQ
 ### Why is lint not on the never-advisory list?
