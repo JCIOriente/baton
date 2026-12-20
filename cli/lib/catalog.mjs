@@ -1,5 +1,6 @@
 import { deployableManifests, REPO_LEVEL_GATES } from './deployables.mjs';
-import { hasDependencies, readJson } from './detect.mjs';
+import { hasDependencies } from './detect.mjs';
+import { readJson } from './files.mjs';
 import { isPublishable } from './kinds.mjs';
 
 // Catalog order: static gates come first; verify runs steps in config order, doctor checks this order.

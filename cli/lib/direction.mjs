@@ -5,7 +5,7 @@
 // read line by line by section headers, with no TOML parser.
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { deployableManifests, ownerOf } from './deployables.mjs';
-import { read, readJson } from './detect.mjs';
+import { read, readJson } from './files.mjs';
 
 const NPM_SECTIONS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'];
 const PATH_SPECIFIER = /^(file|link|workspace):(.*)$/;
