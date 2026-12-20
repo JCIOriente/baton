@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { configPath, loadConfig } from '../lib/config.mjs';
 import { currentBranch, issueFromBranch } from '../lib/git.mjs';
+import { labelNames, statusOf } from '../lib/tasks.mjs';
 import { BatonError } from '../lib/util.mjs';
 
 export const PLUGIN_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -56,4 +57,15 @@ export function currentTask(config) {
   const n = issueFromBranch(config, currentBranch());
   if (!n) throw new BatonError(`Branch '${currentBranch()}' is not a task branch (${config.git.branchPrefix}/<n>-...)`);
   return n;
+}
+
+export function summarize(t, labelsCfg) {
+  return {
+    number: t.number,
+    title: t.title,
+    status: statusOf(t, labelsCfg),
+    assignees: (t.assignees ?? []).map((a) => a.login),
+    labels: labelNames(t.labels),
+    url: t.url,
+  };
 }
