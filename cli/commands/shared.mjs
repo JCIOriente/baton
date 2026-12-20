@@ -1,8 +1,7 @@
-import { existsSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { configPath, loadConfig } from '../lib/config.mjs';
+import { branchWithoutConfig, loadConfig } from '../lib/config.mjs';
 import { STAGES } from '../lib/gates.mjs';
 import { currentBranch, issueFromBranch } from '../lib/git.mjs';
 import { labelNames, statusOf } from '../lib/tasks.mjs';
@@ -39,19 +38,6 @@ export function requireConfig() {
   const loaded = loadConfig();
   if (!loaded.found) throw new BatonError(...(branchWithoutConfig(loaded) ?? ['No .baton/config.json in this repo', { hint: 'Run `baton init` first.' }]));
   return loaded;
-}
-
-/**
- * The error for a linked worktree whose branch predates the main checkout's config, as
- * BatonError arguments; null otherwise. Such a branch needs the base branch merged in, not a
- * second config from `baton init`.
- */
-export function branchWithoutConfig({ root, top }) {
-  if (top === root || !existsSync(configPath(root))) return null;
-  return [
-    "This checkout's branch has no .baton/config.json, but the main checkout has one",
-    { hint: 'Rebase or merge the base branch into this branch; do not run `baton init` here.' },
-  ];
 }
 
 /** The task the current checkout belongs to, from its branch name. */

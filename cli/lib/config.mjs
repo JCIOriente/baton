@@ -84,6 +84,19 @@ export function configPath(root) {
 }
 
 /**
+ * The error for a linked worktree whose branch predates the main checkout's config, as
+ * BatonError arguments; null otherwise. Such a branch needs the base branch merged in, not a
+ * second config from `baton init`.
+ */
+export function branchWithoutConfig({ root, top }) {
+  if (top === root || !existsSync(configPath(root))) return null;
+  return [
+    "This checkout's branch has no .baton/config.json, but the main checkout has one",
+    { hint: 'Rebase or merge the base branch into this branch; do not run `baton init` here.' },
+  ];
+}
+
+/**
  * Load the project config merged over defaults. `found` tells callers whether the repo opted in.
  * The config is read from `top`, the checkout `cwd` is in, so a branch's own steps are the ones
  * that run. `root` is the main checkout's root, for worktree paths, the git guard and anything
