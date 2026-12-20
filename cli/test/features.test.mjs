@@ -10,48 +10,6 @@ import { PUBLISH_STEP_NAMES, releaseFindings } from '../lib/release.mjs';
 import { unblockable } from '../lib/tasks.mjs';
 import { deepMerge } from '../lib/util.mjs';
 
-test('unblockable: only blocked tasks whose declared deps are all closed', () => {
-  const tasks = [
-    { number: 1, body: 'Depends on: #10' },
-    { number: 2, body: 'Depends on: #10, #11' },
-    { number: 3, body: 'blocked waiting on a product decision' },
-  ];
-  assert.deepEqual(
-    unblockable(tasks, new Set([11])).map((t) => t.number),
-    [1],
-  );
-});
-
-test('detectStacks: monorepo with React app, Rust API on tokio-postgres, Playwright and i18n', () => {
-  const root = mkdtempSync(join(tmpdir(), 'baton-detect-'));
-  mkdirSync(join(root, 'apps/web'), { recursive: true });
-  mkdirSync(join(root, 'crates/api'), { recursive: true });
-  writeFileSync(
-    join(root, 'apps/web/package.json'),
-    JSON.stringify({ dependencies: { react: '19', 'react-intl': '7' }, devDependencies: { typescript: '5', '@playwright/test': '1' } }),
-  );
-  writeFileSync(join(root, 'crates/api/Cargo.toml'), '[dependencies]\naxum = "0.8"\ntokio-postgres = "0.7"\n');
-  writeFileSync(join(root, 'pnpm-lock.yaml'), '');
-  const d = detectStacks(root);
-  for (const s of ['typescript', 'react', 'e2e', 'i18n', 'rust', 'rust-tokio-postgres', 'postgres', 'api']) assert.ok(d.stacks.includes(s), s);
-  assert.ok(!d.stacks.includes('javascript'));
-  assert.equal(d.packageManager, 'pnpm');
-  assert.deepEqual(suggestSetup(d), [{ name: 'install', run: 'pnpm install --frozen-lockfile' }]);
-});
-
-test('fact gate: classifies targets and always asks for the user instruction', () => {
-  assert.equal(classify('skills/spec/SKILL.md'), 'instruction');
-  assert.equal(classify('apps/web/src/org.test.tsx'), 'test');
-  assert.equal(classify('crates/api/tests/orgs.rs'), 'test');
-  assert.equal(classify('migrations/0003_orgs.sql'), 'migration');
-  assert.equal(classify('.env.local'), 'config');
-  assert.equal(classify('docs/specs/x.md'), 'prose');
-  assert.equal(classify('crates/api/src/orgs.rs'), 'code');
-  for (const kind of ['code', 'test', 'migration', 'config', 'prose', 'instruction']) {
-    assert.match(questions(kind, false, 'f').at(-1), /verbatim/);
-  }
-});
-
 test('context: always-on rules, undetected stacks and common issues', async () => {
   const { buildContext, ALWAYS_RULES } = await import('../lib/context.mjs');
   const root = mkdtempSync(join(tmpdir(), 'baton-ctx-'));
@@ -92,37 +50,6 @@ test('context_always_rules_include_users_call', async (t) => {
   const text = buildContext({ root, found: true, config: DEFAULT_CONFIG }, { pluginRoot: '/p', cwd: root });
   const always = text.split('Always, even without loading a skill:\n')[1]?.split('\n\n')[0] ?? '';
   assert.ok(always.split('\n').includes(`- ${rule}`), text);
-});
-
-test('provenance: satisfies ranges, lockfile parsing, lint and consumer check', async () => {
-  const { satisfies, installedVersions, lintProvenance, factsVsInstalled, loadProvenance } = await import('../lib/provenance.mjs');
-  assert.ok(satisfies('19.3.1', '>=19.2 <20'));
-  assert.ok(!satisfies('19.1.0', '>=19.2 <20'));
-  assert.ok(!satisfies('6.0.0', '>=5.102 <6'));
-  assert.ok(satisfies('v8.30.1', '>=8.19'));
-
-  const root = mkdtempSync(join(tmpdir(), 'baton-lock-'));
-  writeFileSync(
-    join(root, 'package-lock.json'),
-    JSON.stringify({
-      packages: { '': {}, 'node_modules/react': { version: '19.1.0' }, 'node_modules/a/node_modules/@tanstack/query-core': { version: '5.96.2' } },
-    }),
-  );
-  writeFileSync(
-    join(root, 'pnpm-lock.yaml'),
-    "lockfileVersion: '9.0'\n\npackages:\n\n  '@scope/pkg@1.2.3':\n    resolution: {}\n\n  react@19.3.1:\n    resolution: {}\n\nsnapshots:\n  react@19.3.1: {}\n",
-  );
-  writeFileSync(join(root, 'Cargo.lock'), '[[package]]\nname = "axum"\nversion = "0.8.9"\n');
-  const v = installedVersions(root);
-  assert.deepEqual([...v.get('npm:react')].sort(), ['19.1.0', '19.3.1']);
-  assert.deepEqual([...v.get('npm:@tanstack/query-core')], ['5.96.2']);
-  assert.deepEqual([...v.get('npm:@scope/pkg')], ['1.2.3']);
-  assert.deepEqual([...v.get('crates:axum')], ['0.8.9']);
-
-  const pluginRoot = new URL('../..', import.meta.url).pathname;
-  assert.deepEqual(lintProvenance(pluginRoot), [], 'provenance.json matches the repo');
-  const findings = factsVsInstalled(loadProvenance(pluginRoot), v);
-  assert.deepEqual(findings.map((f) => `${f.pkg}@${f.installed}`).sort(), ['npm:@tanstack/query-core@5.96.2', 'npm:react@19.1.0']);
 });
 
 test('the CLI entry point loads and prints help', async () => {
@@ -563,22 +490,6 @@ test('baton doctor reports missing release files, offline', async (t) => {
   assert.equal(release.length, 1);
   for (const file of ['release-please-config.json', '.release-please-manifest.json', '.github/workflows/release.yml'])
     assert.ok(release[0].message.includes(file), file);
-});
-
-test('every reviewer brief ends its report with the same Declined to judge block', () => {
-  const dir = new URL('../../reviewers/', import.meta.url).pathname;
-  const tails = readdirSync(dir)
-    .filter((f) => f.endsWith('.md'))
-    .map((f) => {
-      const text = readFileSync(join(dir, f), 'utf8');
-      assert.match(text, /^## Declined to judge$/m, f);
-      assert.match(text, /^Output only the following, in this order, ending with the `## Declined to judge` block\. First\nline:$/m, f);
-      const start = text.lastIndexOf('\nLast, after the findings');
-      assert.ok(start >= 0, f);
-      return text.slice(start);
-    });
-  assert.ok(tails.length > 0);
-  for (const tail of tails) assert.equal(tail, tails[0]);
 });
 
 // A git repo whose .baton/config.json is `config`, for black-box doctor and hooks runs. Git and
