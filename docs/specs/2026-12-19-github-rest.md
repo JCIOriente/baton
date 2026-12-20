@@ -158,18 +158,21 @@ are literal placeholders that gh fills in:
 | `gh issue view <n> --comments` | `gh api repos/{owner}/{repo}/issues/<n>` and `gh api 'repos/{owner}/{repo}/issues/<n>/comments?per_page=100'` |
 | `gh issue comment <n> --body-file <f>` | `gh api repos/{owner}/{repo}/issues/<n>/comments -F body=@<f>` |
 | `gh pr create --head <b> --base <base> --title <t> --body-file <f>` | `gh api repos/{owner}/{repo}/pulls -f head=<b> -f base=<base> -f title=<t> -F body=@<f>` |
-| `gh pr view <pr> --json state` (by branch) | `gh api 'repos/{owner}/{repo}/pulls?head={owner}:<branch>&state=all' --jq '.[0] \| {state, merged: (.merged_at != null)}'` |
+| `gh pr view <pr> --json state` (by branch) | `gh api 'repos/{owner}/{repo}/pulls?head={owner}%3A<branch>&state=all' --jq '.[0] \| {state, merged: (.merged_at != null)}'` |
 | `gh pr view <pr> --json headRefOid` | `gh api repos/{owner}/{repo}/pulls/<pr> --jq .head.sha` |
 | `gh pr view <pr> --json mergeStateStatus` | `gh api repos/{owner}/{repo}/pulls/<pr> --jq .mergeable_state` (`clean`, `behind`, `dirty`, `blocked`, `unstable`; `unknown` while GitHub computes it: read again) |
 | `gh pr view <pr> --json body -q .body` | `gh api repos/{owner}/{repo}/pulls/<pr> --jq .body` |
 | `gh pr edit <pr> --body-file <f>` | `gh api -X PATCH repos/{owner}/{repo}/pulls/<pr> -F body=@<f>` |
 | `gh pr diff <pr>` | `gh api repos/{owner}/{repo}/pulls/<pr> -H 'Accept: application/vnd.github.diff'` |
-| `gh pr list --label <l>` | `gh api 'repos/{owner}/{repo}/issues?state=open&labels=<l>' --jq '.[] \| select(.pull_request) \| .number'` |
+| `gh pr list --label <l>` (labels URL-encoded: `autorelease%3A%20pending`) | `gh api 'repos/{owner}/{repo}/issues?state=open&labels=<l>' --jq '.[] \| select(.pull_request) \| .number'` |
+| `gh pr list --label <l> --state merged -L 1 --json mergedAt` | `gh api 'repos/{owner}/{repo}/issues?state=closed&labels=<l>&per_page=1' --jq '.[0].number'`, then `gh api repos/{owner}/{repo}/pulls/<n> --jq .merged_at` (`<l>` URL-encoded: `autorelease%3A%20tagged`) |
+| `gh issue edit <n> --add-label <l>` / `--remove-label <l>` | `gh api repos/{owner}/{repo}/issues/<n>/labels -f 'labels[]=<l>'` / `gh api -X DELETE repos/{owner}/{repo}/issues/<n>/labels/<l>` (the label as is in the body; URL-encoded in the DELETE path (`priority%3Ap1`)) |
+| `gh pr view <pr> --json headRefName` | `gh api repos/{owner}/{repo}/pulls/<pr> --jq .head.ref` |
 | `gh pr list --state merged --search 'merged:><t>'` | `gh api -X GET search/issues -f q='repo:<owner>/<repo> is:pr is:merged base:<base> merged:><t>' --jq '.items[] \| {number, title}'` (search needs the literal owner and repo) |
 | `gh pr checks <pr> [--watch]` | `gh api 'repos/{owner}/{repo}/commits/<sha>/check-runs?per_page=100' --jq '.check_runs[] \| {name, status, conclusion}'`, re-read every 30 s until every `status` is `completed` |
 | `gh pr update-branch <pr>` | `gh api -X PUT repos/{owner}/{repo}/pulls/<pr>/update-branch -f expected_head_sha=<sha>` |
 | `gh pr merge <pr> --squash [--match-head-commit <sha>]` | `gh api -X PUT repos/{owner}/{repo}/pulls/<pr>/merge -f merge_method=squash [-f sha=<sha>]` |
-| `--delete-branch` | `gh api -X DELETE repos/{owner}/{repo}/git/refs/heads/<branch>` |
+| `--delete-branch` | `<merge call> && git push origin --delete <branch>` (chained: a refused merge must not delete the head branch; skip when GitHub already deleted the branch on merge: the push says "remote ref does not exist"; the REST DELETE of the ref is refused by the Claude Code cloud proxy) |
 | `gh run list --workflow <w> --branch <b> -L 1` | `gh api 'repos/{owner}/{repo}/actions/workflows/<w>/runs?branch=<b>&per_page=1' --jq '.workflow_runs[] \| {id, status, conclusion, head_sha, created_at}'` (also `event=`, `head_sha=`) |
 | `gh run watch <id> [--exit-status]` | re-read `gh api repos/{owner}/{repo}/actions/runs/<id> --jq '.status + " " + (.conclusion // "")'` every 30 s until `completed`; success is conclusion `success` |
 | `gh run view <id> [--json jobs]` | `gh api repos/{owner}/{repo}/actions/runs/<id>` and `gh api repos/{owner}/{repo}/actions/runs/<id>/jobs` |

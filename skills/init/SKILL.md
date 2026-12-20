@@ -6,8 +6,8 @@ disable-model-invocation: true
 
 # Set up baton in this repo
 
-1. **Preconditions:** this is a git repo, `gh auth status` succeeds, and a GitHub remote
-   exists (`gh repo view`). If any of these fails, explain what is missing and stop.
+1. **Preconditions:** this is a git repo, `gh api user --jq .login` succeeds, and a GitHub remote
+   exists (`gh api repos/{owner}/{repo}`). If any of these fails, explain what is missing and stop.
 2. **Generate the config:** `baton init`. It detects stacks from `package.json`, `Cargo.toml`
    and OpenAPI files (root and `apps/*`, `packages/*`, `crates/*`, `services/*`), and suggests
    setup and validation commands.
@@ -176,8 +176,8 @@ disable-model-invocation: true
       create the environment, since that one has no branch limit.
       Then tell the user to create a fine-grained personal access token: Repository access
       "Only select repositories" with this repo; permissions Contents, Pull requests and Issues
-      set to read and write (Metadata read is added automatically); and an expiry. Save it with
-      `gh secret set RELEASE_PLEASE_TOKEN --env release`. Note the expiry date. The release
+      set to read and write (Metadata read is added automatically); and an expiry. Save it as the environment secret
+      `RELEASE_PLEASE_TOKEN` in the repo's Settings > Environments > release > Environment secrets. Note the expiry date. The release
       PR's author is the token owner, so once approvals are required, another maintainer
       approves it.
    6. **Publishing.** Ask whether to publish packages from the release tag. Offer only what
@@ -210,14 +210,14 @@ disable-model-invocation: true
         bypasses 2FA: short-lived, used once from their machine, deleted right after. CI
         publishes every later version; a re-run skips a version already on the registry. Agents
         never tag or publish.
-      - To retry a failed publish, use "Re-run failed jobs" (`gh run rerun <id> --failed`) within
+      - To retry a failed publish, use "Re-run failed jobs" (`gh api -X POST repos/{owner}/{repo}/actions/runs/<id>/rerun-failed-jobs`) within
         7 days; "Re-run all jobs" doesn't publish. A re-run skips a version the registry has.
       - After the first CI publish, revoke any old registry tokens.
       - Add `npm publish --dry-run` / `cargo publish --dry-run` to the repo's CI script
         on a fresh checkout, before any build step, so a package that can't publish or a missing
         build fails before the release.
    7. **The `publish` environment** (when `release.publish` isn't empty). Read
-      `gh repo view --json owner,name,visibility` and the environment as it is:
+      `gh api repos/{owner}/{repo} --jq '{owner: .owner.login, name, visibility}'` and the environment as it is:
       `gh api repos/{owner}/{repo}/environments/publish` (404: it doesn't exist) and
       `gh api repos/{owner}/{repo}/environments/publish/deployment-branch-policies --jq '.branch_policies[].name'`.
       **If it exists, show its reviewers, `prevent_self_review` and branch policy, and propose
@@ -235,7 +235,7 @@ disable-model-invocation: true
       JSON
       gh api -X POST repos/{owner}/{repo}/environments/publish/deployment-branch-policies -f name=<baseBranch> -f type=branch
       ```
-      If `gh api user` fails, stop and have the user fix `gh auth status`; never guess the id.
+      If `gh api user` fails, stop and have the user sign in again (`gh auth login`); never guess the id.
       Skip the POST when the list above already has the base branch. Leave "prevent
       self-review" off: a solo maintainer merges and approves. Suggest turning it on when the
       repo has more than one maintainer. Decide by GitHub's answer, not by visibility:
@@ -253,7 +253,7 @@ disable-model-invocation: true
 
       | Field | Value |
       |---|---|
-      | Owner | `owner.login` from `gh repo view`, exact case (`AcmeLabs`, not the remote's `acmelabs`) |
+      | Owner | `owner.login` from `gh api repos/{owner}/{repo}`, exact case (`AcmeLabs`, not the remote's `acmelabs`) |
       | Repository | `name` |
       | Workflow | `release.yml` |
       | Environment | `publish` |
