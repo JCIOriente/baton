@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { DEFAULT_CONFIG } from '../lib/config.mjs';
 import { prBody } from '../lib/pull-request.mjs';
-import { overrideFindings } from '../lib/tasks.mjs';
+import { overrideFindings } from '../lib/release.mjs';
 
 const BEGIN = 'BEGIN_COMMIT_OVERRIDE';
 const END = 'END_COMMIT_OVERRIDE';

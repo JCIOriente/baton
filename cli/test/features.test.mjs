@@ -6,7 +6,8 @@ import { test } from 'node:test';
 import { classify, questions } from '../../hooks/fact-gate.mjs';
 import { DEFAULT_CONFIG, PUBLISH_TARGETS, reviewersFor } from '../lib/config.mjs';
 import { detectStacks, suggestSetup } from '../lib/detect.mjs';
-import { PUBLISH_STEP_NAMES, releaseFindings, unblockable } from '../lib/tasks.mjs';
+import { PUBLISH_STEP_NAMES, releaseFindings } from '../lib/release.mjs';
+import { unblockable } from '../lib/tasks.mjs';
 import { deepMerge } from '../lib/util.mjs';
 
 test('unblockable: only blocked tasks whose declared deps are all closed', () => {
