@@ -32,8 +32,8 @@ aren't covered.
 ## Command mapping
 
 `{owner}` and `{repo}` are literal placeholders that gh fills in (see Repo resolution). Quote
-paths that contain `?` or `&`. Rows marked as writes were not run when this page was written;
-every other command was run once against this repository.
+paths that contain `?` or `&`. The write rows listed below the table were not run when this page
+was written; every other command was run once against this repository.
 
 | Porcelain (removed) | REST (`gh api ...`) |
 |---|---|
@@ -82,8 +82,9 @@ query needs the literal owner and repo (`repo:JCIOriente/baton`).
 ## Pagination
 
 List endpoints return at most 100 items per page. baton asks for `per_page=100&page=N` and
-stops at the wanted count or at a page shorter than 100. It never uses `--paginate`, so a call
-makes a known number of requests.
+stops at the wanted count, at a page shorter than 100, or once it has read the `total_count`
+the response reports (not for commit statuses, whose count it doesn't rely on). It never uses
+`--paginate`, so a call makes a known number of requests.
 
 ```
 gh api 'repos/{owner}/{repo}/issues?state=open&labels=status%3Aready&per_page=100&page=2'
@@ -144,7 +145,8 @@ $ GH_DEBUG=api gh api 'repos/{owner}/{repo}/pulls?head={owner}%3Arepo-x&state=op
 
 - **Locally:** `gh auth login`, then `gh api user --jq .login` prints your login.
 - **In CI:** set `GH_TOKEN` (in GitHub Actions, `${{ github.token }}` or a token with the
-  scopes baton needs: issues, pull requests, contents). Nothing else to configure.
+  scopes baton needs: issues, pull requests, contents, plus actions for the rerun and
+  dispatch rows). Nothing else to configure.
 - **In Claude Code cloud sessions:** connect GitHub in Claude Code and install the Claude GitHub
   App on the repository. The environment sets `GH_TOKEN` and the session proxy adds credentials,
   so `gh api user --jq .login` answers as the connected account with no `gh auth login`. Don't put
