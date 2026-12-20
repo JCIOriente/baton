@@ -15,8 +15,9 @@ anything left out falls back to the defaults. See
   step with `blocking: false` needs a `reason`; when it fails, the failure is reported and the
   run goes on. A step that covers `secrets`, `install`, `format`, `types` or `unit-tests` must
   block: `blocking: false` on it makes the config fail to load. Such a gate may still be skipped
-  with a reason in `gates.skip`, if no step covers it. The PR body uses [`templates/pr-body.md`](../templates/pr-body.md): at most two
-  paragraphs, plus a `Validated:` line
+  with a reason in `gates.skip`, if no step covers it. The PR body uses
+  [`templates/pr-body.md`](../templates/pr-body.md): at most two paragraphs, plus a `Validated:`
+  line
 - `gates.skip`: `{ "<gate>": "<reason>" }`, catalog gates this repo deliberately doesn't run
 - `structure`: `{ maxLines?, exclude?, allowlist? }`, the file size limit `baton structure`
   enforces for the `structure` gate, which applies to every repo. `maxLines` is the most lines a
