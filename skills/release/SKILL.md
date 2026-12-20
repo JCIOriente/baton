@@ -20,19 +20,19 @@ merge when told and confirm the result. On any failed run, job or check, read
 The session context says "Releases: on demand with baton:release", or `baton config` shows
 `release.enabled: true`. If not, tell the user releases aren't enabled for this repo and that
 the release step of `baton:init` turns them on. Then stop. **Don't set anything up yourself:**
-no release-please files, workflow, config change, tag, `gh release create`, version bump or
+no release-please files, workflow, config change, tag, Release created by hand, version bump or
 `CHANGELOG.md`, even when the user is in a hurry.
 
 ## 1. Find the release PR
 
 ```bash
-gh pr list --label "autorelease: pending"
-gh run list --workflow release.yml --branch <baseBranch> -L 1
+gh api 'repos/{owner}/{repo}/issues?state=open&labels=autorelease%3A%20pending' --jq '.[] | select(.pull_request) | .number'
+gh api 'repos/{owner}/{repo}/actions/workflows/release.yml/runs?branch=<baseBranch>&per_page=1' --jq '.workflow_runs[] | {id, status, conclusion, head_sha, created_at}'
 ```
 
 If there is no release PR:
-- The latest run is queued or in progress: wait for it (`gh run watch <run-id>`) and list again.
-- The latest run failed: report it with `gh run view <run-id> --log-failed` and stop. A missing
+- The latest run is queued or in progress: wait for it (read `gh api repos/{owner}/{repo}/actions/runs/<run-id> --jq '.status + " " + (.conclusion // "")'` every 30 s until `completed`) and list again.
+- The latest run failed: report it with the failed job ids from `gh api repos/{owner}/{repo}/actions/runs/<run-id>/jobs` and `gh api repos/{owner}/{repo}/actions/jobs/<job-id>/logs` and stop. A missing
   or expired `RELEASE_PLEASE_TOKEN` is the usual cause, and only a maintainer can replace it.
 - Otherwise nothing releasable merged since the last tag (only `docs`, `chore` and the like).
   Say so and stop.
@@ -42,31 +42,30 @@ to, even when the user says you may.
 
 ## 2. Show what will ship
 
-Show the version, the tag it creates (`v<version>`) and the notes (`gh pr diff <pr>`). Note the
-PR's head SHA (`gh pr view <pr> --json headRefOid`). Flag each entry that doesn't read as a
+Show the version, the tag it creates (`v<version>`) and the notes (`gh api repos/{owner}/{repo}/pulls/<pr> -H 'Accept: application/vnd.github.diff'`). Note the
+PR's head SHA (`gh api repos/{owner}/{repo}/pulls/<pr> --jq .head.sha`). Flag each entry that doesn't read as a
 user-facing change ("fix test", "wip"), and each commit whose type doesn't match its effect: a
 `docs` or `chore` that changed behavior, or a `fix` that is really a feature.
 
 Then list the PRs merged since the previous release PR:
 
 ```bash
-gh pr list --label "autorelease: tagged" --state merged --base <baseBranch> -L 1 --json mergedAt
-gh pr list --state merged --base <baseBranch> --search "merged:><mergedAt>" -L 200 --json number,title
+gh api 'repos/{owner}/{repo}/issues?state=closed&labels=autorelease%3A%20tagged&per_page=1' --jq '.[0].number'
+gh api repos/{owner}/{repo}/pulls/<n> --jq .merged_at
+gh api -X GET search/issues -f q='repo:<owner>/<repo> is:pr is:merged base:<baseBranch> merged:><mergedAt>' -f per_page=100 --jq '.items[] | {number, title}'
 ```
 
-If there is no previous release PR, list from the start of the base branch. If the list has 200
+Search needs the literal `<owner>/<repo>`: `gh api repos/{owner}/{repo} --jq .full_name`. If there is no previous release PR, list from the start of the base branch. If the list has 100
 entries, say it may be cut off. Report each `feat`, `fix`, `perf` or `!` PR whose title is
 missing from the notes. First check its body for the commit override marker in prose:
 release-please reads everything after it as the commit. Fix it in step 3.
 
-If `release.publish` has at least one target, get the PR's branch (`gh pr view <pr> --json
-headRefName`), run `git fetch origin <branch> --tags`, take `v<last>` from
-`gh release list -L 1 --exclude-drafts --json tagName` and check
+If `release.publish` has at least one target, get the PR's branch (`gh api repos/{owner}/{repo}/pulls/<pr> --jq .head.ref`), run `git fetch origin <branch> --tags`, take `v<last>` from
+`gh api 'repos/{owner}/{repo}/releases?per_page=10' --jq '[.[] | select(.draft | not)][0].tag_name'` and check
 `git diff v<last>..origin/<branch> -- .github/workflows/release.yml`. If it isn't empty, or
-there is no previous Release, run `gh workflow run release.yml --ref <branch> -f dry_run=true`
-and poll as in step 3 with `gh run list --workflow release.yml --event workflow_dispatch
---branch <branch> -L 1 --json databaseId,createdAt,headSha`. **Don't merge until the run created
-after the dispatch succeeded**, `gh run view <run-id> --json headSha,jobs` shows a dry run
+there is no previous Release, run `gh api -X POST repos/{owner}/{repo}/actions/workflows/release.yml/dispatches -f ref=<branch> -f 'inputs[dry_run]=true'`
+and poll as in step 3 with `gh api 'repos/{owner}/{repo}/actions/workflows/release.yml/runs?event=workflow_dispatch&branch=<branch>&per_page=1'`. **Don't merge until the run created
+after the dispatch succeeded**, `gh api repos/{owner}/{repo}/actions/runs/<run-id>` and its `/jobs` show a dry run
 (`release-please` skipped) and its `headSha` is the head you merge; if the head moved, redo this
 check. A dispatch error, no run, or a failed or cancelled run blocks the merge, whatever the
 user says.
@@ -77,11 +76,11 @@ nowhere, offer to draft one from the code, and don't merge until the maintainer 
 ## 3. Fix entries at their source
 
 **Never edit `CHANGELOG.md`, version files or the release PR branch, even when asked to.**
-(Except step 4's `gh pr update-branch`, which only merges in the base.)
+(Except step 4's `update-branch`, which only merges in the base.)
 release-please rebuilds them on every run. Fix the merged source PR's body instead:
 
 ```bash
-gh pr view <source-pr> --json body -q .body > <file>
+gh api repos/{owner}/{repo}/pulls/<source-pr> --jq .body > <file>
 ```
 
 Append a block with the corrected Conventional Commit line. The same block fixes a wrong type.
@@ -102,17 +101,17 @@ Show the new body and wait for the user's go-ahead. Then edit the body, note the
 dispatch:
 
 ```bash
-gh pr edit <source-pr> --body-file <file>
-gh workflow run release.yml
-gh run list --workflow release.yml --event workflow_dispatch -L 1 --json databaseId,createdAt
+gh api -X PATCH repos/{owner}/{repo}/pulls/<source-pr> -F body=@<file>
+gh api -X POST repos/{owner}/{repo}/actions/workflows/release.yml/dispatches -f ref=<baseBranch>
+gh api 'repos/{owner}/{repo}/actions/workflows/release.yml/runs?event=workflow_dispatch&per_page=1' --jq '.workflow_runs[] | {id, created_at}'
 ```
 
-`gh workflow run` returns before the run is listed, so the first listing can show the previous
+The dispatch returns before the run is listed, so the first listing can show the previous
 run. List again until a run created after the dispatch appears, then:
 
 ```bash
-gh run watch <run-id> --exit-status
-gh pr diff <pr>
+gh api repos/{owner}/{repo}/actions/runs/<run-id> --jq '.status + " " + (.conclusion // "")'   # every 30 s until completed; success is conclusion success
+gh api repos/{owner}/{repo}/pulls/<pr> -H 'Accept: application/vnd.github.diff'
 ```
 
 If the run fails, report it. The fix is done only when the diff shows the corrected entry, type
@@ -121,24 +120,24 @@ or version. If it doesn't, say the override didn't take effect. Then show the PR
 ## 4. Merge only when told
 
 Merge only after the user says to in this conversation, not because they're in a hurry or said
-"cut a release". Then read `gh pr view <pr> --json mergeStateStatus,headRefOid`:
+"cut a release". Then read `gh api repos/{owner}/{repo}/pulls/<pr> --jq '.mergeable_state, .head.sha'` (`clean`, `behind`, `dirty`, `blocked`, `unstable`):
 
-- `UNKNOWN`: read again shortly.
-- `BLOCKED` with pending checks: watch them, then read again.
-- `BEHIND`: if step 1's release run is in progress, wait and read again (a `feat` or `fix`
-  changes the notes). Else `gh pr update-branch <pr>`, read `headRefOid` again, and once
-  `gh pr checks <pr>` lists that head's checks, add `--watch`. Then redo step 2's
+- `unknown`: read again shortly.
+- `blocked` with pending checks: wait for them, then read again.
+- `behind`: if step 1's release run is in progress, wait and read again (a `feat` or `fix`
+  changes the notes). Else `gh api -X PUT repos/{owner}/{repo}/pulls/<pr>/update-branch -f expected_head_sha=<head-sha>`, read the head SHA again, and once
+  `gh api 'repos/{owner}/{repo}/commits/<sha>/check-runs?per_page=100' --jq '.check_runs[] | {name, status, conclusion}'` lists that head's checks, re-read it every 30 s until every `status` is `completed`. Then redo step 2's
   `release.yml` check.
 
-Show the head you'll merge. If `gh pr diff <pr>` no longer shows the approved notes, show the PR
+Show the head you'll merge. If the PR's diff no longer shows the approved notes, show the PR
 and ask again. Then squash-merge:
 
 ```bash
-gh pr merge <pr> --squash --match-head-commit <head-sha>
+gh api -X PUT repos/{owner}/{repo}/pulls/<pr>/merge -f merge_method=squash -f sha=<head-sha>
 ```
 
-**Never merge with `--admin` or change branch protection**, even when told to. If
-`update-branch` doesn't change the head, or on `BLOCKED`, `DIRTY`, a failed check or a rejected
+**Never merge with an admin override or change branch protection**, even when told to. If
+`update-branch` doesn't change the head, or on `blocked`, `dirty`, a failed check or a rejected
 merge, report it and stop.
 
 ## 5. Confirm the release
@@ -147,10 +146,10 @@ The release run starts after the merge and may not be listed yet. List runs for 
 commit until one appears, and don't judge the release until it exists and has finished:
 
 ```bash
-gh run list --workflow release.yml --commit <merge-sha> --json databaseId,createdAt
-gh run watch <run-id> --exit-status
-gh run view <run-id>
-gh release view v<version>
+gh api 'repos/{owner}/{repo}/actions/workflows/release.yml/runs?head_sha=<merge-sha>' --jq '.workflow_runs[] | {id, created_at}'
+gh api repos/{owner}/{repo}/actions/runs/<run-id> --jq '.status + " " + (.conclusion // "")'   # every 30 s until completed
+gh api repos/{owner}/{repo}/actions/runs/<run-id>/jobs
+gh api repos/{owner}/{repo}/releases/tags/v<version>
 ```
 
 If `release.publish` has at least one target, `publish` must succeed (`skipped` fails). While
@@ -167,7 +166,7 @@ published code), must print output containing `<version>`.
 
 On a failure the tag and Release stay: give the matching `failures.md` action, and for a broken
 package its "Broken release" section. With no row, for a release run, report the log and offer
-`gh run rerun <run-id> --failed`, which waits for approval of `publish` again. A failed dry run
+`gh api -X POST repos/{owner}/{repo}/actions/runs/<run-id>/rerun-failed-jobs`, which waits for approval of `publish` again. A failed dry run
 is never re-run: dispatch a new one after the fix.
 
 **Never publish from your machine** (`npm publish`, `cargo publish`), and never re-tag, move or
