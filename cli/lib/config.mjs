@@ -5,14 +5,13 @@ import { GATES, NEVER_ADVISORY, STAGES } from './gates.mjs';
 import { git, repoRoot } from './git.mjs';
 import { validateDeployables, validPath } from './kinds.mjs';
 import { validatePresets } from './presets.mjs';
+import { KNOWN_STACKS } from './stacks.mjs';
 import { BatonError, deepMerge, isPlainObject } from './util.mjs';
 
 export const CONFIG_DIR = '.baton';
 export const CONFIG_FILE = 'config.json';
 
 export const BUILTIN_PHASES = ['spec', 'plan', 'backlog', 'implement', 'verify', 'review', 'integrate'];
-
-export const KNOWN_STACKS = ['typescript', 'javascript', 'react', 'node', 'rust', 'rust-tokio-postgres', 'postgres', 'api', 'openapi', 'i18n', 'e2e'];
 
 // Registries a release can publish to (release.publish).
 export const PUBLISH_TARGETS = ['npm', 'crates'];
