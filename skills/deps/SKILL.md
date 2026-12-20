@@ -12,9 +12,10 @@ worktree before it passed the vet**, however urgent or user-named.
 ## 1. Identify
 
 Package, manifest, reason; category only: ask which. Manager: nearest same-ecosystem lockfile
-at/above the manifest. `package-lock.json` npm, `pnpm-lock.yaml` pnpm, `yarn.lock` yarn (berry
-with `.yarnrc.yml` or `packageManager: "yarn@2+"`, else classic), `Cargo.lock` cargo. Stop
-(no lookup) on `bun.lock`/`bun.lockb`, two JS lockfiles in one directory, none, cargo
+at/above the manifest. `package-lock.json` npm, `pnpm-lock.yaml` pnpm, `yarn.lock` yarn berry
+(v2+, with `.yarnrc.yml` or `packageManager: "yarn@2+"`), `Cargo.lock` cargo. Stop (no
+lookup) on yarn classic (v1, `yarn.lock` without either; say it isn't supported),
+`bun.lock`/`bun.lockb`, two JS lockfiles in one directory, none, cargo
 `registry =`/source replacement. `<dir>`: lockfile directory. `<S>`/`<V>`: `mktemp -d`
 outputs, **typed literally: tool calls share no variables**. `cp <manifest> <lockfile> <S>`.
 
@@ -45,7 +46,6 @@ audit, `<add> && <audit>`; `rm -rf <V>`. Member: npm `-w <member>`, pnpm `--filt
 | npm | `npm install <pkg>@<v> --package-lock-only --ignore-scripts` | `npm audit --audit-level=high` |
 | pnpm | `pnpm add <pkg>@<v> --lockfile-only --ignore-scripts` | `pnpm audit --audit-level=high` |
 | yarn berry | `yarn add <pkg>@<v> --mode=update-lockfile` | `yarn npm audit --all --recursive --severity high` |
-| yarn classic | `yarn add <pkg>@<v> --ignore-scripts` | `yarn audit`; **block without `N vulnerabilities found`, else `exit & 24` ≠ 0**, any `--level` |
 | cargo | `cargo add <crate>@<v>` | `cargo deny check advisories` with `deny.toml`, else `cargo audit` |
 
 Install scripts (report only): npm `hasInstallScript`, cargo `custom-build` (`cargo
@@ -61,8 +61,7 @@ alternatives. Baseline advisories: report separately, suggest an issue.
 user's explicit OK to that exact change**, even after "just ignore it". Propose an entry
 (reason, drop condition); wait: cargo `deny.toml` `[advisories] ignore`, else
 `.cargo/audit.toml`; pnpm `auditConfig.ignoreGhsas` in `pnpm-workspace.yaml`; berry
-`npmAuditIgnoreAdvisories` in `.yarnrc.yml`, numeric `ID` from `--json`, not the GHSA; npm,
-yarn classic: none.
+`npmAuditIgnoreAdvisories` in `.yarnrc.yml`, numeric `ID` from `--json`, not the GHSA; npm: none.
 
 ## 6. Apply
 
@@ -70,7 +69,7 @@ Passed: in `<dir>`, Add without
 `--package-lock-only`/`--lockfile-only`/`--mode`/`--ignore-scripts` (replacing: remove old),
 then audit (or `baton verify` if it audits). Failed add, audit error/no report, advisory
 the copy didn't show: restore both from `<S>` (not HEAD), then JS frozen install: `npm ci`,
-`pnpm install --frozen-lockfile`, `yarn install --immutable` (classic `--frozen-lockfile`).
+`pnpm install --frozen-lockfile`, `yarn install --immutable`.
 Blocked: `cmp` with `<S>` passes.
 
 ## 7. Report
