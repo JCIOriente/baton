@@ -6,11 +6,11 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileS
 import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { applicableGates } from './lib/catalog.mjs';
 import { CONFIG_DIR, CONFIG_FILE, configPath, DEFAULT_CONFIG, loadConfig } from './lib/config.mjs';
 import { buildContext } from './lib/context.mjs';
 import { lockfileFindings } from './lib/deployables.mjs';
 import { detectStacks, suggestSetup } from './lib/detect.mjs';
-import { applicableGates } from './lib/catalog.mjs';
 import { coverageFindings, normalizeStep, orderFindings, STAGES } from './lib/gates.mjs';
 import {
   addWorktreesLine,
