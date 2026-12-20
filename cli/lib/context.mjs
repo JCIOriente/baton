@@ -34,7 +34,7 @@ export function buildContext({ root, top = root, found, config }, { pluginRoot, 
     return [
       '<baton>',
       "This checkout's branch has no .baton/config.json, but the main checkout has one.",
-      'The branch predates the config: rebase or merge the base branch into it. Do not use baton:init here.',
+      'The branch predates the config: rebase or merge the base branch into it. Do not run `baton init` here.',
       '</baton>',
     ].join('\n');
   }
