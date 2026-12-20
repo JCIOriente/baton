@@ -2,7 +2,7 @@
 
 - Spec: issue #362 (the issue is the spec; its layout is recorded as ADR-0006 by T1)
 - Date: 2026-12-20
-- Status: approved
+- Status: in backlog (#363-#375)
 
 ## Overview
 One task per step of #362, each one PR and behavior-preserving: command names, options, output
@@ -59,7 +59,7 @@ Can start immediately: T1. After T1: T2 and T4 in parallel. After T11: T12 and T
 
 ## Tasks
 
-### T1: Import-graph and terminal-I/O tests, and ADR-0006 for the CLI layout
+### T1: Import-graph and terminal-I/O tests, and ADR-0006 for the CLI layout  (#363)
 - Priority: 1
 - Depends on: none
 - Owns: `cli/test/imports.test.mjs` (new), `docs/adr/0006-cli-module-layout.md` (new)
@@ -87,7 +87,7 @@ Can start immediately: T1. After T1: T2 and T4 in parallel. After T11: T12 and T
 - Notes: zero dependencies; parse specifiers with a regex over `import`/`export` statements
   (multi-line imports included). Keep helpers inside the test file.
 
-### T2: Move KNOWN_STACKS to cli/lib/stacks.mjs
+### T2: Move KNOWN_STACKS to cli/lib/stacks.mjs  (#364)
 - Priority: 2
 - Depends on: T1
 - Owns: `cli/lib/stacks.mjs` (new), `cli/lib/config.mjs`, `cli/lib/presets.mjs`,
@@ -105,7 +105,7 @@ Can start immediately: T1. After T1: T2 and T4 in parallel. After T11: T12 and T
   the move makes it pass
 - Notes: move-only commit (plus the imports), then the test-list change.
 
-### T3: Move reviewer selection and STACK_PATHS to cli/lib/reviewers.mjs
+### T3: Move reviewer selection and STACK_PATHS to cli/lib/reviewers.mjs  (#366)
 - Priority: 2
 - Depends on: T2, T4
 - Owns: `cli/lib/reviewers.mjs` (new), `cli/lib/config.mjs`
@@ -124,7 +124,7 @@ Can start immediately: T1. After T1: T2 and T4 in parallel. After T11: T12 and T
 - Notes: if `config.mjs` itself uses a moved name, it imports it from `reviewers.mjs`; that
   must not create a cycle.
 
-### T4: Split tasks.mjs into tasks, claims, pull-request and release modules
+### T4: Split tasks.mjs into tasks, claims, pull-request and release modules  (#365)
 - Priority: 2
 - Depends on: T1
 - Owns: `cli/lib/tasks.mjs`, `cli/lib/claims.mjs` (new), `cli/lib/pull-request.mjs` (new),
@@ -148,7 +148,7 @@ Can start immediately: T1. After T1: T2 and T4 in parallel. After T11: T12 and T
 - Notes: one move-only commit per new module is easiest to review. Helpers used by two modules
   stay where most callers are and are imported by the other.
 
-### T5: Move the stray helpers, drop re-exports, fix CONTEXT.md
+### T5: Move the stray helpers, drop re-exports, fix CONTEXT.md  (#367)
 - Priority: 2
 - Depends on: T3
 - Owns: `cli/lib/detect.mjs`, `cli/lib/files.mjs` (new), `cli/lib/worktree-clean.mjs`,
@@ -171,7 +171,7 @@ Can start immediately: T1. After T1: T2 and T4 in parallel. After T11: T12 and T
   `detect.test.mjs`, `gates.test.mjs`) re-pointed at the new homes
 - Notes: `grep -rn "export .* from" cli/lib` comes back empty.
 
-### T6: cli/commands/shared.mjs and setup.mjs (init, labels, config, context, hooks)
+### T6: cli/commands/shared.mjs and setup.mjs (init, labels, config, context, hooks)  (#368)
 - Priority: 2
 - Depends on: T5
 - Owns: `cli/commands/shared.mjs` (new), `cli/commands/setup.mjs` (new), `cli/baton.mjs`,
@@ -192,7 +192,7 @@ Can start immediately: T1. After T1: T2 and T4 in parallel. After T11: T12 and T
 - Tests first: `package files include every path the CLI reads at runtime` with the new
   `under('cli/commands/')` line (fails until the folder exists)
 
-### T7: cli/commands/backlog.mjs (list, next, show, create, status-set, unblock)
+### T7: cli/commands/backlog.mjs (list, next, show, create, status-set, unblock)  (#369)
 - Priority: 2
 - Depends on: T6
 - Owns: `cli/commands/backlog.mjs` (new), `cli/baton.mjs`, `cli/commands/shared.mjs`
@@ -206,7 +206,7 @@ Can start immediately: T1. After T1: T2 and T4 in parallel. After T11: T12 and T
   - [ ] the six commands' code is gone from `cli/baton.mjs`; output unchanged (existing tests)
   - [ ] `baton verify` passes
 
-### T8: cli/commands/execution.mjs, with worktree helpers in cli/lib/worktrees.mjs returning data
+### T8: cli/commands/execution.mjs, with worktree helpers in cli/lib/worktrees.mjs returning data  (#370)
 - Priority: 2
 - Depends on: T7
 - Owns: `cli/commands/execution.mjs` (new), `cli/lib/worktrees.mjs` (new), `cli/baton.mjs`,
@@ -230,7 +230,7 @@ Can start immediately: T1. After T1: T2 and T4 in parallel. After T11: T12 and T
 - Notes: first commit moves the helpers as they are (move-only), second changes them to return
   warnings (change-only).
 
-### T9: cli/commands/handoff.mjs
+### T9: cli/commands/handoff.mjs  (#371)
 - Priority: 2
 - Depends on: T8
 - Owns: `cli/commands/handoff.mjs` (new), `cli/baton.mjs`, `cli/commands/shared.mjs`
@@ -241,7 +241,7 @@ Can start immediately: T1. After T1: T2 and T4 in parallel. After T11: T12 and T
 - Acceptance:
   - [ ] `handoff-cli.test.mjs` and `handoff.test.mjs` pass unchanged; `baton verify` passes
 
-### T10: cli/commands/integration.mjs (verify, structure, reviewers, done), with donePreflight()
+### T10: cli/commands/integration.mjs (verify, structure, reviewers, done), with donePreflight()  (#372)
 - Priority: 2
 - Depends on: T9
 - Owns: `cli/commands/integration.mjs` (new), `cli/baton.mjs`, `cli/commands/shared.mjs`,
@@ -272,7 +272,7 @@ Can start immediately: T1. After T1: T2 and T4 in parallel. After T11: T12 and T
   `run_structure_returns_text_and_json` (unit); `run_stage_reports_progress_through_callback` (unit)
 - Notes: move-only commit for the commands first; then one change-only commit per lib module.
 
-### T11: cli/commands/maintenance.mjs (doctor, upstream), doctorFindings() in cli/lib/doctor.mjs; cli/baton.mjs off the allowlist
+### T11: cli/commands/maintenance.mjs (doctor, upstream), doctorFindings() in cli/lib/doctor.mjs; cli/baton.mjs off the allowlist  (#373)
 - Priority: 2
 - Depends on: T10
 - Owns: `cli/commands/maintenance.mjs` (new), `cli/lib/doctor.mjs` (new), `cli/baton.mjs`,
@@ -291,7 +291,7 @@ Can start immediately: T1. After T1: T2 and T4 in parallel. After T11: T12 and T
 - Tests first: `doctor_findings_reports_missing_config` (unit),
   `doctor_findings_reports_tool_not_on_path` (unit), `baton_entry_is_under_200_lines` (unit)
 
-### T12: Split features.test.mjs into per-module tests
+### T12: Split features.test.mjs into per-module tests  (#374)
 - Priority: 3
 - Depends on: T11
 - Owns: `cli/test/features.test.mjs` (deleted), new test files named after the module or
@@ -305,7 +305,7 @@ Can start immediately: T1. After T1: T2 and T4 in parallel. After T11: T12 and T
   - [ ] `baton verify` passes
 - Tests first: none new (move-only); compare `npm test` counts before and after
 
-### T13: Split worktree-cli.test.mjs by subcommand
+### T13: Split worktree-cli.test.mjs by subcommand  (#375)
 - Priority: 3
 - Depends on: T11
 - Owns: `cli/test/worktree-cli.test.mjs` (deleted), new `cli/test/worktree-<subcommand>-cli.test.mjs`
