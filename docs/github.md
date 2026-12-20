@@ -145,8 +145,8 @@ $ GH_DEBUG=api gh api 'repos/{owner}/{repo}/pulls?head={owner}%3Arepo-x&state=op
 
 - **Locally:** `gh auth login`, then `gh api user --jq .login` prints your login.
 - **In CI:** set `GH_TOKEN` (in GitHub Actions, `${{ github.token }}` or a token with the
-  scopes baton needs: issues, pull requests, contents, plus actions for the rerun and
-  dispatch rows). Nothing else to configure.
+  scopes baton needs: issues, pull requests, contents, and actions (read for the run rows,
+  write for rerun and dispatch)). Nothing else to configure.
 - **In Claude Code cloud sessions:** connect GitHub in Claude Code and install the Claude GitHub
   App on the repository. The environment sets `GH_TOKEN` and the session proxy adds credentials,
   so `gh api user --jq .login` answers as the connected account with no `gh auth login`. Don't put
