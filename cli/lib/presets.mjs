@@ -1,6 +1,6 @@
 // Recorded choices (ADR-0004): the `presets`, `tools` and `ci` keys of .baton/config.json, and
 // the session-context lines that show them.
-import { KNOWN_STACKS } from './config.mjs';
+import { KNOWN_STACKS } from './stacks.mjs';
 import { isPlainObject } from './util.mjs';
 
 // The presets baton ships: the stack each one covers and the guide that holds its Preset section.
