@@ -449,7 +449,7 @@ test('npm_builds_without_credentials_and_uploads_the_tarball', () => {
   };
   const install = at(/^ {8}run: npm ci$/m);
   const build = at(/^(?: {8})?run: npm run build --if-present$/m);
-  const pack = at(/^(?: {8})?run: npm pack --pack-destination "\$RUNNER_TEMP\/pack"$/m);
+  const pack = at(/^run: \|\n {10}mkdir -p "\$RUNNER_TEMP\/pack"\n {10}npm pack --pack-destination "\$RUNNER_TEMP\/pack"$/m);
   const upload = at(/uses: actions\/upload-artifact@/);
   assert.ok(install < build && build < pack && pack < upload, 'install, build, pack, then upload');
   assert.match(steps[install], /^if: hashFiles\('package-lock\.json'\) != ''$/m);

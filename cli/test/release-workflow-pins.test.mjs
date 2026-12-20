@@ -1,4 +1,4 @@
-// Runner and Node version pins in the release template and in baton's own workflows.
+// Runner and Node version pins, and the npm pack step, in the release template and in baton's own workflows.
 
 import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
@@ -43,4 +43,11 @@ test('baton ci and drift workflows set up Node 24 or newer before running node',
     const firstNode = steps.findIndex((st) => /^\s*(run: |\s+)[^\n]*\b(node|npm|make)\b/m.test(st) && /run:/.test(st));
     assert.ok(firstNode === -1 || setup < firstNode, `${f} sets up Node before its first node/npm/make step`);
   }
+});
+
+// npm pack does not create its destination: without the mkdir, build-npm fails with ENOENT.
+test('baton release workflow creates the pack destination before npm pack', () => {
+  const own = readFileSync(new URL('../../.github/workflows/release.yml', import.meta.url), 'utf8');
+  const pack = /^ {6}- run: \|\n {10}mkdir -p "\$RUNNER_TEMP\/pack"\n {10}npm pack --pack-destination "\$RUNNER_TEMP\/pack"$/m;
+  assert.match(jobsOf(own)['build-npm'], pack);
 });
