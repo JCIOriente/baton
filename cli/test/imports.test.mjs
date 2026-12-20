@@ -155,9 +155,26 @@ test('cli_import_graph_has_no_unlisted_cycles', () => {
 test('lib_modules_do_no_terminal_io', () => {
   const unlisted = libFilesWithIo(readSources()).filter((file) => !KNOWN_LIB_IO.includes(file));
   assert.deepEqual(unlisted, [], `cli/lib modules mentioning ${TERMINAL_IO.join(', ')} outside KNOWN_LIB_IO`);
-  assert.ok(mentionsTerminalIo("process.stderr.write('x')"));
-  assert.ok(mentionsTerminalIo('process.exitCode = 1'));
+});
+
+test('terminal_io_patterns_are_all_detected_in_lib_files_only', () => {
+  for (const sample of ["process.stdout.write('x')", "process.stderr.write('x')", 'console.log(1)', 'process.exit(1)', 'process.exitCode = 1']) {
+    assert.ok(mentionsTerminalIo(sample), sample);
+  }
   assert.ok(!mentionsTerminalIo('const out = []; out.push(1)'));
+  const sources = new Map([
+    ['cli/lib/loud.mjs', 'console.log(1)'],
+    ['cli/lib/quiet.mjs', 'export const a = 1;'],
+    ['cli/baton.mjs', "process.stdout.write('x')"],
+  ]);
+  assert.deepEqual(libFilesWithIo(sources), ['cli/lib/loud.mjs']);
+});
+
+test('the_walk_finds_the_cli_sources', () => {
+  const sources = readSources();
+  assert.ok(sources.has('cli/baton.mjs'));
+  assert.ok([...sources.keys()].some((file) => file.startsWith('cli/lib/')));
+  assert.ok(![...sources.keys()].some((file) => file.startsWith('cli/test/')));
 });
 
 test('exception_lists_have_no_stale_entries', () => {
