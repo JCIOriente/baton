@@ -4,9 +4,9 @@ import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { doctorFindings } from '../commands/maintenance.mjs';
 import { PLUGIN_ROOT } from '../commands/shared.mjs';
 import { DEFAULT_CONFIG } from '../lib/config.mjs';
+import { doctorFindings } from '../lib/doctor.mjs';
 
 /** A loaded config for an empty directory, as `loadConfig` returns it. */
 function loadedIn(t, { found = false, config = {} } = {}) {
