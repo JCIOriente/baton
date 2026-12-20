@@ -2,52 +2,29 @@
 // baton: deterministic operations for the baton workflow.
 // Skills tell the agent *when* to do something; this CLI does it the same way every time.
 
-import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
-import { basename, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { create, list, next, show, statusSet, unblock } from './commands/backlog.mjs';
 import { claim, release, start, status, worktree } from './commands/execution.mjs';
+import { handoff } from './commands/handoff.mjs';
 import { context, hooks, init, labels, showConfig } from './commands/setup.mjs';
-import { branchWithoutConfig, currentTask, opts, PLUGIN_ROOT, print, requireConfig, runValidation, summarize } from './commands/shared.mjs';
+import { branchWithoutConfig, currentTask, opts, PLUGIN_ROOT, print, requireConfig, runValidation } from './commands/shared.mjs';
 import { applicableGates } from './lib/catalog.mjs';
 import { CONFIG_DIR, CONFIG_FILE, loadConfig } from './lib/config.mjs';
 import { lockfileFindings } from './lib/deployables.mjs';
 import { detectStacks } from './lib/detect.mjs';
 import { coverageFindings, normalizeStep, orderFindings } from './lib/gates.mjs';
-import {
-  aheadBehind,
-  branchDiff,
-  currentBranch,
-  currentTop,
-  GITIGNORE_FORMS,
-  git,
-  hasUncommittedChanges,
-  isInWorktrees,
-  issueFromBranch,
-  listWorktrees,
-  showFile,
-  unpushedCount,
-} from './lib/git.mjs';
+import { branchDiff, currentBranch, currentTop, GITIGNORE_FORMS, git, hasUncommittedChanges, isInWorktrees, listWorktrees, showFile } from './lib/git.mjs';
 import { commitGatesStatus, guardStatus, isDisposableClone, isMainCheckout } from './lib/git-guard.mjs';
-import {
-  groupBySpec,
-  HANDOFF_TEMPLATE_PATH,
-  leaveAloneCandidates,
-  linkPullRequests,
-  normalizeSpecPath,
-  openStatusItems,
-  parseSpecRef,
-  renderHandoff,
-} from './lib/handoff.mjs';
 import { deployablePathFindings } from './lib/kinds.mjs';
 import { factsVsInstalled, installedVersions, loadProvenance, upstreamFindings } from './lib/provenance.mjs';
-import { fromGithub, getProvider } from './lib/providers/github.mjs';
+import { getProvider } from './lib/providers/github.mjs';
 import { prBody, reviewState } from './lib/pull-request.mjs';
 import { changelogGuard, overrideFindings, RELEASE_FILES, releaseEnabledIn, releaseFindings } from './lib/release.mjs';
 import { selectReviewers } from './lib/reviewers.mjs';
 import { runStructure } from './lib/structure.mjs';
 import { BatonError, runShell } from './lib/util.mjs';
 import { formatSummary, stageJson, timeTriggerLine } from './lib/verify.mjs';
-import { worktreeRows } from './lib/worktrees.mjs';
 
 const USAGE = `baton <command> [options]
 
@@ -153,95 +130,6 @@ function reviewers(argv) {
   const lines = rows.map((r) => `${r.name.padEnd(16)} ${r.brief}`);
   if (skipped.length) lines.push(`(skipped, the diff provably doesn't touch their stack: ${skipped.join(', ')}; --all to include)`);
   print(lines.join('\n'));
-}
-
-// --- Execution ------------------------------------------------------------
-
-const GITHUB_LIST_LIMIT = 1000;
-
-/**
- * `handoff`: the next session's prompt (or, with --json, its facts) from one issue list, one PR
- * list and local git state. Reads only: git takes no optional locks, so not even the index changes.
- */
-function handoff(argv) {
-  process.env.GIT_OPTIONAL_LOCKS = '0';
-  const { values } = opts(argv, { spec: { type: 'string' } });
-  const { root, config } = requireConfig();
-  const unitSpec = values.spec === undefined ? null : canonicalSpec(values.spec);
-  const provider = getProvider(config, root);
-  const github = (what, lookup) => fromGithub(lookup, { what, hint: 'Install gh and run `gh auth login`, then retry.' });
-  const { issues, prs } = github('tasks and PRs', () => ({
-    issues: provider.list({ limit: GITHUB_LIST_LIMIT }),
-    prs: provider.listPullRequests({ limit: GITHUB_LIST_LIMIT }),
-  }));
-  const truncated = issues.length >= GITHUB_LIST_LIMIT || prs.length >= GITHUB_LIST_LIMIT;
-  if (truncated) process.stderr.write(`warning: GitHub returned ${GITHUB_LIST_LIMIT} open issues or PRs, the most read; more exist and are left out.\n`);
-
-  const rows = issues.map((t) => ({ ...summarize(t, config.tasks.labels), body: t.body }));
-  const tasks = rows.filter((t) => t.status !== 'triage');
-  const status = (pr) => github('PR status', () => provider.pullRequestStatus(pr));
-  const linked = linkPullRequests(tasks, prs, (branch) => issueFromBranch(config, branch), status);
-  const groups = groupBySpec(linked.tasks, unitSpec).map((g) => ({
-    spec: g.spec,
-    tasks: g.tasks.map((t) => ({ number: t.number, title: t.title, status: t.status, assignees: t.assignees, pr: t.pr })),
-    openStatusItems: g.spec === null ? null : openStatusItems(readSpec(config, g.spec)),
-  }));
-  let unit = null;
-  if (unitSpec !== null) {
-    // groupBySpec puts the unit's group first, even with no tasks.
-    const [group] = groups;
-    const found = group.openStatusItems !== null;
-    if (!found && !group.tasks.length)
-      throw new BatonError(`No spec ${unitSpec} on ${config.git.remote}/${config.git.baseBranch} or in the working tree, and no open task names it`);
-    unit = { spec: unitSpec, found };
-  }
-  const worktrees = worktreeRows(root, config).map((w) => ({ ...w, unpushed: w.stale || w.branch === null ? null : unpushedCount(w.path) }));
-  const sync = aheadBehind(root, config.git.remote, config.git.baseBranch);
-  const facts = {
-    schemaVersion: 1,
-    unit,
-    groups,
-    prsWithoutTask: linked.prsWithoutTask,
-    worktrees,
-    base: { branch: config.git.baseBranch, remote: config.git.remote, ahead: sync?.ahead ?? null, behind: sync?.behind ?? null, tracking: sync !== null },
-    leaveAloneCandidates: null,
-    triageCount: rows.length - tasks.length,
-    truncated,
-  };
-  facts.leaveAloneCandidates = leaveAloneCandidates(facts);
-  if (values.json) return print(facts);
-  print(renderHandoff(readFileSync(HANDOFF_TEMPLATE_PATH, 'utf8'), facts, config.project ?? basename(root)));
-}
-
-/**
- * A repo-relative spec's text from `<remote>/<baseBranch>`, else from the current checkout; null
- * when neither has it. Paths come from issue bodies, so one that leaves the checkout is not read.
- */
-function readSpec(config, path) {
-  const top = currentTop();
-  const fromBase = showFile(top, `${config.git.remote}/${config.git.baseBranch}`, path);
-  if (fromBase !== null) return fromBase;
-  const file = resolve(top, path);
-  return file.startsWith(top + sep) && statSync(file, { throwIfNoEntry: false })?.isFile() ? readFileSync(file, 'utf8') : null;
-}
-
-/**
- * `--spec` as the repo-relative path task bodies use, so any spelling of the same file finds its
- * tasks: resolved against the checkout (with the disk's own case when the file is there), POSIX
- * separators. Throws for a path outside the checkout or not in the `Spec:` line's form.
- */
-function canonicalSpec(value) {
-  const spec = normalizeSpecPath(value);
-  if (!spec) throw new BatonError('--spec needs a path');
-  const top = realpathSync.native(currentTop());
-  const file = resolve(top, spec);
-  const onDisk = existsSync(file) ? realpathSync.native(file) : file;
-  const rel = relative(top, onDisk);
-  if (!rel || rel === '..' || rel.startsWith(`..${sep}`) || isAbsolute(rel)) throw new BatonError(`--spec ${value} is outside this checkout`);
-  const path = rel.split(sep).join(posix.sep);
-  if (parseSpecRef(`Spec: ${path}`) !== path)
-    throw new BatonError(`--spec ${value} is not a spec path`, { hint: 'Name a .md file, e.g. docs/specs/<name>.md.' });
-  return path;
 }
 
 // --- Integration ----------------------------------------------------------
