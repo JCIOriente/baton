@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { formatSummary, runStage, stageJson, timeTriggerLine } from '../lib/verify.mjs';
+import { formatSummary, runSetup, runStage, stageJson, timeTriggerLine } from '../lib/verify.mjs';
 
 const deployables = [{ path: '.' }, { path: 'web' }, { path: 'api' }];
 const steps = [
@@ -11,7 +11,8 @@ const steps = [
   { name: 'webstep', run: 'true', cwd: 'web', gates: ['tests'] },
   { name: 'multi', run: 'true', deployables: ['.', 'api'], gates: ['types'] },
 ];
-const opts = { stage: 'local', label: 'verify', deployables };
+const quiet = { onLine: () => {}, stdout: 'ignore' };
+const opts = { stage: 'local', label: 'verify', deployables, ...quiet };
 const run = (extra, list = steps, deps = deployables) => runStage(list, process.cwd(), { ...opts, deployables: deps, ...extra });
 const names = (res) => res.results.map((r) => r.name);
 // `web` has no cwd on disk in this repo, so those steps fail; selection is what is asserted.
@@ -118,7 +119,7 @@ test('runStage starts the clock before its first step runs', (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'baton-clock-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const now = () => (existsSync(join(dir, 'marker')) ? 60000 : 0);
-  const res = runStage([{ name: 'mark', run: 'touch marker' }], dir, { stage: 'local', label: 'verify', now });
+  const res = runStage([{ name: 'mark', run: 'touch marker' }], dir, { stage: 'local', label: 'verify', now, ...quiet });
   assert.equal(res.elapsedMs, 60000);
 });
 
@@ -126,4 +127,22 @@ test('runStage treats a truthy repo as the repo slice', () => {
   const res = run({ repo: 1 }, [steps[0]]);
   assert.equal(res.narrowed, true);
   assert.equal(res.repo, true);
+});
+
+test('run_stage_reports_progress_through_callback', () => {
+  const lines = [];
+  const list = [
+    { name: 'ok', run: 'true' },
+    { name: 'lost', run: 'true', cwd: 'nowhere' },
+  ];
+  const res = runStage(list, process.cwd(), { stage: 'local', label: 'verify', onLine: (t) => lines.push(t), stdout: 'ignore' });
+  assert.deepEqual(lines, ['\n▶ [verify] ok: true\n', '✔ ok\n', '\n▶ [verify] lost: true\n', '✖ lost failed (cwd nowhere not found)\n']);
+  assert.equal(res.results[1].status, 'failed');
+});
+
+test('runSetup reports its steps through the callback', () => {
+  const lines = [];
+  const res = runSetup([{ run: 'exit 2' }, { run: 'true' }], process.cwd(), { onLine: (t) => lines.push(t), stdout: 'ignore' });
+  assert.equal(res.ok, false);
+  assert.deepEqual(lines, ['\n▶ [setup] exit 2: exit 2\n', '✖ exit 2 failed (exit 2)\n']);
 });

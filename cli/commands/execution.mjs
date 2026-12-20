@@ -5,7 +5,7 @@ import { BatonError, slugify } from '../lib/util.mjs';
 import { runSetup } from '../lib/verify.mjs';
 import { isStale } from '../lib/worktree-clean.mjs';
 import { cleanWorktrees, createWorktree, removeWorktree, worktreeRows } from '../lib/worktrees.mjs';
-import { issueArg, opts, print, requireConfig, runValidation } from './shared.mjs';
+import { issueArg, opts, print, requireConfig, runValidation, STEP_REPORT } from './shared.mjs';
 
 /** createWorktree, with its warnings written to stderr: also when it throws, before the error line. */
 function createWorktreeWarning(root, config, branch) {
@@ -60,7 +60,7 @@ export function start(argv) {
   const path =
     existing && !isStale(existing) ? existing.path : createWorktreeWarning(root, config, existing?.branch ?? branchName(config, n, res.task.title)).path;
 
-  const setup = runSetup(config.setup, path);
+  const setup = runSetup(config.setup, path, STEP_REPORT);
   if (!setup.ok) {
     throw new BatonError(`Setup failed in ${path}`, {
       hint: 'Fix the setup step (see output above), then rerun `baton start`. The claim and worktree are kept.',
@@ -112,7 +112,7 @@ export function worktree(argv) {
       });
     }
     const { path, created } = createWorktreeWarning(root, config, branch);
-    if (values.setup && !runSetup(config.setup, path).ok) {
+    if (values.setup && !runSetup(config.setup, path, STEP_REPORT).ok) {
       throw new BatonError(`Setup failed in ${path}`, { hint: 'Fix the setup step (see output above), then rerun with --setup. The worktree is kept.' });
     }
     if (values.json) return print({ path, branch, created });

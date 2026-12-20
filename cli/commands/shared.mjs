@@ -72,8 +72,20 @@ export function summarize(t, labelsCfg) {
   };
 }
 
+/** Where step progress and step output go: stderr, so `--json` output on stdout stays parseable. */
+export const STEP_REPORT = { onLine: (text) => process.stderr.write(text), stdout: process.stderr.fd };
+
 /** Run the validate steps of `stage` (see runStage); `only` narrows the run. */
 export function runValidation(config, top, { stage = 'local', only, label = 'verify', deployable, repo } = {}) {
   if (!STAGES.includes(stage)) throw new BatonError(`unknown stage '${stage}'`, { hint: `Use one of: ${STAGES.join(', ')}.` });
-  return runStage(config.validate, top, { stage, only, label, skip: config.gates?.skip, deployable, repo, deployables: config.deployables ?? [] });
+  return runStage(config.validate, top, {
+    stage,
+    only,
+    label,
+    skip: config.gates?.skip,
+    deployable,
+    repo,
+    deployables: config.deployables ?? [],
+    ...STEP_REPORT,
+  });
 }
