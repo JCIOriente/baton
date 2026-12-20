@@ -125,7 +125,7 @@ picks under the same `ts-` keys, and skips the rows for gates it doesn't run.
 |---|---|---|---|---|
 | install | `package-manager` | pnpm, frozen install | npm, yarn berry (v2+), bun. Yarn classic (v1) isn't supported | `pnpm install --frozen-lockfile`, `npm ci`, `yarn install --immutable`, `bun install --frozen-lockfile` |
 | format | `ts-format` | Prettier | Biome | `prettier --check .`, Biome `biome format` |
-| lint | `ts-lint` | ESLint with typescript-eslint type-aware rules, plus `noUnusedLocals` and `noUnusedParameters` in tsconfig. React adds `eslint-plugin-react-hooks` and `eslint-plugin-jsx-a11y` | Biome, with the companions below | `eslint . --max-warnings 0`, Biome `biome lint`, or `biome ci` for one step covering format and lint |
+| lint | `ts-lint` | ESLint with typescript-eslint type-aware rules, plus `noUnusedLocals` and `noUnusedParameters` in tsconfig. React adds `eslint-plugin-react-hooks` and `eslint-plugin-jsx-a11y` | Biome, with the companions below. `biome lint` and `biome ci` pass on warnings, so the repo sets the rules the guides require to `error` in `biome.json`, as `--max-warnings 0` does for ESLint | `eslint . --max-warnings 0`, Biome `biome lint`, or `biome ci` for one step covering format and lint |
 | structure | `ts-structure` | `baton structure`, plus `import/no-restricted-paths` with the fixture recipe (Layout) | Biome `noRestrictedImports` overrides | `baton structure` |
 | types | `ts-types` | `tsc --noEmit` | none | `tsc --noEmit` |
 | dead-code, unused-deps | `ts-dead-code` | knip, files and exports | none | `knip` |
@@ -166,6 +166,13 @@ suggested; with only `dead-code` suggested, the step covers that gate alone.
 The rules the TypeScript and React guides require, checked against Biome's rule docs
 (biomejs.dev) on 2026-11-30. A nursery rule is experimental and off until enabled: keep its
 companion until Biome marks it stable.
+
+`biome lint` and `biome ci` exit 0 on warning-severity diagnostics, so set each rule the
+guides require to `"error"` in `biome.json`, for example
+`{"linter": {"rules": {"suspicious": {"noExplicitAny": "error"}}}}`. A rule left at its default
+severity, or set to `"warn"`, passes the gate. The exit-code behavior and the `biome.json` shape
+come from the existing guide and issue #271, not rechecked against biomejs.dev on 2026-12-20
+(the host was blocked).
 
 | Rule | ESLint (default) | Biome | Beside Biome |
 |---|---|---|---|
