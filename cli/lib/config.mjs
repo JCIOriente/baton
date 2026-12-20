@@ -1,7 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { GATES, NEVER_ADVISORY } from './catalog.mjs';
 import { REPO_LEVEL_GATES } from './deployables.mjs';
-import { GATES, NEVER_ADVISORY, STAGES } from './gates.mjs';
+import { STAGES } from './gates.mjs';
 import { git, repoRoot } from './git.mjs';
 import { validateDeployables, validPath } from './kinds.mjs';
 import { validatePresets } from './presets.mjs';

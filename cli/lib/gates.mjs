@@ -3,9 +3,6 @@ import { stepCoverage } from './deployables.mjs';
 import { detectStacks } from './detect.mjs';
 import { suggestFor, wantedFromRows } from './suggest.mjs';
 
-export { applicableGates, GATES, NEVER_ADVISORY, STATIC_GATES } from './catalog.mjs';
-export { suggestValidate, YARN_CLASSIC_NOTE } from './suggest.mjs';
-
 export const STAGES = Object.freeze(['commit', 'local', 'ci']);
 export const DEFAULT_STAGES = Object.freeze(['local', 'ci']);
 

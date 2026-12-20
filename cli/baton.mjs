@@ -10,7 +10,8 @@ import { CONFIG_DIR, CONFIG_FILE, configPath, DEFAULT_CONFIG, loadConfig } from 
 import { buildContext } from './lib/context.mjs';
 import { lockfileFindings } from './lib/deployables.mjs';
 import { detectStacks, suggestSetup } from './lib/detect.mjs';
-import { applicableGates, coverageFindings, normalizeStep, orderFindings, STAGES, suggestValidate, YARN_CLASSIC_NOTE } from './lib/gates.mjs';
+import { applicableGates } from './lib/catalog.mjs';
+import { coverageFindings, normalizeStep, orderFindings, STAGES } from './lib/gates.mjs';
 import {
   addWorktreesLine,
   aheadBehind,
@@ -50,6 +51,7 @@ import { prBody, reviewState } from './lib/pull-request.mjs';
 import { changelogGuard, overrideFindings, RELEASE_FILES, releaseEnabledIn, releaseFindings } from './lib/release.mjs';
 import { selectReviewers } from './lib/reviewers.mjs';
 import { runStructure } from './lib/structure.mjs';
+import { suggestValidate, YARN_CLASSIC_NOTE } from './lib/suggest.mjs';
 import { labelNames, parseDependencies, rankClaimable, statusOf, unblockable } from './lib/tasks.mjs';
 import { BatonError, deepMerge, oneLine, print, runShell, slugify } from './lib/util.mjs';
 import { formatSummary, runSetup, runStage, stageJson, timeTriggerLine } from './lib/verify.mjs';

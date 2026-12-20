@@ -168,8 +168,6 @@ export function detectBaseBranch(root) {
   return local.code === 0 ? local.stdout : 'main';
 }
 
-export { join };
-
 const FETCH_TIMEOUT_MS = 60_000;
 
 /**
