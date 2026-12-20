@@ -743,19 +743,18 @@ function handoff(argv) {
   const { root, config } = requireConfig();
   const unitSpec = values.spec === undefined ? null : canonicalSpec(values.spec);
   const provider = getProvider(config, root);
-  const { issues, prs } = fromGithub(
-    () => ({ issues: provider.list({ limit: GITHUB_LIST_LIMIT }), prs: provider.listPullRequests({ limit: GITHUB_LIST_LIMIT }) }),
-    {
-      what: 'tasks and PRs',
-      hint: 'Install gh and run `gh auth login`, then retry.',
-    },
-  );
+  const github = (what, lookup) => fromGithub(lookup, { what, hint: 'Install gh and run `gh auth login`, then retry.' });
+  const { issues, prs } = github('tasks and PRs', () => ({
+    issues: provider.list({ limit: GITHUB_LIST_LIMIT }),
+    prs: provider.listPullRequests({ limit: GITHUB_LIST_LIMIT }),
+  }));
   const truncated = issues.length >= GITHUB_LIST_LIMIT || prs.length >= GITHUB_LIST_LIMIT;
   if (truncated) process.stderr.write(`warning: GitHub returned ${GITHUB_LIST_LIMIT} open issues or PRs, the most read; more exist and are left out.\n`);
 
   const rows = issues.map((t) => ({ ...summarize(t, config.tasks.labels), body: t.body }));
   const tasks = rows.filter((t) => t.status !== 'triage');
-  const linked = linkPullRequests(tasks, prs, (branch) => issueFromBranch(config, branch));
+  const status = (pr) => github('PR status', () => provider.pullRequestStatus(pr));
+  const linked = linkPullRequests(tasks, prs, (branch) => issueFromBranch(config, branch), status);
   const groups = groupBySpec(linked.tasks, unitSpec).map((g) => ({
     spec: g.spec,
     tasks: g.tasks.map((t) => ({ number: t.number, title: t.title, status: t.status, assignees: t.assignees, pr: t.pr })),

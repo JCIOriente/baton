@@ -100,14 +100,15 @@ export function summarizeChecks(rollup) {
  * issue is not an open task (closed, triage, or no issue in the branch), and a second PR for the
  * same task, goes to `prsWithoutTask`; `release` marks the release PR.
  */
-export function linkPullRequests(tasks, prs, issueOf) {
+export function linkPullRequests(tasks, prs, issueOf, statusOf = () => ({})) {
   const openTasks = new Set(tasks.filter((t) => t.status !== 'triage' && t.status !== 'done').map((t) => t.number));
   const linked = new Map();
   const prsWithoutTask = [];
   for (const pr of prs) {
     const issue = issueOf(pr.headRefName);
     if (openTasks.has(issue) && !linked.has(issue)) {
-      linked.set(issue, { number: pr.number, draft: pr.isDraft, reviewDecision: pr.reviewDecision, checks: summarizeChecks(pr.statusCheckRollup) });
+      const { reviewDecision, statusCheckRollup } = { ...pr, ...statusOf(pr) };
+      linked.set(issue, { number: pr.number, draft: pr.isDraft, reviewDecision, checks: summarizeChecks(statusCheckRollup) });
       continue;
     }
     prsWithoutTask.push({ number: pr.number, title: pr.title, branch: pr.headRefName, release: labelNames(pr.labels).includes(RELEASE_LABEL) });
