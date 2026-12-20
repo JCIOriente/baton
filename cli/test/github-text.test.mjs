@@ -17,16 +17,28 @@ const walk = (dir, keep) => {
 };
 
 const files = [...walk(join(root, 'skills'), (p) => p.endsWith('.md')), ...walk(join(root, 'templates'), () => true)];
-const PORCELAIN = /\bgh\s+(?!api\b|auth\s+login\b)[a-z][a-z-]*/g;
+// `gh`, optional global flags (-R/--repo), then a subcommand other than `api` and `auth login`;
+// or `gh api graphql`. \s spans newlines, so a command split over two lines is caught.
+const PORCELAIN = /\bgh(?:\s+(?:-R|--repo)(?:=|\s+)\S+)*\s+(?:api\s+graphql\b|(?!api\b|auth\s+login\b)[a-z][a-z-]*)/;
+
+const SELF_CHECK = () => {
+  for (const text of ['gh pr view 1', 'gh auth status', 'gh -R o/r pr list', 'gh --repo o/r issue list', 'gh\n  pr create', 'gh api graphql -f query=x']) {
+    assert.ok(PORCELAIN.test(text), `should match: ${JSON.stringify(text)}`);
+  }
+  for (const text of ['gh api user', 'gh auth login', 'gh api repos/{owner}/{repo}/pulls', 'with `gh`, you']) {
+    assert.ok(!PORCELAIN.test(text), `should not match: ${JSON.stringify(text)}`);
+  }
+};
 
 test('shipped_text_has_no_gh_porcelain', () => {
+  SELF_CHECK();
   const hits = [];
   for (const file of files) {
-    readFileSync(file, 'utf8')
-      .split('\n')
-      .forEach((line, i) => {
-        for (const m of line.matchAll(PORCELAIN)) hits.push(`${relative(root, file)}:${i + 1}: ${m[0]}`);
-      });
+    const text = readFileSync(file, 'utf8');
+    for (const m of text.matchAll(new RegExp(PORCELAIN.source, 'g'))) {
+      const line = text.slice(0, m.index).split('\n').length;
+      hits.push(`${relative(root, file)}:${line}: ${m[0].replace(/\s+/g, ' ')}`);
+    }
   }
   assert.deepEqual(hits, [], `gh porcelain in shipped text:\n${hits.join('\n')}`);
 });
