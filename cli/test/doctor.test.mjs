@@ -14,7 +14,11 @@ function loadedIn(t, { found = false, config = {} } = {}) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'baton-doctor-')));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   // The guard checks of a found config run git in the checkout, so it must be a real repo.
-  if (found) spawnSync('git', ['init', '-q', '-b', 'main'], { cwd: dir, env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } });
+  if (found) {
+    const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' };
+    const res = spawnSync('git', ['init', '-q', '-b', 'main'], { cwd: dir, env, encoding: 'utf8' });
+    assert.equal(res.status, 0, res.stderr);
+  }
   return { root: dir, top: dir, path: join(dir, '.baton/config.json'), found, config: { ...DEFAULT_CONFIG, ...config } };
 }
 
