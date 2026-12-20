@@ -349,3 +349,18 @@ test('provider_status_pages_commit_statuses', () => {
   assert.ok(calls.includes(`GET ${R}/commits/abc/status?per_page=100&page=2`), calls.join('\n'));
   assert.equal(calls.filter((c) => c.includes('/status')).length, 2, 'stops once total_count is reached');
 });
+
+test('provider_status_pages_ignore_a_page_sized_total_count', () => {
+  const ctx = (state) => ({ state, context: 'ci' });
+  const { p, calls } = provider({
+    answer: (_m, path) => {
+      if (path.includes('/reviews')) return ok([]);
+      if (path.includes('check-runs')) return ok({ total_count: 0, check_runs: [] });
+      // The combined status may report the size of the current page as its total.
+      return ok({ total_count: path.endsWith('&page=1') ? 100 : 1, statuses: path.endsWith('&page=1') ? Array(100).fill(ctx('success')) : [ctx('failure')] });
+    },
+  });
+  const { statusCheckRollup } = p.pullRequestStatus({ number: 4, headRefOid: 'abc' });
+  assert.equal(summarizeChecks(statusCheckRollup), 'failing');
+  assert.ok(calls.includes(`GET ${R}/commits/abc/status?per_page=100&page=2`), calls.join('\n'));
+});

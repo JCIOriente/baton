@@ -44,8 +44,8 @@ export class GithubProvider {
     return res.stdout ? JSON.parse(res.stdout) : null;
   }
 
-  /** Items of a list endpoint (or of `key` in its body), page by page, until `limit` kept items a short page or `total_count` reached. `keep` filters each item. */
-  paged(path, { limit = Infinity, keep = () => true, key } = {}) {
+  /** Items of a list endpoint (or of `key` in its body), page by page, until `limit` kept items, a short page or (with `trustTotal`) `total_count` reached. `keep` filters each item. */
+  paged(path, { limit = Infinity, keep = () => true, key, trustTotal = true } = {}) {
     const out = [];
     let seen = 0;
     for (let page = 1; out.length < limit; page++) {
@@ -53,7 +53,7 @@ export class GithubProvider {
       const items = (key ? body?.[key] : body) ?? [];
       out.push(...items.filter(keep));
       seen += items.length;
-      if (items.length < PAGE || seen >= (body?.total_count ?? Infinity)) break;
+      if (items.length < PAGE || (trustTotal && seen >= (body?.total_count ?? Infinity))) break;
     }
     return out.slice(0, limit);
   }
@@ -224,7 +224,7 @@ export class GithubProvider {
     else if (pr.reviewRequested) reviewDecision = 'REVIEW_REQUIRED';
 
     const runs = this.paged(`${this.repo}/commits/${pr.headRefOid}/check-runs`, { key: 'check_runs' });
-    const contexts = this.paged(`${this.repo}/commits/${pr.headRefOid}/status`, { key: 'statuses' });
+    const contexts = this.paged(`${this.repo}/commits/${pr.headRefOid}/status`, { key: 'statuses', trustTotal: false });
     return {
       reviewDecision,
       statusCheckRollup: [
