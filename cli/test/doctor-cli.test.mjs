@@ -1,43 +1,9 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { classify, questions } from '../../hooks/fact-gate.mjs';
-import { DEFAULT_CONFIG, PUBLISH_TARGETS } from '../lib/config.mjs';
-import { detectStacks, suggestSetup } from '../lib/detect.mjs';
-import { PUBLISH_STEP_NAMES, releaseFindings } from '../lib/release.mjs';
-import { unblockable } from '../lib/tasks.mjs';
-import { deepMerge } from '../lib/util.mjs';
+import { gatesRepo } from './helpers/gates-repo.mjs';
 
-// A git repo whose .baton/config.json is `config`, for black-box doctor and hooks runs. Git and
-// the CLI are isolated from the user's git config, and CI is unset so the hook checks run.
-async function gatesRepo(t, config, files = {}) {
-  const { spawnSync } = await import('node:child_process');
-  const { realpathSync, rmSync } = await import('node:fs');
-  const cli = new URL('../baton.mjs', import.meta.url).pathname;
-  const root = realpathSync(mkdtempSync(join(tmpdir(), 'baton-gates-')));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const env = { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1', GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t' };
-  Object.assign(env, { GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' });
-  delete env.CI;
-  delete env.CLAUDE_CODE_REMOTE;
-  const git = (...args) => spawnSync('git', args, { cwd: root, env, encoding: 'utf8' });
-  git('init', '-q', '-b', 'main');
-  mkdirSync(join(root, '.baton'));
-  writeFileSync(join(root, '.baton/config.json'), JSON.stringify(config));
-  // A committed .gitignore that ignores .worktrees/, so doctor has nothing to say about it.
-  for (const [path, text] of Object.entries({ '.gitignore': '/.worktrees/\n', ...files })) writeFileSync(join(root, path), text);
-  git('add', '-A');
-  git('commit', '-qm', 'init');
-  const baton = (...args) => spawnSync(process.execPath, [cli, ...args], { cwd: root, env, encoding: 'utf8' });
-  const doctor = () => {
-    const res = baton('doctor', '--json');
-    assert.ok(res.stdout.trim(), res.stderr);
-    return { status: res.status, findings: JSON.parse(res.stdout) };
-  };
-  return { root, git, baton, doctor };
-}
 const kindMessages = (findings, kind) => findings.filter((f) => f.kind === kind).map((f) => f.message);
 const DEV_PACKAGE = { 'package.json': JSON.stringify({ devDependencies: { knip: '5' } }) };
 
@@ -174,22 +140,4 @@ test('doctor reports a leftover worktreeRoot', async (t) => {
   }
   const { doctor } = await gatesRepo(t, {});
   assert.ok(!kindMessages(doctor().findings, 'config').includes(leftover));
-});
-
-test('hooks install names both scripts in its instructions', async (t) => {
-  const stubbed = await gatesRepo(t, {});
-  const res = stubbed.baton('hooks', 'install');
-  assert.equal(res.status, 0, res.stderr);
-  const gatesScript = join(stubbed.root, '.git/baton/commit-gates.sh');
-  const guardScript = join(stubbed.root, '.git/baton/worktree-guard.sh');
-  const removal = res.stdout.split('\n').find((l) => l.startsWith('To remove'));
-  assert.ok(removal.includes(guardScript) && removal.includes(gatesScript), res.stdout);
-
-  const managed = await gatesRepo(t, {}, { 'lefthook.yml': 'pre-commit:\n' });
-  const out = managed.baton('hooks', 'install').stdout;
-  assert.match(out, /Add these lines to that pre-commit hook or hook manager:/);
-  const hint = out.split('\n').find((l) => l.startsWith('To remove'));
-  assert.ok(hint.includes(join(managed.root, '.git/baton/worktree-guard.sh')), out);
-  assert.ok(hint.includes(join(managed.root, '.git/baton/commit-gates.sh')), out);
-  assert.match(hint, /those lines/);
 });
