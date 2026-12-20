@@ -1,6 +1,6 @@
 ---
 name: spec
-description: Use before building a new feature, module or behavior change in a baton repo, when an idea or request is still ambiguous, or when the user asks to "design", "spec" or "think through" something.
+description: Use before building a new feature, module or behavior change in a baton repo, when an idea or request is still ambiguous, when the user asks to adopt baton's gates or close `baton doctor`'s gate gaps, or when the user asks to "design", "spec" or "think through" something.
 argument-hint: "[topic]"
 ---
 
@@ -56,11 +56,24 @@ never as something they agreed to.
      `presets` entry covers it);
    - the work needs a preset stack (`react`, `node` as a service, `rust`) that isn't in
      `stacks`;
+   - the session context prints
+     `No recorded kind (detected <kind>: <evidence>): baton:spec and baton:init record it with the decision brief (templates/decision-brief.md).`
+     Only the kind runs then: step 1's kind question, then step 6's `deployables` record, unless
+     another trigger also holds;
+   - the session context prints
+     `Package directories outside every recorded deployable: <dirs>. baton:spec records them with the decision brief (templates/decision-brief.md).`
+     Only the kind runs then, as for `No recorded kind`;
    - the user asks to change a recorded choice.
 
    Its picks are a pick like the approaches (Order): nothing is recorded before them. After
    them, record in this spec's worktree (step 6) the ADR, the `presets`, `tools` and `ci`
-   entries and, for a stack that wasn't enabled, the `stacks` entry.
+   entries, the `deployables` entry and, for a stack that wasn't enabled, the `stacks` entry.
+   After a kind-only run, record only the `deployables` entry.
+   **Adoption:** when the user asks to adopt baton's gates or to close `baton doctor`'s gate
+   gaps, read `${CLAUDE_PLUGIN_ROOT}/templates/adoption.md` and write the adoption spec from it.
+   Its inventory and first runs are this step's reading; the user's pick for each failing gate
+   is the pick (Order). Send its picks message even when a first run can't happen here: that
+   gate is `not run`, with the same options and the template's `not run` skip reason.
 2. **Check the scope first.** If the request spans several independent subsystems, say so
    before asking detail questions. Propose a split into sub-projects, each with its own
    spec -> plan -> implementation cycle and a build order. Then spec only the first one.
@@ -104,7 +117,7 @@ never as something they agreed to.
    message. **A default you chose is the author's call, never something the user agreed to.**
    Commit the spec, ADRs and glossary in that worktree and ask the user to review the file and
    your calls. Iterate there until they approve, then push the branch and open the PR with
-   `gh pr create`.
+   `gh api repos/{owner}/{repo}/pulls -f head=<branch> -f base=<base> -f title=<title> -F body=@<file>`.
 10. **Hand off** to `baton:plan`.
 
 ## Red flags

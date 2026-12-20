@@ -30,8 +30,8 @@ A task is like a baton: exactly one holder at a time, handed off explicitly.
 - **Nothing is learned privately.** `baton:retro` turns review and verification evidence into
   conventions and ADRs through reviewed PRs.
 
-The plugin has no unrelated skills and no connectors. Stack guides and reviewers load only in
-repos that enable them.
+The plugin has no unrelated skills and no connectors. Stack guides, kind profiles and
+reviewers load only in repos that enable them.
 
 ## Install
 
@@ -43,7 +43,8 @@ claude plugin install baton@jcioriente
 Pin a release for a project by installing from a tag (see the
 [CHANGELOG](https://github.com/JCIOriente/baton/blob/main/CHANGELOG.md)).
 
-Requirements: Node >= 22, `git`, and `gh` (authenticated) for backlog commands. The suggested
+Requirements: Node >= 22, `git`, and `gh` (authenticated; see [GitHub access](docs/github.md)) for backlog commands. JS repos use npm, pnpm, yarn berry (v2+) or bun;
+yarn classic (v1) isn't supported. The suggested
 `secrets` validation step uses [gitleaks](https://github.com/gitleaks/gitleaks).
 
 ## Quick start

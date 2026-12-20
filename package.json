@@ -12,6 +12,7 @@
     "templates",
     "reviewers",
     "stacks",
+    "kinds",
     "hooks",
     "provenance.json"
   ],

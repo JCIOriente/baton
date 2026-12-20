@@ -1,6 +1,7 @@
 {
   "project": "baton",
   "stacks": ["javascript", "node"],
+  "deployables": [{ "path": ".", "kind": "cli" }],
   "presets": {
     "cli": { "stacks": ["javascript", "node"], "choices": { "runtime": "node" }, "adr": "docs/specs/2026-11-16-gates-core.md" }
   },
@@ -24,6 +25,7 @@
     "mergeStrategy": "squash"
   },
   "setup": [
+    { "name": "gitleaks", "run": "scripts/install-gitleaks.sh" },
     {
       "name": "install",
       "run": "npm ci"
@@ -41,16 +43,17 @@
   ],
   "gates": {
     "skip": {
+      "dead-code": "adoption pending: knip would be a new dependency, the owner's call (#283)",
       "unused-deps": "one devDependency (Biome), used by the lint step"
     }
   },
   "structure": {
     "allowlist": {
-      "cli/baton.mjs": 1111,
-      "cli/test/features.test.mjs": 913,
+      "cli/baton.mjs": 1026,
+      "cli/test/features.test.mjs": 898,
       "cli/test/git-guard.test.mjs": 742,
       "cli/test/release-templates.test.mjs": 718,
-      "cli/test/worktree-cli.test.mjs": 1088
+      "cli/test/worktree-cli.test.mjs": 1066
     }
   },
   "workflow": {

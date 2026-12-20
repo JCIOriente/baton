@@ -2,7 +2,7 @@
 
 - Spec: [docs/specs/2026-11-30-gate-policy.md](../specs/2026-11-30-gate-policy.md)
 - Date: 2026-11-30
-- Status: in backlog (#252-#259)
+- Status: in backlog (#252-#259), amended 2026-12-02 (yarn berry only)
 
 ## Overview
 The plan has eight tasks: four CLI tasks and four docs tasks.
@@ -12,8 +12,9 @@ CLI tasks:
   catalog with each gate's "Catches" text, plus `NEVER_ADVISORY` and `applicableGates`.
   `config.mjs` refuses an advisory step on a never-advisory gate. It is the foundation the
   suggestion code reads, so it goes first.
-- **T2, yarn flavor.** `detectStacks` and `suggestSetup` tell berry from classic. It touches only
-  `detect.mjs` and a new test file, so it starts at once.
+- **T2, yarn flavor.** `detectStacks` tells berry from classic (v1), and `suggestSetup` gives
+  classic no install step: baton supports yarn berry only. It touches only `detect.mjs` and a new
+  test file, so it starts at once.
 - **T3, the suggestion module.** `cli/lib/suggest.mjs` (new) builds steps and notes from the
   catalog, `tools`, `ci`, `git` and `release`. It is pure, tested on its own, and not wired yet.
   It waits for T1 (catalog) and T2 (yarn flavor, since it reads `detect.mjs`).
@@ -43,6 +44,10 @@ The spec and the `CONTEXT.md` terms merge with this plan's PR (#251), before any
 spec's Implementation status is ticked by the controller in one `docs(spec)` PR after the last
 task merges, as #248 did for spec 3a.
 
+**Amendment, 2026-12-02 (yarn berry only).** The owner dropped yarn classic (v1) support. #252
+(PR #261) and #255 (PR #262) merged before it and are unaffected. #253, #254 and #256 were built
+before it and are reworked to it before they merge. #257, #258 and #259 start from it.
+
 ### Runtime coupling (not only file ownership)
 - **The docs tasks quote names the CLI tasks produce.** The Contract section lists every one.
   Both sides copy them from there, and the CLI tests pin them as literals. So T5, T6 and T8 can
@@ -65,16 +70,18 @@ and every other task spells it exactly as written here (#250).
 | Never-advisory list | `secrets`, `install`, `format`, `types`, `unit-tests` | T1 | T5, T6, T7, T8 |
 | Doctor suffix: step | `. Suggested: <step JSON>`; two steps joined by `; ` | T4 | T5 (adoption), T6 (init) |
 | Doctor suffix: no command | `. No generic command: add a step that checks <catches>, or skip it in gates.skip with a reason.` | T3 builds, T4 prints | T5, T6 |
-| Doctor suffix: yarn classic audit | `. No generic command: yarn classic's audit exit code ignores --level, so add a recipe that fails only on high and critical advisories, or skip it in gates.skip with a reason.` | T3 | T7 |
+| Doctor suffix: yarn classic | `. Yarn classic (v1) isn't supported: move to yarn berry (v2+), or add your own step, or skip it in gates.skip with a reason.` | T3 builds, T4 prints | T7, T8 (by meaning) |
+| Init line: yarn classic | `Yarn classic (v1) isn't supported, so no step runs yarn. Move to yarn berry (v2+), or write your own steps.`, exported as `YARN_CLASSIC_NOTE` from `cli/lib/suggest.mjs` | T3 | T4 (prints it), T7, T8 (by meaning) |
 | Doctor suffix: package manager | `. Record tools.package-manager first.` | T3 | T6 |
 | Doctor suffix: merged pointer | `. Suggested: the step for gate '<first gate>' covers it.`; after steps: `; the step for gate '<first gate>' covers it.` | T3 builds, T4 prints | none |
 | CI-only finding | `step '<name>' runs only in stage ci, but ci.enabled is false, so it never runs` | T4 | T6 (init) |
 | Step names | `secrets`, `install`, `format`, `lint`, `structure`, `types`, `unused-deps`, `audit`, `tests`, `build`, `e2e`, `pack`, `package`; prefixed `ts-` / `rust-` when both ecosystems are present; `-2`, `-3` when taken | T3 | T6, T7 |
 | Recipe call | `make <name>`, `just <name>`, `<bin> run <name>` (`npm`, `pnpm`, `yarn`, `bun`) | T3 | T6, T7 |
-| `tools` keys and values | `coverage`: `report` \| `none`; `package-manager`: `npm`, `pnpm`, `yarn` (berry), `yarn-classic`, `bun` | T2 (`yarn-classic`), T7 (`coverage` in the tables) | T3, T5, T6, T8 |
+| `tools` keys and values | `coverage`: `report` \| `none`; `package-manager`: `npm`, `pnpm`, `yarn` (berry), `bun`, never `yarn-classic` | T7 (in the tables) | T3, T5, T6, T8 |
 | `tools` keys suggestions read (existing, spec 3a) | `ts-format` and `ts-lint` (`biome` triggers the merge); `rust-audit` (`cargo-audit` switches the command); `task-runner`: `make`, `just`, `package-scripts` | spec 3a (unchanged) | T3, T5, T6, T7 |
-| Yarn install commands | `yarn install --immutable` (`yarn`), `yarn install --frozen-lockfile` (`yarn-classic`) | T2 (`suggestSetup`) | T3 (install step), T7 |
-| Yarn flavor rule | berry when `.yarnrc.yml` exists or `packageManager` is `yarn@2` or later; classic otherwise | T2 | T7 |
+| Yarn install command | `yarn install --immutable` (`yarn`); no install step for `yarn-classic` | T2 (`suggestSetup`) | T3 (install step), T7 |
+| Yarn flavor rule | berry when `.yarnrc.yml` exists or `packageManager` is `yarn@2` or later; classic (v1, unsupported) otherwise | T2 | T3, T7 |
+| Detected yarn classic | `detectStacks` returns `packageManager: 'yarn-classic'`, a detection result only | T2 | T3, T4 |
 | Adoption skip reason | `adoption pending: fails its first run (templates/adoption.md)` | T5 | T6 |
 | Split commands (advisory lint) | Biome: `biome format` (format), `biome lint` (lint), `biome ci` (one step for both); Rust: `cargo check --all-targets --all-features --locked` (types) beside clippy covering `lint` only | T3 (Rust `cargo check` in code), T7 (Biome rows) | T5 (adoption table), T6 (init skill) |
 | Smoke tag and command | `@smoke`; `playwright test --grep @smoke` | T8 | T5, T6, T7 |
@@ -91,8 +98,7 @@ and every other task spells it exactly as written here (#250).
   - `baton init` output changes for new repos only.
   - `baton doctor`'s gap line gains a suffix. Its prefix is unchanged, so anything matching the
     prefix keeps working.
-- **Data and migrations:** none. `tools.coverage` and `yarn-classic` fit the existing `tools`
-  rules.
+- **Data and migrations:** none. `tools.coverage` fits the existing `tools` rules.
 - **Tests and downstream checks that must stay green:**
   - `cli/test/verify-cli.test.mjs` (T1 moves its advisory `format` fixtures to `lint`);
   - `cli/test/features.test.mjs` (T4 moves the `suggestValidate` assertions out);
@@ -164,7 +170,7 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
 - Notes: the messages are literals in the tests. The catalog keeps its order, which `doctor`'s
   order check relies on.
 
-### T2: Tell yarn berry from yarn classic  (#253)
+### T2: Detect yarn classic, and give it no install step  (#253)
 - Priority: 1
 - Depends on: none
 - Owns:
@@ -173,22 +179,28 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
 - Touches: none
 - Interfaces:
   - Produces: `detectStacks(root)` returns `packageManager` `'yarn'` (berry) or
-    `'yarn-classic'`, by the Contract's yarn flavor rule. The other values are unchanged.
+    `'yarn-classic'`, by the Contract's yarn flavor rule. `'yarn-classic'` is a detection result
+    only. The other values are unchanged.
   - Produces: `suggestSetup({ packageManager })` returns `yarn install --immutable` for `yarn`
-    and `yarn install --frozen-lockfile` for `yarn-classic`.
+    and `[]` for `yarn-classic`, as for no package manager.
 - Acceptance:
   - [ ] `yarn.lock` with `.yarnrc.yml` gives `yarn`.
   - [ ] `yarn.lock` with `packageManager: "yarn@4.x"` gives `yarn`.
   - [ ] `yarn.lock` alone, or with `packageManager: "yarn@1.x"`, gives `yarn-classic`.
-  - [ ] `suggestSetup` gives the two install commands above.
-  - [ ] `suggestValidate` is left in place for T4 to move.
+  - [ ] `suggestSetup` gives `yarn install --immutable` for `yarn` and no step for
+        `yarn-classic`. Nothing in `detect.mjs` spells a v1 command (`--frozen-lockfile` for
+        yarn).
+  - [ ] `suggestValidate` is left in place for T4 to move, but gives no package-manager step
+        for `yarn-classic`: only the steps that don't need it (the Rust steps and `secrets`). So
+        `baton init` on a classic repo writes no yarn step between T2's and T4's merges.
   - [ ] `baton verify` passes.
 - Tests first (`cli/test/detect.test.mjs`):
   - `yarn with .yarnrc.yml is berry`
   - `yarn with packageManager yarn@4 is berry`
   - `yarn.lock alone is classic`
   - `yarn with packageManager yarn@1 is classic`
-  - `suggestSetup for yarn and yarn-classic`
+  - `suggestSetup gives berry's install and none for yarn-classic`
+  - `suggestValidate gives no package-manager step for yarn-classic`
 - Notes: the rule matches `skills/deps/SKILL.md:15-16`. Don't edit `features.test.mjs`
   (allowlisted; T4 owns it).
 
@@ -212,6 +224,10 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
       `byGate: Record<string, { steps: Step[], pointer?: string, note?: string }>`.
   - Produces:
     `suggestValidate({ root: string, config: object, packageManager: string | null }): Step[]`
+  - Produces: `YARN_CLASSIC_NOTE: string`, the Contract's init line.
+  - Consumes: `packageManager` `'yarn-classic'` (T2) or the same value in
+    `tools['package-manager']`: no `ts` step, and the yarn classic note for each gate no
+    ecosystem gives a step.
 - Acceptance:
   - [ ] Every bullet under the `suggest.test.mjs` heading in the spec's Testing strategy, except
         the `baton init` black-box run (T4), is a passing test. Bullets about finding text are
@@ -221,6 +237,8 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
         non-zero exactly when its gate should fail (the audit commands at high severity and
         above). The PR lists what was checked and how. A wrong command is fixed in the code and
         in the spec's table in this PR.
+  - [ ] No suggestion spells a v1 command: no `yarn install --frozen-lockfile`, no
+        `yarn audit`.
   - [ ] `suggest.mjs` imports nothing from `gates.mjs`.
   - [ ] `baton verify` passes.
 - Tests first (`cli/test/suggest.test.mjs`, expected steps as literal objects):
@@ -234,7 +252,9 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
   - `task-runner just for pnpm and for rust`
   - `e2e stages for ci absent, enabled and disabled`
   - `release.publish npm gives pack`
-  - `yarn berry, yarn classic install, classic audit note, yarn run in both`
+  - `yarn berry gives the berry install, the berry audit and yarn run`
+  - `yarn classic gives no yarn step and the unsupported note for each gate but secrets and structure`
+  - `tools package-manager yarn-classic gives the unsupported note`
   - `postgres gives the migrations note`
   - `package.json without a package manager gives the record note`
   - `rust repo with such a package.json gets no note`
@@ -266,8 +286,10 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
     T3's Produces lines.
   - Produces: `coverageFindings(config, applicable, root): Finding[]`, with the Contract's
     suffixes and the CI-only finding. The old two-argument call no longer exists.
-  - Produces: `gates.mjs` re-exports `suggestValidate`, and `cli/baton.mjs` imports it from
-    there.
+  - Produces: `gates.mjs` re-exports `suggestValidate` and `YARN_CLASSIC_NOTE`, and
+    `cli/baton.mjs` imports them from there.
+  - Produces: `baton init`'s printed output ends with `YARN_CLASSIC_NOTE` on its own line when
+    the detected package manager is `yarn-classic`; `--json` is unchanged.
 - Acceptance:
   - [ ] `baton init` in a temporary pnpm TypeScript and React repo writes the nutshell's
         `validate`, `secrets` first. `baton doctor` on that config reports no gate gap.
@@ -276,6 +298,8 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
   - [ ] `doctor`'s gap line ends with each Contract suffix in its case (spec, Testing strategy,
         `gates.test.mjs`).
   - [ ] The CI-only finding appears for `ci.enabled: false` with `["ci"]` only.
+  - [ ] `baton init` in a yarn classic repo writes no `setup` or `validate` step that runs yarn,
+        and prints the Contract's init line, in place (no line added to `cli/baton.mjs`).
   - [ ] `wc -l cli/baton.mjs` is at most 1111, and `baton structure` passes. The
         `features.test.mjs` allowlist entry is lowered to the count `baton structure` prints.
   - [ ] `detect.mjs` no longer exports `suggestValidate`, and nothing imports it from there.
@@ -286,6 +310,7 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
     - `gap line carries two steps in a mixed repo`
     - `gap line carries the no-generic-command note`
     - `gap line carries the package-manager note`
+    - `gap line carries the yarn classic note`
     - `biome merge: format carries the step, lint points to it`
     - `rust and pnpm with biome: lint and types findings carry steps then pointer` (the exact
       lines as literals)
@@ -294,7 +319,7 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
   - `init-cli.test.mjs`:
     - `init writes every applicable gate in catalog order`
     - `init uses the detected base branch for secrets`
-    - `init on a yarn classic repo suggests the classic install and the audit note`
+    - `init on a yarn classic repo writes no yarn step and prints the unsupported line`
     - `doctor on a fresh init reports no gate gap`
 - Notes: move the two `suggestValidate` assertions from `features.test.mjs` (around lines 48
   and 832) into `init-cli.test.mjs` or drop them where `suggest.test.mjs` covers them. The
@@ -314,6 +339,8 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
   - [ ] The brief has the audit, e2e and coverage items and the commit-hook lean (spec,
         `templates/decision-brief.md`). The audit tool and the commit hook are no longer in the
         `tools` line. "Already settled" lists the tool config and task-runner files.
+  - [ ] The audit item's fallback and adoption's audit baseline row name npm only. Neither file
+        mentions yarn classic.
   - [ ] `templates/adoption.md` has the six steps and the baseline table from the spec,
         including the merged-step split and "a skip takes the gate out of its step".
   - [ ] `skills/spec/SKILL.md` step 1 reads `templates/adoption.md` when the user asks to adopt
@@ -363,6 +390,8 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
 - Acceptance:
   - [ ] Every row change the spec lists under Guides for `stacks/typescript.md` and
         `stacks/rust.md` is made. Each example command matches `suggest.mjs` as merged.
+  - [ ] The TypeScript install row offers yarn berry (`yarn install --immutable`) only and says
+        yarn classic (v1) isn't supported. No row gives a v1 command or caveat.
   - [ ] Each table has the `coverage` key with its runner forms, and a "Suggested steps"
         paragraph: `R(name)` per runner, the direct commands, the merge rule and the split for
         an advisory lint.
@@ -380,11 +409,17 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
 - Owns:
   - `stacks/common.md`
   - `stacks/e2e.md`
+  - `README.md` (the Requirements line only)
+  - `docs/configuration.md` (the `tools` bullet only)
 - Touches: none
 - Interfaces: none (guide text).
 - Acceptance:
-  - [ ] `stacks/common.md` Dependencies has the audit policy and its npm and yarn classic
-        fallback. Tests has the coverage rule, with no threshold.
+  - [ ] `stacks/common.md` Dependencies has the audit policy and its npm fallback. Tests has the
+        coverage rule, with no threshold.
+  - [ ] Yarn berry only (spec, Guides and User docs): `stacks/common.md` Dependencies names yarn
+        berry and says yarn classic (v1) isn't supported, its frozen-install line has no classic
+        form, and its "no list" sentence names npm only. `README.md`'s Requirements line and
+        `docs/configuration.md`'s `tools` bullet say the same.
   - [ ] `stacks/e2e.md` has a "Smoke set" section: `@smoke`, one happy path per critical
         journey, `playwright test --grep @smoke`, blocking in `ci` (in `local` without CI), and
         the full suite in #237.
@@ -402,7 +437,7 @@ Can start immediately in parallel: T1, T2, T5, T6, T8.
 | Goal 3: doctor gap suffixes | T3 (text), T4 (printed) |
 | Goal 4: CI-only finding | T4 |
 | Goal 5: e2e stages, and init's after-CI rule | T3, T6 |
-| Goal 6: yarn berry vs classic | T2, T3 |
+| Goal 6: yarn berry only, yarn classic detected and refused | T2, T3, T4 (init line, doctor suffix), T5, T7, T8 (docs) |
 | Goal 7: `cli/baton.mjs` doesn't grow | T4 |
 | Goal 8: decision brief items | T5 |
 | Goal 9: adoption template and skill triggers | T5, T6 |

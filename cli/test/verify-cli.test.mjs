@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { installFakeGh } from './helpers/fake-gh.mjs';
 
 const cli = new URL('../baton.mjs', import.meta.url).pathname;
 // Isolated from the user's git config (signing, hooks), with a fixed identity.
@@ -110,7 +111,7 @@ test('verify stops at a blocking failure and marks later steps not-run', (t) => 
 
 test('verify reports the advisory failure and stops at the blocking one', (t) => {
   const { root } = repo(t, {
-    validate: [step('docs', 1, { gates: ['format'], blocking: false, reason: 'slow' }), step('tests', 1, { gates: ['unit-tests'] }), step('build', 0)],
+    validate: [step('docs', 1, { gates: ['lint'], blocking: false, reason: 'slow' }), step('tests', 1, { gates: ['unit-tests'] }), step('build', 0)],
   });
   const res = baton(root, 'verify', '--json');
   assert.equal(res.status, 1);
@@ -233,37 +234,12 @@ test('verify on an old config keeps the step lines and shows no gate', (t) => {
 });
 
 /**
- * A fake `gh` first on PATH that answers as user `me`, who already holds the claim on any issue.
- * Each call's arguments go to <dir>/gh.log as one JSON line; `pr create` answers with a PR URL.
+ * The shared REST fake `gh` first on PATH (helpers/fake-gh.mjs): `me` already holds the claim on any
+ * issue, and PR creation answers with a PR URL. Every call is logged in <dir>/gh.log.
  */
-function withFakeGh(dir) {
-  const log = join(dir, 'gh.log');
-  const bin = join(dir, 'bin');
-  mkdirSync(bin, { recursive: true });
-  const issue = {
-    number: 12,
-    title: 'Task',
-    body: '',
-    state: 'OPEN',
-    assignees: [],
-    labels: [],
-    url: '',
-    comments: [{ author: { login: 'me' }, body: '<!-- baton:claim user=me nonce=abc -->' }],
-  };
-  writeFileSync(
-    join(bin, 'gh'),
-    `#!${process.execPath}
-const a = process.argv.slice(2);
-require('fs').appendFileSync(${JSON.stringify(log)}, JSON.stringify(a) + '\\n');
-if (a[0] === 'api') console.log('me');
-else if (a[0] === 'issue' && a[1] === 'list') console.log('[]');
-else if (a[0] === 'issue' && a[1] === 'view') console.log(JSON.stringify(${JSON.stringify(issue)}));
-else if (a[0] === 'pr' && a[1] === 'list') console.log('[]');
-else if (a[0] === 'pr' && a[1] === 'create') console.log('https://example.test/pr/1');
-`,
-  );
-  chmodSync(join(bin, 'gh'), 0o755);
-  return (cwd, ...args) => spawnSync(process.execPath, [cli, ...args], { cwd, env: { ...env, PATH: `${bin}:${env.PATH}` }, encoding: 'utf8' });
+function withFakeGh(dir, nodeArgs = []) {
+  const { bin } = installFakeGh(dir, { fallback: { title: 'Task' } });
+  return (cwd, ...args) => spawnSync(process.execPath, [...nodeArgs, cli, ...args], { cwd, env: { ...env, PATH: `${bin}:${env.PATH}` }, encoding: 'utf8' });
 }
 
 test('start baseline reports a failing advisory step', (t) => {
@@ -281,7 +257,7 @@ test('start baseline reports a failing advisory step', (t) => {
 
 test('start baseline names the first failing blocking step', (t) => {
   const { dir, root } = repo(t, {
-    validate: [step('docs', 1, { gates: ['format'], blocking: false, reason: 'slow' }), step('tests', 1, { gates: ['unit-tests'] }), step('build', 0)],
+    validate: [step('docs', 1, { gates: ['lint'], blocking: false, reason: 'slow' }), step('tests', 1, { gates: ['unit-tests'] }), step('build', 0)],
   });
   const res = withFakeGh(dir)(root, 'start', '12');
   assert.equal(res.status, 0, res.stderr);
@@ -303,12 +279,13 @@ test('done runs only the local stage and opens the PR past an advisory failure',
   const res = withFakeGh(dir)(path, 'done', '--draft');
   assert.equal(res.status, 0, res.stderr);
   assert.deepEqual(ran(path), ['api', 'tests']);
-  const create = readFileSync(join(dir, 'gh.log'), 'utf8')
+  const created = readFileSync(join(dir, 'gh.log'), 'utf8')
     .trim()
     .split('\n')
     .map((l) => JSON.parse(l))
-    .find((a) => a[0] === 'pr' && a[1] === 'create');
-  const body = create[create.indexOf('--body') + 1];
+    .find((c) => c.method === 'POST' && c.path.endsWith('/pulls'));
+  const { body, ...fields } = JSON.parse(created.input);
+  assert.deepEqual(fields, { head: 'task/12-task', base: 'main', title: 'Task', draft: true });
   assert.match(body, /^Validated \(local\): tests \(`echo tests >> ran.log; exit 0`\)$/m);
   assert.match(body, /^Advisory failed: api \(`echo api >> ran.log; exit 1`\): no baseline yet$/m);
   assert.match(body, /^CI only: e2e \(`echo e2e >> ran.log; exit 1`\)$/m);
@@ -381,4 +358,89 @@ test('verify and doctor on a branch without the config of the main checkout say 
   assert.equal(config.length, 1, JSON.stringify(config));
   assert.ok(config[0].message.startsWith(expected), config[0].message);
   assert.doesNotMatch(config[0].message, /\(run `baton init`\)/);
+});
+
+/** A two-deployable repo: a repo step, a step each for web and api, and one covering both. */
+function monorepo(t, extra = {}) {
+  return repo(t, {
+    deployables: [
+      { path: 'web', kind: 'web-app' },
+      { path: 'api', kind: 'node-service' },
+    ],
+    validate: [
+      step('secrets', 0, { gates: ['secrets'] }),
+      step('web-tests', 0, { gates: ['unit-tests'], deployables: ['web'] }),
+      step('api-tests', 0, { gates: ['unit-tests'], deployables: ['api'] }),
+      step('shared', 0, { gates: ['lint'], deployables: ['web', 'api'] }),
+    ],
+    ...extra,
+  });
+}
+
+test('baton verify --repo and --deployable split a stage without overlap', (t) => {
+  const { root } = monorepo(t);
+  const slice = (...flags) => {
+    rmSync(join(root, 'ran.log'), { force: true });
+    const res = baton(root, 'verify', ...flags);
+    assert.equal(res.status, 0, res.stderr);
+    return ran(root);
+  };
+  const repoSteps = slice('--repo');
+  const web = slice('--deployable', 'web');
+  const api = slice('--deployable', 'api');
+  assert.deepEqual(repoSteps, ['secrets']);
+  assert.deepEqual(web, ['web-tests', 'shared']);
+  assert.deepEqual(api, ['api-tests', 'shared']);
+  assert.deepEqual([...new Set([...repoSteps, ...web, ...api])].sort(), ['api-tests', 'secrets', 'shared', 'web-tests']);
+  const summary = baton(root, 'verify', '--deployable', 'web', '--only', 'web-tests').stdout;
+  assert.match(summary, /Narrowed run \(--deployable web --only web-tests\): not a gate run\.$/m);
+
+  const both = baton(root, 'verify', '--repo', '--deployable', 'web');
+  assert.equal(both.status, 1);
+  assert.match(both.stderr, /--deployable and --repo can't be used together/);
+  const unknown = baton(root, 'verify', '--deployable', 'nope');
+  assert.equal(unknown.status, 1);
+  assert.match(unknown.stderr, /No deployable 'nope' \(recorded: web, api\)/);
+});
+
+/** A module for `node --import` that moves Date.now 61 seconds forward on every call, so any two reads are over a minute apart. */
+function slowClock(t) {
+  const dir = mkdtempSync(join(tmpdir(), 'baton-clock-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const file = join(dir, 'clock.mjs');
+  writeFileSync(file, 'const real = Date.now.bind(Date);\nlet shift = 0;\nDate.now = () => real() + (shift += 61000);\n');
+  return file;
+}
+
+const TRIGGER = /^verify took \d+\.\d min, over verify\.maxMinutes \(1\): split the gate .*\(templates\/ci\.yml\)\.$/m;
+
+test('baton verify prints the time trigger after a slow full run', (t) => {
+  const { root } = monorepo(t, { verify: { maxMinutes: 1 } });
+  const run = (...args) => spawnSync(process.execPath, ['--import', slowClock(t), cli, ...args], { cwd: root, env, encoding: 'utf8' });
+  const text = run('verify');
+  assert.equal(text.status, 0, text.stderr);
+  assert.match(text.stdout, TRIGGER);
+  assert.doesNotMatch(run('verify', '--json').stdout, /verify took/);
+  assert.doesNotMatch(run('verify', '--repo').stdout, /verify took/);
+});
+
+test('baton start baseline and baton done never print the time trigger', (t) => {
+  const { dir, root, base } = repo(t, { verify: { maxMinutes: 1 }, validate: [step('tests', 0, { gates: ['unit-tests'] })] });
+  const gh = withFakeGh(dir, ['--import', slowClock(t)]);
+  const started = gh(root, 'start', '12');
+  assert.equal(started.status, 0, started.stderr);
+  assert.match(started.stdout, /baseline: validation passes before any change\./);
+  assert.doesNotMatch(started.stdout, /verify took/);
+  const path = join(base, 'task-13-task');
+  git(root, 'worktree', 'add', '-q', '-b', 'task/13-task', path, 'main');
+  git(path, 'commit', '-q', '--allow-empty', '-m', 'feat: x');
+  const done = gh(path, 'done', '--draft');
+  assert.equal(done.status, 0, done.stderr);
+  assert.doesNotMatch(done.stdout + done.stderr, /verify took/);
+});
+
+test('the usage text names the verify flags', () => {
+  const usage = spawnSync(process.execPath, [cli, 'help'], { encoding: 'utf8' }).stdout;
+  assert.ok(usage.includes('verify [--stage S] [--only NAME] [--deployable PATH | --repo]'), usage);
+  assert.ok(usage.includes('--deployable PATH runs the deployable steps covering PATH; --repo the repo steps'), usage);
 });

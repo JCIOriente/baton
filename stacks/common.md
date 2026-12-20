@@ -65,10 +65,27 @@ unstated assumptions, overbuild, and change code they don't understand as a side
 | A second feature needs the code | It moves to a shared module in the PR that needs it |
 | A change would push a file past the limit | The same PR splits it first, in a move-only commit |
 | A second adapter needs the use cases (CLI, MCP server, another window) | Service logic moves out of the framework crate or package |
+| A second deployable or publishable thing appears | It gets its own entry in `deployables` with a kind; the repo becomes a workspace |
+| The full gate passes `verify.maxMinutes` | Static checks and tests become separate steps; gates run per deployable (`--repo`, `--deployable`); CI jobs run in parallel |
 
 - Function size, nesting and "one concept per file" stay prompts to look, not limits to
   enforce. Past ~50 lines, or when a function needs section comments, consider splitting. Long
   but linear code (a mapping table, a migration) is fine. Review checks them.
+
+## Monorepos
+
+Each deployable in `deployables` has its own kind and profile (`kinds/<kind>.md`). Four rules
+hold at the root:
+
+1. **One lockfile per ecosystem at the root**, with workspace-level versions where the package
+   manager has them: pnpm catalogs, Cargo `[workspace.dependencies]`. `baton doctor` finds a
+   second lockfile.
+2. **Imports go only through a deployable's public entry**, enforced by the stack's lint rule
+   (the TypeScript guide's Layout names it for TypeScript and JavaScript; Rust holds it by
+   construction, see the Rust guide's Layout).
+3. **Direction is declared in `dependsOn`** on the deployable's entry, and `baton structure`
+   checks it against the manifests.
+4. **One entry point: `baton verify`.** `--deployable <path>` and `--repo` run one slice each.
 
 ## Comments
 
@@ -109,23 +126,27 @@ unstated assumptions, overbuild, and change code they don't understand as a side
 - **Adding, upgrading or replacing a dependency goes through `baton:deps`. Never take a version
   from memory**, not even one the user named: it is looked up and vetted the same way.
 
-For the ecosystems the project uses (JS: npm, pnpm, yarn; Rust: cargo):
+For the ecosystems the project uses (JS: npm, pnpm, yarn; Rust: cargo). Yarn means berry (v2+);
+yarn classic (v1) isn't supported:
 
 - One package manager per project directory, with one committed lockfile. A second manager's
   lockfile (a stray `package-lock.json` in a pnpm project) is removed, not ignored or left for
   later.
 - Installs in CI and in the worktree `setup` are frozen, so they never rewrite the lockfile.
-  JS: `npm ci`, `pnpm install --frozen-lockfile`, `yarn install --immutable` (classic:
-  `--frozen-lockfile`). Rust: `cargo build --locked`, `cargo test --locked`.
+  JS: `npm ci`, `pnpm install --frozen-lockfile`, `yarn install --immutable`. Rust: `cargo build --locked`, `cargo test --locked`.
 - An audit command is part of `validate`, so `baton verify` and CI run the same check.
+- The audit step blocks at high severity at PR time. The level is never lowered.
 - An ignored advisory lives only in the ecosystem's committed ignore list (pnpm:
   `auditConfig.ignoreGhsas` in `pnpm-workspace.yaml`, GHSA IDs, the list `pnpm audit --ignore`
   writes; yarn berry: `npmAuditIgnoreAdvisories` in `.yarnrc.yml`; Rust: `deny.toml`, see the
   rust guide), with a comment saying why it isn't reachable and when to drop it. Never
   as a command-line flag (`--ignore <id>`) in CI, the Makefile or a script, where local runs and
   CI end up reading different lists. A repo that passes such flags moves them into the list. npm
-  and yarn classic have no list: fix the advisory (upgrade, or `overrides` / `resolutions` to a
-  patched version), and never lower the audit level to get past it.
+  has no list: fix the advisory (upgrade, or `overrides` to a patched version), and never lower
+  the audit level to get past it. When no patched version exists that an override can reach, the
+  audit step may be marked advisory (`"blocking": false`), with a reason that names the security
+  advisory and the removal condition ("drop when <package> ships a fix for GHSA-..."), which
+  review sees.
 - Tools installed in CI are pinned to a version: `cargo install --locked <tool>@<version>`.
   JS CI tools are devDependencies, so the lockfile and the frozen install also cover their
   transitive dependencies; `npm install -g <tool>@<version>` pins only the top-level package and
@@ -137,6 +158,25 @@ For the ecosystems the project uses (JS: npm, pnpm, yarn; Rust: cargo):
 - New behavior and bug fixes come with tests. A bug fix starts with a test that fails.
 - Test behavior through public interfaces, not implementation details.
 - Tests are deterministic: no real clocks, random seeds or network unless the test is about them.
+- No coverage gate: no threshold and no ratchet, since a percentage rewards tests without
+  assertions. A repo with `tools.coverage: report` runs its tests step in the runner's coverage
+  form (see the stack guide's Gate tools), with no threshold.
+
+### Test levels
+
+- **unit**: no I/O; the code under test with its collaborators faked at most at an I/O edge.
+  Beside the code. Gate `unit-tests`.
+- **integration**: crosses at least one real boundary with real collaborators: the database
+  (real Postgres), the HTTP router, IPC, the filesystem, the built binary, or UI components
+  rendered with a mocked network. What lies beyond the boundaries under test may be faked. A
+  router test against real Postgres crosses two and is one integration test. Gate
+  `integration-tests`.
+- **e2e**: the real app in a browser or window, critical journeys only. Gate `e2e`.
+
+A test's level is set by the boundary it really crosses, not by its folder. A test named for
+the database that mocks the database client claims a boundary it doesn't cross: if it crosses
+no other real boundary it is a unit test, and either way it doesn't prove the database
+behavior it names.
 
 ## Worktrees folder
 

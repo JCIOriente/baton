@@ -6,8 +6,8 @@ disable-model-invocation: true
 
 # Set up baton in this repo
 
-1. **Preconditions:** this is a git repo, `gh auth status` succeeds, and a GitHub remote
-   exists (`gh repo view`). If any of these fails, explain what is missing and stop.
+1. **Preconditions:** this is a git repo, `gh api user --jq .login` succeeds, and a GitHub remote
+   exists (`gh api repos/{owner}/{repo}`). If any of these fails, explain what is missing and stop.
 2. **Generate the config:** `baton init`. It detects stacks from `package.json`, `Cargo.toml`
    and OpenAPI files (root and `apps/*`, `packages/*`, `crates/*`, `services/*`), and suggests
    setup and validation commands.
@@ -18,24 +18,56 @@ disable-model-invocation: true
      `common` baseline always loads.
    - **decision brief**: for the enabled preset stacks (`react`, `node`, `rust`), run the brief
      from `${CLAUDE_PLUGIN_ROOT}/templates/decision-brief.md`, one message for all of them, and
-     record the picks as it says. The skeleton `baton init` wrote in step 2 (detected stacks,
-     suggested commands) is scaffolding for this review, not a recorded choice. **Write
-     `presets`, `tools` and `ci` only after the user picks, and commit nothing before step 9.**
+     record the picks as it says. With no preset stack, run only step 1's kind question and
+     step 6's `deployables` record. When `baton init` detected a kind, it printed
+     `Kind: <kind> (<evidence>). The decision brief confirms it.` and the brief confirms or
+     changes it; with none detected, ask the question with "detection now: none". The skeleton
+     `baton init` wrote in step 2 (detected stacks, suggested commands) is scaffolding for this
+     review, not a recorded choice. **Write `presets`, `tools`, `ci` and `deployables` only
+     after the user picks, and commit nothing before step 9.**
    - **setup**: commands for every new task worktree, e.g. dependency install. Add a `cwd` for
      monorepo packages.
    - **validate**: commands that must pass before a PR, in order, fastest first. Make sure every
      command really exists. Add a `cwd` for packages:
      `{ "name": "web-test", "run": "pnpm test", "cwd": "apps/web" }`. The suggested `secrets`
      step needs [gitleaks](https://github.com/gitleaks/gitleaks). For a public repo, keep it.
-     **Keep local and CI checks identical** by giving them one entry point: put the checks in a
-     single script (`make ci`, `just ci` or a `ci` package script), have `validate` run that
-     script, and have the CI workflow run the same script. Two separate lists drift apart.
+     **One step per check, and `baton verify` is the only entry point** for the commit hook,
+     local runs and CI (ADR-0003). A recipe step (`R(name)` in the Gate tools tables) calls the
+     repo runner's recipe: `make <name>`, `just <name>` or `<bin> run <name>` (`npm`, `pnpm`,
+     `yarn`, `bun`). Secrets, install, audit, structure and publish run directly, and so do Rust
+     commands in a repo without a runner. A `make ci` that runs the same recipes may stay as a
+     convenience; `validate` never runs it in place of the steps.
      Unless `ci.enabled` is `false`, offer `${CLAUDE_PLUGIN_ROOT}/templates/ci.yml` as
      `.github/workflows/ci.yml` (replace
      `<base-branch>` with `git.baseBranch` and `{{version}}` with `version` from
      `${CLAUDE_PLUGIN_ROOT}/.claude-plugin/plugin.json`; uncomment the tool-install slot for
      what `validate` needs). It runs `baton verify`, so CI uses the same entry point.
      Modules that others depend on can add their own downstream checks here.
+     After the brief, reconcile the skeleton with the recorded `tools` and `ci`:
+     - Rewrite each step a recorded tool changes, following "Suggested steps" under the Gate
+       tools table of `${CLAUDE_PLUGIN_ROOT}/stacks/<language>.md`: the merge, the runner, the
+       direct commands.
+     - With `ci.enabled: false`, set an existing `e2e` step's `stages` to `["local"]`, and for
+       doctor's `runs only in stage ci, but ci.enabled is false` finding, move the step to
+       `local` or skip its gate with a reason.
+     - Run `baton doctor` and add each step it prints after `. Suggested: ` (two steps are
+       joined by `; `). When the suggestion is `the step for gate '<g>' covers it`, add the
+       gate to that step's `gates` instead of adding a step.
+     - For a note (`. No generic command: ...`), ask the user for the command or the skip
+       reason. For `. Record tools.package-manager first.`, record it and rerun `baton doctor`.
+     - A skip takes the gate out of its step's `gates`: split a merged step first, and remove a
+       step with no gate left. A covered gate can't also be in `gates.skip`.
+     - After a changed kind, rerun `baton doctor` and handle its new gate gaps as above. A repo
+       with several deployables reruns `baton doctor` too and takes the per-deployable suggestions
+       (steps with a `deployables` key, named `<slug>-<name>`).
+     - Check that a `tests` step listing `integration-tests` runs that suite, not only the unit
+       tests.
+     - Check that every recipe a step calls exists and does what its gate needs. The `e2e`
+       recipe runs only the smoke set, `playwright test --grep @smoke` ("Smoke set" in
+       `stacks/e2e.md`). Offer to add or fix a recipe with the Gate tools example command.
+
+     **Existing repo:** a repo with code runs each step's command once, and for each one that
+     fails follows `${CLAUDE_PLUGIN_ROOT}/templates/adoption.md`, where the user picks per gate.
    - **structure**: show `structure.maxLines` as the brief set it (500 unless the user changed
      it). The structure gate fails a file over that many lines.
    - **workflow**: phases and gates (`requireSpec`, `requireTdd`, `requireReview`,
@@ -144,8 +176,8 @@ disable-model-invocation: true
       create the environment, since that one has no branch limit.
       Then tell the user to create a fine-grained personal access token: Repository access
       "Only select repositories" with this repo; permissions Contents, Pull requests and Issues
-      set to read and write (Metadata read is added automatically); and an expiry. Save it with
-      `gh secret set RELEASE_PLEASE_TOKEN --env release`. Note the expiry date. The release
+      set to read and write (Metadata read is added automatically); and an expiry. Save it as the environment secret
+      `RELEASE_PLEASE_TOKEN` in the repo's Settings > Environments > release > Environment secrets. Note the expiry date. The release
       PR's author is the token owner, so once approvals are required, another maintainer
       approves it.
    6. **Publishing.** Ask whether to publish packages from the release tag. Offer only what
@@ -178,14 +210,14 @@ disable-model-invocation: true
         bypasses 2FA: short-lived, used once from their machine, deleted right after. CI
         publishes every later version; a re-run skips a version already on the registry. Agents
         never tag or publish.
-      - To retry a failed publish, use "Re-run failed jobs" (`gh run rerun <id> --failed`) within
+      - To retry a failed publish, use "Re-run failed jobs" (`gh api -X POST repos/{owner}/{repo}/actions/runs/<id>/rerun-failed-jobs`) within
         7 days; "Re-run all jobs" doesn't publish. A re-run skips a version the registry has.
       - After the first CI publish, revoke any old registry tokens.
       - Add `npm publish --dry-run` / `cargo publish --dry-run` to the repo's CI script
         on a fresh checkout, before any build step, so a package that can't publish or a missing
         build fails before the release.
    7. **The `publish` environment** (when `release.publish` isn't empty). Read
-      `gh repo view --json owner,name,visibility` and the environment as it is:
+      `gh api repos/{owner}/{repo} --jq '{owner: .owner.login, name, visibility}'` and the environment as it is:
       `gh api repos/{owner}/{repo}/environments/publish` (404: it doesn't exist) and
       `gh api repos/{owner}/{repo}/environments/publish/deployment-branch-policies --jq '.branch_policies[].name'`.
       **If it exists, show its reviewers, `prevent_self_review` and branch policy, and propose
@@ -203,7 +235,7 @@ disable-model-invocation: true
       JSON
       gh api -X POST repos/{owner}/{repo}/environments/publish/deployment-branch-policies -f name=<baseBranch> -f type=branch
       ```
-      If `gh api user` fails, stop and have the user fix `gh auth status`; never guess the id.
+      If `gh api user` fails, stop and have the user sign in again (`gh auth login`); never guess the id.
       Skip the POST when the list above already has the base branch. Leave "prevent
       self-review" off: a solo maintainer merges and approves. Suggest turning it on when the
       repo has more than one maintainer. Decide by GitHub's answer, not by visibility:
@@ -221,7 +253,7 @@ disable-model-invocation: true
 
       | Field | Value |
       |---|---|
-      | Owner | `owner.login` from `gh repo view`, exact case (`AcmeLabs`, not the remote's `acmelabs`) |
+      | Owner | `owner.login` from `gh api repos/{owner}/{repo}`, exact case (`AcmeLabs`, not the remote's `acmelabs`) |
       | Repository | `name` |
       | Workflow | `release.yml` |
       | Environment | `publish` |

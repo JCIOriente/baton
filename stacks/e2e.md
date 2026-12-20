@@ -14,6 +14,13 @@ TypeScript guide. Project conventions override this.
 - Don't re-test every permutation through the browser. One happy path plus the failure
   modes users actually hit (validation error shown, forbidden action unavailable).
 
+## Smoke set
+
+- Tag the happy path of each critical journey `@smoke`: one test per journey, no more.
+- The gate's e2e step runs only these: `playwright test --grep @smoke`. It blocks in the `ci`
+  stage, or in `local` for a repo without CI.
+- The full suite runs outside the gate, for example on a schedule.
+
 ## Locators
 
 - Locate the way users do: `getByRole(role, { name })`, then `getByLabel`, `getByText`,

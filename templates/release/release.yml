@@ -7,7 +7,7 @@ on:
     branches: ["<base-branch>"] # baton:init sets git.baseBranch
   workflow_dispatch:
     inputs:
-      # gh workflow run release.yml -f dry_run=true
+      # gh api -X POST repos/{owner}/{repo}/actions/workflows/release.yml/dispatches -f ref=<branch> -f 'inputs[dry_run]=true'
       dry_run:
         description: "Build and check every package and run the registries' dry-run publish; release and publish nothing"
         type: boolean

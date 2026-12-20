@@ -13,6 +13,11 @@ commits there.
 `make ci` runs everything CI runs: the tests, `claude plugin validate .` and a gitleaks scan.
 Requirements: Node >= 22, [Claude Code](https://code.claude.com), [gitleaks](https://github.com/gitleaks/gitleaks).
 
+Run `make setup` once per clone, or at the start of a Claude cloud session. It installs the
+pinned gitleaks (checksum-verified, into `/usr/local/bin` when writable, else `~/.local/bin`) and
+the npm dependencies. CI installs gitleaks with the same script. Some permission tests skip as
+root, which ignores file permissions, as cloud containers do.
+
 ## Changes to skills, guides and reviewer briefs
 
 - Follow `.claude/skills/writing-skills`: run red/green scenarios with fresh subagents before
@@ -25,6 +30,10 @@ Requirements: Node >= 22, [Claude Code](https://code.claude.com), [gitleaks](htt
   `claude plugin eval . --scaffold --trust-plugin --ablation none --runs 1 --case <name>`.
   When baton picks the wrong skill in a real repo, add that prompt as a case.
 - Guides hold no project-specific rules.
+- Shipped text (skills, guides, reviewer briefs, templates) names no baton issue or PR number.
+  It ships to user repos, where `#n` points at the user's own tracker: say what the text means
+  instead ("runs on a schedule", not "(#237)"). Placeholders such as `#123` in examples are fine.
+  Specs, plans, ADRs and test records keep their numbers.
 
 ## Adapting content from other projects
 

@@ -39,7 +39,7 @@ Can start immediately in parallel: T1, T2, T4
   - Produces: `name(arg: Type): Return`, `METHOD /path` -> `Type`: what later tasks rely on
 - Acceptance:
   - [ ] concrete, checkable criterion
-- Tests first: `test_name_describing_behavior`
+- Tests first: `test_name_describing_behavior` (unit | integration | e2e)
 - Notes: patterns to follow, pitfalls
 
 ## Coverage check

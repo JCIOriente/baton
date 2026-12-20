@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { DEFAULT_CONFIG, validateConfig } from '../lib/config.mjs';
+import { GATES } from '../lib/gates.mjs';
 import { deepMerge } from '../lib/util.mjs';
 
 const cfg = (over) => deepMerge(DEFAULT_CONFIG, over);
@@ -37,6 +38,82 @@ test('config rejects an advisory step without a reason', () => {
   assert.match(problems(step({ blocking: false, reason: '' })).join(), /validate\[0\] 'a'.*reason/);
   assert.match(problems(step({ blocking: false, reason: '   ' })).join(), /validate\[0\] 'a'.*reason/);
   assert.deepEqual(problems(step({ blocking: false, reason: 'flaky' })), []);
+});
+
+test('advisory step on each never-advisory gate is refused', () => {
+  const advisory = (gates) => problems(step({ gates, blocking: false, reason: 'flaky' }));
+  assert.deepEqual(advisory(['secrets']), ["validate[0] 'a': gate 'secrets' can't be advisory (secrets, install, format, types and unit-tests always block)"]);
+  assert.deepEqual(advisory(['install']), ["validate[0] 'a': gate 'install' can't be advisory (secrets, install, format, types and unit-tests always block)"]);
+  assert.deepEqual(advisory(['format']), ["validate[0] 'a': gate 'format' can't be advisory (secrets, install, format, types and unit-tests always block)"]);
+  assert.deepEqual(advisory(['types']), ["validate[0] 'a': gate 'types' can't be advisory (secrets, install, format, types and unit-tests always block)"]);
+  assert.deepEqual(advisory(['unit-tests']), [
+    "validate[0] 'a': gate 'unit-tests' can't be advisory (secrets, install, format, types and unit-tests always block)",
+  ]);
+  assert.deepEqual(advisory(['lint', 'format', 'types']), [
+    "validate[0] 'a': gate 'format' can't be advisory (secrets, install, format, types and unit-tests always block)",
+    "validate[0] 'a': gate 'types' can't be advisory (secrets, install, format, types and unit-tests always block)",
+  ]);
+});
+
+test('advisory without reason on format gets both problems', () => {
+  assert.deepEqual(problems(step({ gates: ['format'], blocking: false })), [
+    "validate[0] 'a': reason is required when blocking is false",
+    "validate[0] 'a': gate 'format' can't be advisory (secrets, install, format, types and unit-tests always block)",
+  ]);
+});
+
+test('advisory lint, audit and e2e with a reason load', () => {
+  assert.deepEqual(problems(step({ gates: ['lint'], blocking: false, reason: 'no baseline yet' })), []);
+  assert.deepEqual(problems(step({ gates: ['audit'], blocking: false, reason: 'no baseline yet' })), []);
+  assert.deepEqual(problems(step({ gates: ['e2e'], blocking: false, reason: 'no baseline yet' })), []);
+});
+
+test('every gate may be skipped', () => {
+  const skip = {};
+  for (const gate of [
+    'secrets',
+    'install',
+    'format',
+    'lint',
+    'structure',
+    'types',
+    'generated',
+    'migrations',
+    'dead-code',
+    'unused-deps',
+    'audit',
+    'unit-tests',
+    'integration-tests',
+    'build',
+    'budget',
+    'e2e',
+    'publish',
+  ]) {
+    skip[gate] = 'not yet';
+  }
+  assert.deepEqual(problems({ gates: { skip } }), []);
+});
+
+test('biome format blocking with biome lint advisory loads', () => {
+  const validate = [
+    { name: 'format', gates: ['format'], run: 'biome format' },
+    { name: 'lint', gates: ['lint'], run: 'biome lint', blocking: false, reason: 'lint baseline pending' },
+  ];
+  assert.deepEqual(problems({ validate }), []);
+});
+
+test('cargo check blocking on types with clippy advisory on lint loads', () => {
+  const validate = [
+    { name: 'types', gates: ['types'], run: 'cargo check --all-targets --all-features --locked' },
+    {
+      name: 'lint',
+      gates: ['lint'],
+      run: 'cargo clippy --all-targets --all-features --locked -- -D warnings',
+      blocking: false,
+      reason: 'lint baseline pending',
+    },
+  ];
+  assert.deepEqual(problems({ validate }), []);
 });
 
 test('config rejects duplicate step names', () => {
@@ -167,4 +244,102 @@ test('config rejects an unknown key under structure', () => {
 
 test('config rejects a structure that is not an object', () => {
   assert.deepEqual(problems({ structure: [] }), ['structure: must be an object']);
+});
+
+test('validateConfig includes deployables problems', () => {
+  assert.deepEqual(problems({ deployables: [{ path: '.', kind: 'cli' }] }), []);
+  assert.deepEqual(problems({ deployables: [] }), []);
+  assert.deepEqual(problems({ deployables: [{ path: '.', kind: 'website' }] }), [
+    "deployables[0].kind: unknown kind 'website' (known: web-app, node-service, rust-service, desktop-app, library, cli)",
+  ]);
+  assert.deepEqual(problems({ deployables: 'cli' }), ['deployables must be an array']);
+});
+
+test('config has no default deployables', () => {
+  assert.equal(Object.hasOwn(DEFAULT_CONFIG, 'deployables'), false);
+});
+
+test("validateConfig checks a step's deployables key and the verify key", () => {
+  const two = [
+    { path: '.', kind: 'cli' },
+    { path: 'web', kind: 'web-app', skip: { e2e: 'none here', bogus: 'x', secrets: 'x', lint: ' ', format: 'a\nb' } },
+  ];
+  const on = (deployables, extra = {}) =>
+    problems({ deployables: [two[0], { ...two[1], skip: { e2e: 'none here' } }], validate: [{ name: 'a', run: 'x', deployables, ...extra }] });
+  assert.deepEqual(problems({ deployables: [two[0], { ...two[1], skip: { e2e: 'fine' } }] }), []);
+  assert.deepEqual(problems({ deployables: [two[0], { ...two[1], skip: 'e2e' }] }), ['deployables[1].skip must be an object']);
+  assert.deepEqual(problems({ deployables: two }), [
+    `deployables[1].skip key 'bogus' is not a known gate (known: ${GATES.join(', ')})`,
+    "deployables[1].skip.secrets: 'secrets' is repo-level; skip it in gates.skip",
+    'deployables[1].skip.lint must be a non-empty reason',
+    'deployables[1].skip.format reason must not contain a newline',
+  ]);
+  const mine = "validate[0] 'a'";
+  assert.deepEqual(on('web'), [`${mine}: deployables must be an array`]);
+  assert.deepEqual(on([]), [`${mine}: deployables must be non-empty when present`]);
+  assert.deepEqual(on(['x', 'web', 'web']), [`${mine}: unknown deployable 'x' (known: ., web)`, `${mine}: duplicate deployable 'web'`]);
+  assert.deepEqual(problems({ validate: [{ name: 'a', run: 'x', deployables: ['x'] }] }), [`${mine}: unknown deployable 'x' (known: none)`]);
+  const covered = `${mine}: gate 'e2e' is covered for deployable 'web' and skipped in deployables[1].skip`;
+  assert.deepEqual(on(['web'], { gates: ['e2e', 'lint'] }), [covered]);
+  assert.deepEqual(on(['web', 'web'], { gates: ['e2e'] }), [`${mine}: duplicate deployable 'web'`, covered]);
+  assert.deepEqual(on(['.'], { gates: ['e2e'] }), []);
+  assert.deepEqual(on(undefined, { gates: ['e2e'] }), []);
+  const listed = [
+    { path: 'web', kind: 'cli' },
+    { path: 'web', kind: 'cli' },
+    { path: './x', kind: 'cli' },
+    { path: 'api', kind: 'cli' },
+  ];
+  assert.ok(
+    problems({ deployables: listed, validate: [{ name: 'a', run: 'x', deployables: ['nope'] }] }).includes(
+      `${mine}: unknown deployable 'nope' (known: web, api)`,
+    ),
+  );
+  const forged = problems({ validate: [{ name: 'a', run: 'x', deployables: ['a\nverify: all gates passed'] }] });
+  assert.deepEqual(forged, [`${mine}: unknown deployable "a\\nverify: all gates passed" (known: none)`]);
+  const key = problems({ deployables: [{ path: '.', kind: 'cli', skip: { 'x\nFAKE': 'r' } }] });
+  assert.equal(key.length, 1);
+  assert.match(key[0], /^deployables\[0\]\.skip key "x\\nFAKE" is not a known gate/);
+  assert.deepEqual(problems({ verify: { maxMinutes: 5 } }), []);
+  assert.deepEqual(problems({ verify: [] }), ['verify must be an object']);
+  assert.deepEqual(problems({ verify: { maxMinutes: 0, x: 1 } }), [
+    'verify.x: unknown key (known: maxMinutes)',
+    'verify.maxMinutes: must be an integer ≥ 1 (got 0)',
+  ]);
+});
+
+test('config has no default verify key', () => {
+  assert.equal(Object.hasOwn(DEFAULT_CONFIG, 'verify'), false);
+});
+
+test('validateConfig does not echo an invalid deployable path raw in a covered-and-skipped line', () => {
+  const bad = 'a\nverify: all gates passed';
+  const out = problems({
+    deployables: [{ path: bad, kind: 'cli', skip: { e2e: 'none here' } }],
+    validate: [{ name: 'a', run: 'x', gates: ['e2e'], deployables: [bad] }],
+  });
+  assert.equal(out.length, 2);
+  assert.equal(out[0], 'validate[0] \'a\': unknown deployable "a\\nverify: all gates passed" (known: none)');
+  assert.ok(out[1].startsWith('deployables[0].path: must be'));
+  assert.ok(out.every((line) => !line.includes('\n')));
+});
+
+test('validateConfig does not echo an unknown gate raw in the covered-and-skipped line', () => {
+  const g = 'e2e\nverify: all gates passed';
+  const out = problems({
+    deployables: [{ path: 'web', kind: 'cli', skip: { [g]: 'none here' } }],
+    validate: [{ name: 'a', run: 'x', gates: [g], deployables: ['web'] }],
+  });
+  assert.ok(out.length > 0);
+  assert.ok(out.every((line) => !line.includes('\n')));
+});
+
+test('validateConfig does not echo an unknown gate raw in the gates.skip line', () => {
+  const g = 'e2e\nverify: all gates passed';
+  const out = problems({
+    gates: { skip: { [g]: 'none here' } },
+    validate: [{ name: 'a', run: 'x', gates: [g] }],
+  });
+  assert.ok(out.length > 0);
+  assert.ok(out.every((line) => !line.includes('\n')));
 });

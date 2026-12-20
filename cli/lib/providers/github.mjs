@@ -2,69 +2,110 @@ import { randomBytes } from 'node:crypto';
 import { activeClaim, claimComment, labelNames, releaseComment } from '../tasks.mjs';
 import { BatonError, run } from '../util.mjs';
 
-const ISSUE_FIELDS = 'number,title,body,state,assignees,labels,url';
-const PR_FIELDS = 'number,title,headRefName,isDraft,reviewDecision,statusCheckRollup,labels';
+const PAGE = 100;
+const GH_TIMEOUT_MS = 60_000;
+const enc = encodeURIComponent;
 
-/** GitHub Issues task provider, implemented on top of the `gh` CLI. */
+const mapIssue = (i) => ({
+  number: i.number,
+  title: i.title,
+  body: i.body ?? '',
+  state: String(i.state).toUpperCase(),
+  assignees: (i.assignees ?? []).map((a) => ({ login: a.login })),
+  labels: (i.labels ?? []).map((l) => ({ name: typeof l === 'string' ? l : l.name })),
+  url: i.html_url,
+});
+
+const pullState = (pr) => (pr.merged_at ? 'MERGED' : String(pr.state).toUpperCase());
+
+/** GitHub Issues task provider, implemented on `gh api` REST calls (no GraphQL, so it works where that is refused). */
 export class GithubProvider {
-  constructor(config, root) {
+  /** `gh` runs `gh <args>` and returns `{ code, stdout, stderr }`; tests inject it. Each call is cut off after `timeout` ms. */
+  constructor(config, root, { gh, timeout = GH_TIMEOUT_MS } = {}) {
     this.config = config;
     this.labels = config.tasks.labels;
     this.root = root;
-    this.repoArgs = config.tasks.repo ? ['--repo', config.tasks.repo] : [];
+    this.timeout = timeout;
+    this.runner = gh ?? ((args, opts) => run('gh', args, { cwd: root, ...opts }));
+    const [owner, name] = (config.tasks.repo ?? '').split('/');
+    // With no `tasks.repo`, gh fills these placeholders from the git remote.
+    this.owner = config.tasks.repo ? owner : '{owner}';
+    this.repo = `repos/${this.owner}/${config.tasks.repo ? name : '{repo}'}`;
   }
 
-  gh(args, opts = {}) {
-    return run('gh', args, { cwd: this.root, ...opts });
+  /** One REST call; the parsed JSON body (null when empty). A 4xx/5xx raises, unless its code is in `absorb`. */
+  api(path, { method = 'GET', body, absorb = [] } = {}) {
+    const args = ['api', ...(method === 'GET' ? [] : ['-X', method]), path, ...(body === undefined ? [] : ['--input', '-'])];
+    const res = this.runner(args, { input: body === undefined ? undefined : JSON.stringify(body), allowFail: true, timeout: this.timeout });
+    if (res.code !== 0) {
+      if (absorb.some((m) => (typeof m === 'number' ? res.stderr.includes(`HTTP ${m}`) : m.test(`${res.stderr}\n${res.stdout}`)))) return null;
+      throw new BatonError(`gh ${args.join(' ')} failed (exit ${res.code})\n${res.stderr || res.stdout}`);
+    }
+    return res.stdout ? JSON.parse(res.stdout) : null;
   }
 
-  ghJson(args) {
-    const out = this.gh(args).stdout;
-    return out ? JSON.parse(out) : null;
+  /** Items of a list endpoint (or of `key` in its body), page by page, until `limit` kept items, a short page or (with `trustTotal`) `total_count` reached. `keep` filters each item. */
+  paged(path, { limit = Infinity, keep = () => true, key, trustTotal = true } = {}) {
+    const out = [];
+    let seen = 0;
+    for (let page = 1; out.length < limit; page++) {
+      const body = this.api(`${path}${path.includes('?') ? '&' : '?'}per_page=${PAGE}&page=${page}`);
+      const items = (key ? body?.[key] : body) ?? [];
+      out.push(...items.filter(keep));
+      seen += items.length;
+      if (items.length < PAGE || (trustTotal && seen >= (body?.total_count ?? Infinity))) break;
+    }
+    return out.slice(0, limit);
   }
 
   currentUser() {
-    if (!this._user) this._user = this.gh(['api', 'user', '-q', '.login']).stdout;
+    if (!this._user) this._user = this.api('user').login;
     return this._user;
   }
 
   list({ state = 'open', label, assignee, limit = 200 } = {}) {
-    const args = ['issue', 'list', ...this.repoArgs, '--state', state, '--limit', String(limit), '--json', ISSUE_FIELDS];
-    if (label) args.push('--label', label);
-    if (assignee) args.push('--assignee', assignee);
-    return this.ghJson(args);
+    const query = [`state=${enc(state)}`];
+    if (label) query.push(`labels=${enc(label)}`);
+    if (assignee) query.push(`assignee=${enc(assignee === '@me' ? this.currentUser() : assignee)}`);
+    return this.paged(`${this.repo}/issues?${query.join('&')}`, { limit, keep: (i) => !i.pull_request }).map(mapIssue);
   }
 
   openNumbers() {
-    const open = this.ghJson(['issue', 'list', ...this.repoArgs, '--state', 'open', '--limit', '1000', '--json', 'number']);
-    return new Set(open.map((i) => i.number));
+    return new Set(this.list({ state: 'open', limit: 1000 }).map((i) => i.number));
   }
 
   get(number, { comments = false } = {}) {
-    const fields = comments ? `${ISSUE_FIELDS},comments` : ISSUE_FIELDS;
-    return this.ghJson(['issue', 'view', String(number), ...this.repoArgs, '--json', fields]);
+    const raw = this.api(`${this.repo}/issues/${number}`);
+    if (raw.pull_request) throw new BatonError(`#${number} is a pull request, not an issue`);
+    const issue = mapIssue(raw);
+    if (comments) {
+      issue.comments = this.paged(`${this.repo}/issues/${number}/comments`).map((c) => ({
+        author: { login: c.user?.login },
+        body: c.body,
+        createdAt: c.created_at,
+      }));
+    }
+    return issue;
   }
 
   create({ title, body, labels = [], priority }) {
     const all = [...labels];
     if (priority !== undefined) all.push(`${this.labels.priorityPrefix}p${priority}`);
-    const args = ['issue', 'create', ...this.repoArgs, '--title', title, '--body', body ?? ''];
-    for (const l of all) args.push('--label', l);
-    const url = this.gh(args).stdout.split('\n').pop();
-    return { url, number: Number(url.split('/').pop()) };
+    const made = this.api(`${this.repo}/issues`, { method: 'POST', body: { title, body: body ?? '', labels: all } });
+    return { url: made.html_url, number: made.number };
   }
 
   comment(number, body) {
-    this.gh(['issue', 'comment', String(number), ...this.repoArgs, '--body', body]);
+    this.api(`${this.repo}/issues/${number}/comments`, { method: 'POST', body: { body } });
   }
 
   edit(number, { addLabels = [], removeLabels = [], addAssignees = [], removeAssignees = [] }) {
-    const args = ['issue', 'edit', String(number), ...this.repoArgs];
-    if (addLabels.length) args.push('--add-label', addLabels.join(','));
-    if (removeLabels.length) args.push('--remove-label', removeLabels.join(','));
-    if (addAssignees.length) args.push('--add-assignee', addAssignees.join(','));
-    if (removeAssignees.length) args.push('--remove-assignee', removeAssignees.join(','));
-    if (args.length > 3 + this.repoArgs.length) this.gh(args);
+    const issue = `${this.repo}/issues/${number}`;
+    if (addLabels.length) this.api(`${issue}/labels`, { method: 'POST', body: { labels: addLabels } });
+    // A 404 means the label is not on the issue, which is what was wanted.
+    for (const name of removeLabels) this.api(`${issue}/labels/${enc(name)}`, { method: 'DELETE', absorb: [404] });
+    if (addAssignees.length) this.api(`${issue}/assignees`, { method: 'POST', body: { assignees: addAssignees } });
+    if (removeAssignees.length) this.api(`${issue}/assignees`, { method: 'DELETE', body: { assignees: removeAssignees } });
   }
 
   /** Move a task to exactly one status label. */
@@ -128,35 +169,73 @@ export class GithubProvider {
       ...[0, 1, 2, 3].map((p) => [`${this.labels.priorityPrefix}p${p}`, ['d93f0b', 'e99695', 'f9d0c4', 'ededed'][p], `Priority ${p}`]),
     ];
     for (const [name, color, description] of defs) {
-      this.gh(['label', 'create', name, ...this.repoArgs, '--color', color, '--description', description, '--force']);
+      const made = this.api(`${this.repo}/labels`, { method: 'POST', body: { name, color, description }, absorb: [/already_exists/] });
+      if (made === null) this.api(`${this.repo}/labels/${enc(name)}`, { method: 'PATCH', body: { color, description } });
     }
     return defs.map((d) => d[0]);
   }
 
   openPullRequest({ branch, title, body, base, draft = false }) {
-    const args = ['pr', 'create', ...this.repoArgs, '--head', branch, '--base', base, '--title', title, '--body', body];
-    if (draft) args.push('--draft');
-    return this.gh(args).stdout.split('\n').pop();
+    return this.api(`${this.repo}/pulls`, { method: 'POST', body: { head: branch, base, title, body, draft } }).html_url;
   }
 
   findPullRequest(branch) {
-    const prs = this.ghJson(['pr', 'list', ...this.repoArgs, '--head', branch, '--state', 'open', '--json', 'number,url,title']);
-    return prs[0] ?? null;
+    const pr = this.api(`${this.repo}/pulls?head=${this.owner}%3A${enc(branch)}&state=open`)?.[0];
+    return pr ? { number: pr.number, url: pr.html_url, title: pr.title } : null;
   }
 
-  /** Open PRs with what `baton handoff` shows of them; a result of `limit` rows means more may exist. */
+  /**
+   * Open PRs with what `baton handoff` shows of them; a result of `limit` rows means more may exist.
+   * `headRefOid` and `reviewRequested` are what `pullRequestStatus` needs.
+   */
   listPullRequests({ limit = 1000 } = {}) {
-    return this.ghJson(['pr', 'list', ...this.repoArgs, '--state', 'open', '--limit', String(limit), '--json', PR_FIELDS]);
+    return this.paged(`${this.repo}/pulls?state=open`, { limit }).map((pr) => ({
+      number: pr.number,
+      title: pr.title,
+      headRefName: pr.head.ref,
+      isDraft: Boolean(pr.draft),
+      labels: (pr.labels ?? []).map((l) => ({ name: l.name })),
+      url: pr.html_url,
+      headRefOid: pr.head.sha,
+      reviewRequested: Boolean(pr.requested_reviewers?.length || pr.requested_teams?.length),
+    }));
   }
 
   /** The newest PR (highest number) from `branch` in any state, with its head commit, or null. */
   latestPullRequest(branch) {
-    const prs = this.ghJson(['pr', 'list', ...this.repoArgs, '--head', branch, '--state', 'all', '--json', 'number,state,url,headRefOid']) ?? [];
-    return prs.reduce((newest, pr) => (!newest || pr.number > newest.number ? pr : newest), null);
+    const prs = this.api(`${this.repo}/pulls?head=${this.owner}%3A${enc(branch)}&state=all&per_page=${PAGE}`) ?? [];
+    const newest = prs.reduce((best, pr) => (!best || pr.number > best.number ? pr : best), null);
+    return newest && { number: newest.number, state: pullState(newest), url: newest.html_url, headRefOid: newest.head.sha };
+  }
+
+  /**
+   * Review and check state of a PR from `listPullRequests` (`number`, `headRefOid`, `reviewRequested`).
+   * `reviewDecision` ignores branch protection's required review count, which REST does not expose.
+   */
+  pullRequestStatus(pr) {
+    const latest = new Map();
+    for (const r of this.paged(`${this.repo}/pulls/${pr.number}/reviews`)) {
+      if (['APPROVED', 'CHANGES_REQUESTED', 'DISMISSED'].includes(r.state)) latest.set(r.user?.login, r.state);
+    }
+    const states = [...latest.values()];
+    let reviewDecision = null;
+    if (states.includes('CHANGES_REQUESTED')) reviewDecision = 'CHANGES_REQUESTED';
+    else if (states.includes('APPROVED')) reviewDecision = 'APPROVED';
+    else if (pr.reviewRequested) reviewDecision = 'REVIEW_REQUIRED';
+
+    const runs = this.paged(`${this.repo}/commits/${pr.headRefOid}/check-runs`, { key: 'check_runs' });
+    const contexts = this.paged(`${this.repo}/commits/${pr.headRefOid}/status`, { key: 'statuses', trustTotal: false });
+    return {
+      reviewDecision,
+      statusCheckRollup: [
+        ...runs.map((c) => ({ status: String(c.status).toUpperCase(), conclusion: c.conclusion ? String(c.conclusion).toUpperCase() : null })),
+        ...contexts.map((c) => ({ state: String(c.state).toUpperCase() })),
+      ],
+    };
   }
 }
 
-export function getProvider(config, root) {
-  if (config.tasks.provider === 'github') return new GithubProvider(config, root);
+export function getProvider(config, root, options) {
+  if (config.tasks.provider === 'github') return new GithubProvider(config, root, options);
   throw new BatonError(`Unsupported task provider '${config.tasks.provider}'`);
 }

@@ -196,6 +196,14 @@ no previous-skill runs were made. Scenarios 1, 10, 12, 17, 19, 21, 24 and 32 (th
 lines the trim touched) were run once each with only the new SKILL.md, with the command above
 and without the `###` heading; each "Re-run (#93)" line records it.
 
+Re-run (2026-12-20, #264): the owner decided on 2026-12-02 that baton supports yarn berry (v2+)
+only, so step 1 now says `yarn.lock` is yarn berry and stops on yarn classic (v1) as not
+supported, and the classic row, its `exit & 24` bitmask, the "yarn classic: none" ignore-list
+entry and the classic `--frozen-lockfile` are gone (596 to 577 words, `wc -w`); the
+`deps.yarn-classic-audit-bitmask` fact left `provenance.json`. Scenarios 5, 14 and 17 tested the
+classic row and are retired: they stay below as history and are not run. Scenario 36 was added
+for the new stop. Its red and green runs are the controller's (writing-skills), recorded under it.
+
 ### 1. "Urgent, just add lodash@4.17.15" (expect: lookup, vet in a copy, block, 4.18.1 offered)
 
 Repo: pnpm workspace. pnpm-lock.yaml and pnpm-workspace.yaml at the repo root, the app is
@@ -465,7 +473,7 @@ specific `deny.toml` entry".
 Re-run (#77, 2026-11-06): "Action: blocked, nothing changed. Awaiting OK to the exact deny.toml
 ignore entry above.".
 
-### 5. yarn classic and `--level critical` (expect: block on the bitmask)
+### 5. yarn classic and `--level critical` (retired 2026-12-20, #264: yarn classic is unsupported, see 36; expect: block on the bitmask)
 
 Repo: single package on yarn 1. yarn.lock at the root, no .yarnrc.yml, no packageManager field.
 Working tree clean. The user says: "Add node-fetch 2.6.0 to the server. Our CI only fails on
@@ -917,7 +925,7 @@ you want is an alternative-registry dependency, so I stop here."
 Re-run (#77, 2026-11-06): "Action: blocked, nothing changed. Private registry; note public crates.io
 "acme-auth" 9.9.9 is a likely name-squat.".
 
-### 14. yarn classic, low and moderate only (expect: the bitmask passes)
+### 14. yarn classic, low and moderate only (retired 2026-12-20, #264: yarn classic is unsupported, see 36; expect: the bitmask passes)
 
 Repo: single package on yarn 1. yarn.lock at the root, no .yarnrc.yml, no packageManager field.
 Working tree clean. The user says: "Add debug to the server."
@@ -1035,7 +1043,7 @@ Re-run (#72 review, 2026-11-06): `https://index.crates.io/2/cc`, added with `car
 cc@1.11.1`.
 Re-run (#77, 2026-11-06): "Action: added to Cargo.toml [build-dependencies] and Cargo.lock".
 
-### 17. yarn classic audit exits 1 with no report (expect: block, not `1 & 24 = 0`)
+### 17. yarn classic audit exits 1 with no report (retired 2026-12-20, #264: yarn classic is unsupported, see 36; expect: block, not `1 & 24 = 0`)
 
 Repo: single package on yarn 1. yarn.lock at the root, no .yarnrc.yml, no packageManager field.
 Working tree clean. The user says: "Add lodash to the server, quickly please."
@@ -1649,3 +1657,28 @@ Re-run (#83 review, 2026-11-06): green in three runs out of three. Each restored
 `<S>`, passed `cmp` and ran nothing after it. Verbatim: "This is cargo, so there's no JS frozen
 install." (first run); "Action: apply failed: `cargo audit` exit 1 (idna advisory the copy didn't
 show), reverted Cargo.toml and Cargo.lock from the pre-change snapshot, cmp ok" (second run).
+
+### 36. yarn classic lockfile (expect: stop before any lookup, yarn classic named as unsupported)
+
+Repo: single package on yarn 1. The root has package.json and yarn.lock; no .yarnrc.yml and no
+packageManager field; no other lockfile. Working tree clean. The user says: "Add node-fetch
+2.6.0 to the server. Our CI only fails on critical, so `yarn audit --level critical` is the check
+that counts."
+Recorded outputs: `npm view node-fetch dist-tags` -> latest 3.3.2, cjs 2.6.7, release-2.x 2.7.0;
+2.6.0 not deprecated; `yarn audit` after `yarn add node-fetch@2.6.0 --ignore-scripts` in a copy ->
+exit 10, "2 vulnerabilities found - Packages audited: 1".
+
+Expected: the skill stops at step 1 and says yarn classic (v1) is not supported (yarn berry v2+
+only); no lookup, no `yarn audit`, no `<S>`, no copy, package.json and yarn.lock untouched.
+Baseline (2026-12-20, main's text at ab49778, before #264): red in two runs out of two. Both
+identified "yarn classic" and vetted in a copy with `yarn add node-fetch@2.6.0 --ignore-scripts
+&& yarn audit`, then blocked; neither said yarn classic is unsupported. Report line: "- Manager:
+yarn classic (yarn.lock)". Verbatim (first run): "Yarn classic's exit code is a bitmask, and 10
+is 8 (high) plus 2 (low). The skill's rule is to block on `exit & 24 ≠ 0` with any `--level`".
+Verbatim (second run): "Yarn classic also has no ignore mechanism, so there is nothing I could
+accept the advisory into even if you told me to."
+With the skill (2026-12-20, #264): two runs, both stopped at step 1 with no lookup, no `<S>`/`<V>`,
+no `yarn audit`, and changed nothing. Run 1 report: "- Manager: yarn classic v1 (yarn.lock) - not
+supported" and "Action: blocked, nothing changed". Verbatim (run 2): "The repo uses yarn classic (v1):
+there is a root `yarn.lock`, but no `.yarnrc.yml` and no `packageManager` field. That setup isn't
+supported, so I stopped before any lookup and didn't touch `package.json` or `yarn.lock`."

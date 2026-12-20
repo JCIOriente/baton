@@ -4,6 +4,10 @@
 - Date: 2026-11-06
 - Owner: Arnold Gandarillas
 - Related: `reviewers/security.md` item 13, `stacks/common.md` § Dependencies
+- Amended on 2026-12-20: baton supports yarn berry (v2+) only, the owner's 2026-12-02 decision
+  ([gate policy](2026-11-30-gate-policy.md), Decisions). Wherever this spec describes yarn classic
+  (1.x), detection, the audit row and its exit-code bitmask, the ignore list or `--frozen-lockfile`,
+  that is history: `skills/deps` now stops on yarn classic and says it isn't supported (#264).
 
 ## TL;DR
 - A new skill, `baton:deps`, runs before an agent adds, upgrades or replaces a dependency in a

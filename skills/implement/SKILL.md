@@ -54,7 +54,7 @@ If you notice you did it, delete that code and redo the step properly.
 
 ## 4. Stay in bounds
 
-- Place new files by the stack guide's Layout section.
+- Place new files by the stack guide's Layout section and the kind profile's Layout.
 - When a change would push a file past `structure.maxLines`, split it first in a move-only
   commit, then grow it.
 - Only modify the files the task owns. Additive changes to "touches" files (registering a

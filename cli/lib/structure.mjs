@@ -6,6 +6,7 @@
 import { spawnSync } from 'node:child_process';
 import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { directionFindings } from './direction.mjs';
 import { BatonError } from './util.mjs';
 
 /** Extensions of the stacks baton has guides for. Adding one is a baton change. */
@@ -182,9 +183,10 @@ function finding(f, max) {
  * Text output of a run: one `✖` line per finding (in the result's path order), the summary,
  * and the `--suggest-allowlist` block (empty when no file is unlisted).
  * @param {StructureResult} result
+ * @param {number} [directionCount] direction findings, counted in the summary's failures
  * @returns {{ lines: string[], summary: string, pasteBlock: string[] }}
  */
-export function formatFindings(result) {
+export function formatFindings(result, directionCount = 0) {
   /** @type {string[]} */
   const lines = [];
   for (const f of result.files) {
@@ -193,7 +195,8 @@ export function formatFindings(result) {
   }
   // Every allowlist entry is in `files` exactly once, and only entries have a non-null `allowlisted`.
   const entries = result.files.filter((f) => f.allowlisted !== null).length;
-  const failures = lines.length === 0 ? 'no failures' : `${lines.length} failures`;
+  const total = lines.length + directionCount;
+  const failures = total === 0 ? 'no failures' : `${total} failures`;
   let summary = `structure: ${result.checked} files checked, limit ${result.maxLines}, ${entries} allowlisted, ${failures}`;
   if (result.notCounted > 0) summary += `, ${result.notCounted} files not counted (no guide for their extension)`;
   const unlisted = result.files.filter((f) => f.state === 'unlisted');
@@ -285,7 +288,7 @@ function unlistedReason(top, path, exclude) {
  * `baton structure`: checks every counted file of the checkout at `top` against
  * `config.structure`. Text goes to stderr; `--json` also prints the result on stdout. Writes no file.
  * @param {string} top
- * @param {{ structure: { maxLines: number, exclude: string[], allowlist: Record<string, number> } }} config
+ * @param {{ structure: { maxLines: number, exclude: string[], allowlist: Record<string, number> }, deployables?: { path: string }[] }} config
  * @param {{ json: boolean, suggestAllowlist: boolean }} opts
  * @returns {{ ok: boolean }}
  */
@@ -327,13 +330,21 @@ export function runStructure(top, config, { json, suggestAllowlist }) {
   }
 
   const result = checkStructure({ files, skippedForExtension, config: config.structure });
-  const { lines, summary, pasteBlock } = formatFindings(result);
-  const text = [...lines, summary, ...(suggestAllowlist ? pasteBlock : [])];
+  // The direction check only means something with two or more deployables (docs/specs/2026-12-06-monorepos.md).
+  const deployables = /** @type {{ path: string }[]} */ (config.deployables ?? []);
+  const direction = deployables.length >= 2 ? directionFindings({ root: top, config }) : null;
+  const directionLines = (direction ?? []).map(
+    (d) =>
+      `✖ ${shownPath(d.manifest)}: depends on deployable '${shownPath(d.to)}' (${shownPath(d.dependency)}), which deployables[${deployables.findIndex((e) => e.path === d.from)}].dependsOn doesn't list`,
+  );
+  const { lines, summary, pasteBlock } = formatFindings(result, directionLines.length);
+  const ok = result.ok && directionLines.length === 0;
+  const text = [...lines, ...directionLines, summary, ...(suggestAllowlist ? pasteBlock : [])];
   process.stderr.write(`${text.join('\n')}\n`);
   if (json) {
     // The contract's row is exactly { path, lines, allowlisted, state }: `why` stays in the text.
     const rows = result.files.map(({ path, lines: n, allowlisted, state }) => ({ path, lines: n, allowlisted, state }));
-    process.stdout.write(`${JSON.stringify({ ...result, files: rows }, null, 2)}\n`);
+    process.stdout.write(`${JSON.stringify({ ...result, ok, files: rows, ...(direction && { direction }) }, null, 2)}\n`);
   }
-  return { ok: result.ok };
+  return { ok };
 }

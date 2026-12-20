@@ -1,6 +1,10 @@
 # The `validate` steps in .baton/config.json are the source of truth for checks: `baton verify` runs
 # them locally and `baton verify --stage ci` in GitHub CI. `make ci` is a convenience that runs the same recipes.
-.PHONY: ci secrets lint test plugin-validate evals
+.PHONY: setup ci secrets lint test plugin-validate evals
+
+# Installs gitleaks and the npm dependencies. Run once per clone (and per cloud session).
+setup:
+	scripts/setup.sh
 
 ci: secrets lint test plugin-validate
 

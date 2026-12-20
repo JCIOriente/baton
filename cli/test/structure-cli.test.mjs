@@ -267,7 +267,7 @@ test('structure CLI treats a tracked file whose folder became a file as missing'
   assert.equal(res.stderr, 'structure: 0 files checked, limit 500, 0 allowlisted, no failures, 1 files not counted (no guide for their extension)\n');
 });
 
-test('structure CLI names the path it cannot inspect', (t) => {
+test('structure CLI names the path it cannot inspect', { skip: process.getuid?.() === 0 && 'root ignores file permissions' }, (t) => {
   const { root } = repo(t, { files: { 'locked/x.js': lines(1) } });
   chmodSync(join(root, 'locked'), 0o000);
   let res;
@@ -302,4 +302,37 @@ test('structure CLI keeps the bytes of a listed path that is not valid UTF-8', (
     ['a.js', 'b�.js'],
   );
   assert.ok(listed[1].raw.equals(bad));
+});
+
+test('baton structure fails on an undeclared edge', (t) => {
+  const files = {
+    'lib/package.json': JSON.stringify({ name: '@acme/lib' }),
+    'web/package.json': JSON.stringify({ dependencies: { '@acme/lib': '1' } }),
+  };
+  const deployables = [
+    { path: 'lib', kind: 'library' },
+    { path: 'web', kind: 'web-app' },
+  ];
+  const { root } = repo(t, { files, config: { deployables } });
+  const res = baton(root, 'structure', '--json');
+  assert.equal(res.status, 1);
+  assert.deepEqual(findings(res.stderr), ["✖ web/package.json: depends on deployable 'lib' (@acme/lib), which deployables[1].dependsOn doesn't list"]);
+  assert.equal(JSON.parse(res.stdout).ok, false);
+  assert.match(summary(res.stderr), /, 1 failures/);
+  assert.deepEqual(JSON.parse(res.stdout).direction, [{ manifest: 'web/package.json', from: 'web', to: 'lib', dependency: '@acme/lib' }]);
+
+  deployables[1].dependsOn = ['lib'];
+  const ok = repo(t, { files, config: { deployables } });
+  const passed = baton(ok.root, 'structure', '--json');
+  assert.equal(passed.status, 0);
+  assert.equal(JSON.parse(passed.stdout).ok, true);
+  assert.deepEqual(JSON.parse(passed.stdout).direction, []);
+});
+
+test('baton structure output is unchanged with one deployable', (t) => {
+  const files = { 'web/package.json': JSON.stringify({ name: 'web' }) };
+  const { root } = repo(t, { files, config: { deployables: [{ path: 'web', kind: 'web-app' }] } });
+  const res = baton(root, 'structure', '--json');
+  assert.equal(res.status, 0);
+  assert.equal(Object.hasOwn(JSON.parse(res.stdout), 'direction'), false);
 });

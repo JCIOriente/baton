@@ -27,7 +27,7 @@ Fill `${CLAUDE_PLUGIN_ROOT}/templates/pr-body.md` into a temp file: at most two 
 headings. The first says what changes and why, then lists each ruling on its own line as
 `Ruling: <what> — <why> — <cost if wrong>`, any deviation from the spec or plan included. Take the
 rulings from the implementer's report in this session, or, when implement ran in another session,
-from the handoff comment on the issue (`gh issue view <n> --comments`). When there are none, the
+from the handoff comment on the issue (`gh api 'repos/{owner}/{repo}/issues/<n>/comments?per_page=100'`). When there are none, the
 first paragraph is only the what and why. The second says how it was verified and what was
 *not*, the review outcome (from `baton:review`) and related work left out. Don't add attribution
 or co-author lines; the commits carry those. Then:
@@ -77,23 +77,24 @@ Merge only when the user, or the project's policy file, says agents may merge. O
 hand the PR URL to the user and stop there.
 
 ```bash
-gh pr merge <pr> --squash --delete-branch   # use git.mergeStrategy from config
+gh api -X PUT repos/{owner}/{repo}/pulls/<pr>/merge -f merge_method=squash \
+  && git push origin --delete <branch>   # merge_method from git.mergeStrategy; the delete runs only after a merge
+# skip the delete when GitHub already deleted the branch: "remote ref does not exist"
 ```
 
 Merging with `Closes #N` closes the issue. Then clean up:
 
 ```bash
-baton worktree clean                  # from the main checkout; may already be gone
+baton worktree clean                  # from the main checkout; the task worktree may already be gone
 git -C <main checkout> branch --show-current
 git -C <main checkout> pull --ff-only # only when the line above printed git.baseBranch
 ```
 
-Report worktrees clean keeps (dirty, unpushed) and any it reports outside `.worktrees/`; never
-force them.
-The fast-forward keeps the config and docs the main checkout serves current. If the main
-checkout is on another branch, don't pull: report it, since the base branch stays behind. If the
-pull can't fast-forward (local commits, uncommitted changes), report that to the user. Never
-reset, stash, rebase or switch the main checkout: what is there may be someone else's.
+Report what clean keeps or skips (dirty, unpushed, locked, `removal failed`), any it reports
+outside `.worktrees/`, and a non-zero exit; never force them.
+If the main checkout is on another branch, don't pull: report it, since the base branch stays
+behind. If the pull can't fast-forward (local commits, uncommitted changes), report that to the
+user. Never reset, stash, rebase or switch the main checkout: what is there may be someone else's.
 
 ## 5. Unblock, learn, report
 
@@ -102,7 +103,7 @@ baton unblock     # tasks waiting on this one become ready
 ```
 
 Tick the task in the spec's "Implementation status" section: in this PR, or in a small follow-up
-from a worktree made with `baton worktree add <name>`, opened with `gh pr create`.
+from a worktree made with `baton worktree add <name>`, opened with `gh api repos/{owner}/{repo}/pulls -f head=<branch> -f base=<base> -f title=<title> -F body=@<file>`.
 Run `baton:retro` for the task, so that lessons from review and verification land in the repo.
 
 Report the PR URL, merge commit, closed issue, the tasks this unblocked, and any lessons proposed.

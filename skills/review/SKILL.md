@@ -11,8 +11,9 @@ angle. Never review your diff in the context you wrote it in.
 
 ## 1. Gather inputs
 
-Diff command (`git diff <baseBranch>...HEAD` or `gh pr diff <n>`), task text (`baton show <n>`,
-saved to a file), linked spec and plan, guide paths from `<baton>`, and briefs from
+Diff command (`git diff <baseBranch>...HEAD` or `gh api repos/{owner}/{repo}/pulls/<n> -H 'Accept: application/vnd.github.diff'`), task text (`baton show <n>`,
+saved to a file), linked spec and plan, guide paths from `<baton>` (the kind profile
+included), and briefs from
 `baton reviewers --json`; tell each its focus files and that it may read others. Record
 `git rev-parse HEAD` before each dispatch.
 

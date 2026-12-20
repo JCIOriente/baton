@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-function readJson(path) {
+export function readJson(path) {
   try {
     return JSON.parse(readFileSync(path, 'utf8'));
   } catch {
@@ -9,7 +9,7 @@ function readJson(path) {
   }
 }
 
-function read(path) {
+export function read(path) {
   try {
     return readFileSync(path, 'utf8');
   } catch {
@@ -18,7 +18,7 @@ function read(path) {
 }
 
 /** Find manifests at the root and one level down (covers simple monorepos: apps/*, crates/*). */
-function manifests(root, name) {
+export function manifests(root, name) {
   const found = [];
   if (existsSync(join(root, name))) found.push(join(root, name));
   for (const dir of ['.', 'apps', 'packages', 'crates', 'services']) {
@@ -43,6 +43,14 @@ export function hasDependencies(root) {
   });
 }
 
+/** Berry when `.yarnrc.yml` exists or package.json `packageManager` is yarn@2 or later; classic otherwise. */
+function isYarnBerry(root) {
+  if (existsSync(join(root, '.yarnrc.yml'))) return true;
+  const declared = readJson(join(root, 'package.json'))?.packageManager;
+  const major = typeof declared === 'string' ? /^yarn@(\d+)/.exec(declared)?.[1] : undefined;
+  return major !== undefined && Number(major) >= 2;
+}
+
 /** Guess stacks and a package manager from manifests. Used only to seed `baton init`. */
 export function detectStacks(root) {
   const stacks = new Set();
@@ -62,7 +70,7 @@ export function detectStacks(root) {
 
   if (existsSync(join(root, 'pnpm-lock.yaml'))) packageManager = 'pnpm';
   else if (existsSync(join(root, 'bun.lockb')) || existsSync(join(root, 'bun.lock'))) packageManager = 'bun';
-  else if (existsSync(join(root, 'yarn.lock'))) packageManager = 'yarn';
+  else if (existsSync(join(root, 'yarn.lock'))) packageManager = isYarnBerry(root) ? 'yarn' : 'yarn-classic';
   else if (existsSync(join(root, 'package-lock.json'))) packageManager = 'npm';
 
   for (const p of manifests(root, 'Cargo.toml')) {
@@ -82,28 +90,12 @@ export function detectStacks(root) {
 /** Suggest per-worktree setup commands (worktrees don't share installed dependencies). */
 export function suggestSetup({ packageManager }) {
   if (!packageManager) return [];
-  const install = { npm: 'npm ci', pnpm: 'pnpm install --frozen-lockfile', yarn: 'yarn install --immutable', bun: 'bun install --frozen-lockfile' }[
-    packageManager
-  ];
-  return [{ name: 'install', run: install }];
-}
+  const install = {
+    npm: 'npm ci',
+    pnpm: 'pnpm install --frozen-lockfile',
+    yarn: 'yarn install --immutable',
 
-/** Suggest validation commands for the detected stacks. The user is expected to review them. */
-export function suggestValidate({ stacks, packageManager }, { remote = 'origin', baseBranch = 'main' } = {}) {
-  const v = [];
-  if (stacks.includes('rust') || stacks.includes('rust-tokio-postgres')) {
-    v.push({ name: 'fmt', run: 'cargo fmt --all -- --check', gates: ['format'] });
-    v.push({ name: 'clippy', run: 'cargo clippy --all-targets --all-features -- -D warnings', gates: ['lint', 'types'] });
-    v.push({ name: 'cargo-test', run: 'cargo test --all', gates: ['unit-tests', 'integration-tests'] });
-  }
-  if (packageManager) {
-    const pm = packageManager === 'npm' ? 'npm run' : packageManager;
-    if (stacks.includes('typescript')) v.push({ name: 'typecheck', run: `${pm} typecheck`, gates: ['types'] });
-    v.push({ name: 'lint', run: `${pm} lint`, gates: ['lint'] });
-    v.push({ name: 'js-test', run: `${pm} test`, gates: ['unit-tests'] });
-  }
-  // Both target projects are public: refuse to ship secrets. Requires gitleaks on PATH.
-  // Scans only this branch's commits. Requires gitleaks >= 8.19 on PATH.
-  v.push({ name: 'secrets', run: `gitleaks git --no-banner --redact --log-opts="${remote}/${baseBranch}..HEAD"`, gates: ['secrets'] });
-  return v;
+    bun: 'bun install --frozen-lockfile',
+  }[packageManager];
+  return install ? [{ name: 'install', run: install }] : [];
 }

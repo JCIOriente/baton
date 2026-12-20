@@ -1,28 +1,11 @@
-import { hasDependencies } from './detect.mjs';
+import { STATIC_GATES } from './catalog.mjs';
+import { stepCoverage } from './deployables.mjs';
+import { detectStacks } from './detect.mjs';
+import { suggestFor, wantedFromRows } from './suggest.mjs';
 
-// Catalog order: static gates come first; verify runs steps in config order, doctor checks this order.
-const CATALOG = [
-  ['secrets', true],
-  ['install', true],
-  ['format', true],
-  ['lint', true],
-  ['structure', true],
-  ['types', true],
-  ['generated', true],
-  ['migrations', false],
-  ['dead-code', true],
-  ['unused-deps', true],
-  ['audit', true],
-  ['unit-tests', false],
-  ['integration-tests', false],
-  ['build', false],
-  ['budget', false],
-  ['e2e', false],
-  ['publish', false],
-];
+export { applicableGates, GATES, NEVER_ADVISORY, STATIC_GATES } from './catalog.mjs';
+export { suggestValidate, YARN_CLASSIC_NOTE } from './suggest.mjs';
 
-export const GATES = Object.freeze(CATALOG.map(([g]) => g));
-export const STATIC_GATES = new Set(CATALOG.filter(([, s]) => s).map(([g]) => g));
 export const STAGES = Object.freeze(['commit', 'local', 'ci']);
 export const DEFAULT_STAGES = Object.freeze(['local', 'ci']);
 
@@ -40,45 +23,53 @@ export function normalizeStep(step) {
   return out;
 }
 
-/** Gates that apply to this repo, in catalog order. */
-export function applicableGates({ root, config }) {
-  const stacks = config.stacks ?? [];
-  const has = (...names) => names.find((s) => stacks.includes(s));
-  const deps = hasDependencies(root);
-  const rules = {
-    secrets: () => 'always',
-    format: () => 'always',
-    lint: () => 'always',
-    structure: () => 'always',
-    'unit-tests': () => 'always',
-    install: () => deps && 'a package.json with dependencies or a Cargo.toml exists',
-    audit: () => deps && 'a package.json with dependencies or a Cargo.toml exists',
-    'unused-deps': () => deps && 'a package.json with dependencies or a Cargo.toml exists',
-    types: () => has('typescript', 'rust', 'rust-tokio-postgres') && `stack ${has('typescript', 'rust', 'rust-tokio-postgres')} enabled`,
-    migrations: () => has('postgres') && 'stack postgres enabled',
-    e2e: () => has('e2e') && 'stack e2e enabled',
-    build: () => has('react') && 'stack react enabled',
-    publish: () => config.release?.publish?.length > 0 && 'release.publish is set',
+/**
+ * Doctor findings: applicable gates nobody covers or skips, each with its suggestion; steps that
+ * cover no gate; and steps that run only in stage ci while CI is disabled. `root` is the repo the
+ * suggestions read (manifests, the detected package manager).
+ */
+export function coverageFindings(config, applicable, root) {
+  const deployables = config.deployables ?? [];
+  const raw = config.validate ?? [];
+  const steps = raw.map(normalizeStep);
+  // gates.skip covers the repo and every deployable; an entry's skip adds to it for its own rows
+  // (and, as the only entry, for the repo's rows too).
+  const skipFor = (deployable) => {
+    const entry = deployable === undefined ? (deployables.length === 1 ? deployables[0] : undefined) : deployables.find((d) => d.path === deployable);
+    return { ...config.gates?.skip, ...entry?.skip };
   };
-  return GATES.flatMap((gate) => {
-    const why = rules[gate]?.();
-    return why ? [{ gate, why }] : [];
-  });
-}
-
-/** Doctor findings: applicable gates nobody covers or skips, and steps that cover no gate. */
-export function coverageFindings(config, applicable) {
-  const steps = (config.validate ?? []).map(normalizeStep);
-  const covered = new Set(steps.flatMap((s) => s.gates));
-  const skipped = config.gates?.skip ?? {};
+  const isCovered = ({ gate, deployable }) =>
+    steps.some((s, i) => s.gates.includes(gate) && (deployable === undefined || stepCoverage(raw[i], deployables).paths.includes(deployable)));
+  const isSkipped = ({ gate, deployable }) => Object.hasOwn(skipFor(deployable), gate);
+  const gaps = applicable.filter((row) => !isCovered(row) && !isSkipped(row));
   const findings = [];
-  for (const { gate, why } of applicable) {
-    if (!covered.has(gate) && !Object.hasOwn(skipped, gate)) {
-      findings.push({ kind: 'gates', message: `gate '${gate}' applies (${why}) but no step covers it and gates.skip doesn't list it` });
+  if (gaps.length) {
+    const { packageManager } = detectStacks(root);
+    const wanted = wantedFromRows(gaps);
+    const { byGate } = suggestFor(wanted, { root, config, packageManager });
+    for (const { gate, why, deployable } of gaps) {
+      const message =
+        deployable === undefined
+          ? `gate '${gate}' applies (${why}) but no step covers it and gates.skip doesn't list it${suggestion(byGate[gate])}`
+          : `gate '${gate}' applies to deployable '${deployable}' (${why}) but no step covers it there and no skip lists it${suggestion(byGate[`${gate}@${deployable}`])}`;
+      findings.push({ kind: 'gates', message });
     }
   }
   for (const s of steps) if (!s.gates.length) findings.push({ kind: 'gates', message: `step '${s.name}' covers no gate` });
+  if (config.ci?.enabled === false) {
+    for (const s of steps.filter((st) => st.stages.length === 1 && st.stages[0] === 'ci')) {
+      findings.push({ kind: 'gates', message: `step '${s.name}' runs only in stage ci, but ci.enabled is false, so it never runs` });
+    }
+  }
   return findings;
+}
+
+/** The suffix of an uncovered-gate finding: its steps, then a pointer to a merged step, or a note. */
+function suggestion(entry) {
+  if (!entry) return '';
+  const parts = entry.steps.map((s) => JSON.stringify(s));
+  if (entry.pointer) parts.push(`the step for gate '${entry.pointer}' covers it.`);
+  return `${parts.length ? `. Suggested: ${parts.join('; ')}` : ''}${entry.note ? `. ${entry.note}` : ''}`;
 }
 
 /** Doctor findings: a step with static gates that runs after a step with non-static gates. */

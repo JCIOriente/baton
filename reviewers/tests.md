@@ -39,7 +39,11 @@ check) and see whether any test catches it.
    assertions on unordered collections as if ordered.
 8. Test hygiene that hides failures: `.only`, `.skip`, `#[ignore]` without a reason, empty
    `catch` in tests, assertions inside callbacks that may never run.
-9. Names: the test name states the behavior (`rejects_member_of_other_org`), so a failure
+9. Level claims: a test whose name, path or plan entry claims a level or a boundary its body
+   contradicts (a test named for the database that mocks the database client). It is a finding
+   when the task or spec relies on that level for an acceptance criterion, and a `[minor]`
+   finding otherwise (minor never blocks approval).
+10. Names: the test name states the behavior (`rejects_member_of_other_org`), so a failure
    explains itself.
 
 ## Do not flag

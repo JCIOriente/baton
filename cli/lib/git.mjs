@@ -161,4 +161,11 @@ export function pathExists(p) {
   return existsSync(p);
 }
 
+export function detectBaseBranch(root) {
+  const head = git(['symbolic-ref', '--short', 'refs/remotes/origin/HEAD'], { cwd: root, allowFail: true });
+  if (head.code === 0) return head.stdout.replace(/^origin\//, '');
+  const local = git(['symbolic-ref', '--short', 'HEAD'], { cwd: root, allowFail: true });
+  return local.code === 0 ? local.stdout : 'main';
+}
+
 export { join };
