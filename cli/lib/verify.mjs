@@ -7,26 +7,29 @@ import { stepCoverage } from './deployables.mjs';
 import { normalizeStep } from './gates.mjs';
 import { BatonError, runShell } from './util.mjs';
 
-/** Run one step with today's stderr lines. Returns its exit code; a missing `cwd` fails the step. */
-function runStep(step, top, label) {
-  process.stderr.write(`\n▶ [${label}] ${step.name}: ${step.run}\n`);
+/**
+ * Run one step, reporting its progress lines through `onLine`; the step's own stdout goes to `stdout`
+ * (a spawn stdio value). Returns its exit code; a missing `cwd` fails the step.
+ */
+function runStep(step, top, label, { onLine, stdout }) {
+  onLine(`\n▶ [${label}] ${step.name}: ${step.run}\n`);
   const cwd = step.cwd ? join(top, step.cwd) : top;
   if (!existsSync(cwd)) {
-    process.stderr.write(`✖ ${step.name} failed (cwd ${step.cwd} not found)\n`);
+    onLine(`✖ ${step.name} failed (cwd ${step.cwd} not found)\n`);
     return null;
   }
-  const code = runShell(step.run, { cwd, stdout: 'stderr' });
-  if (code !== 0) process.stderr.write(`✖ ${step.name} failed (exit ${code})\n`);
-  else process.stderr.write(`✔ ${step.name}\n`);
+  const code = runShell(step.run, { cwd, stdout });
+  if (code !== 0) onLine(`✖ ${step.name} failed (exit ${code})\n`);
+  else onLine(`✔ ${step.name}\n`);
   return code;
 }
 
-/** Run `setup` steps ({ name, run, cwd? }) in order, stopping at the first failure. Output goes to stderr. */
-export function runSetup(steps, top) {
+/** Run `setup` steps ({ name, run, cwd? }) in order, stopping at the first failure. Progress goes to `onLine`, step output to `stdout` (see runStep). */
+export function runSetup(steps, top, report) {
   const results = [];
   for (const step of steps) {
     const name = step.name ?? step.run;
-    const code = runStep({ ...step, name }, top, 'setup');
+    const code = runStep({ ...step, name }, top, 'setup', report);
     results.push({ name, run: step.run, code });
     if (code !== 0) return { ok: false, results };
   }
@@ -39,9 +42,9 @@ export function runSetup(steps, top) {
  * `deployable` (a path) keeps the deployable steps covering it, `repo` the repo steps; `only` then
  * keeps the steps named `only` or covering gate `only`. An empty selection throws a BatonError
  * listing the stage's steps. `skip` is `gates.skip`, `deployables` is `config.deployables ?? []`,
- * and `now` is the clock (read at call time).
+ * `now` is the clock (read at call time); `onLine` and `stdout` are the reporter of runStep.
  */
-export function runStage(steps, top, { stage, only, label, skip, deployable, repo, deployables = [], now = () => Date.now() }) {
+export function runStage(steps, top, { stage, only, label, skip, deployable, repo, deployables = [], now = () => Date.now(), onLine, stdout }) {
   const repoSlice = Boolean(repo);
   if (deployable !== undefined && repoSlice) throw new BatonError("--deployable and --repo can't be used together");
   if (deployable !== undefined && !deployables.some((d) => d.path === deployable)) {
@@ -76,7 +79,7 @@ export function runStage(steps, top, { stage, only, label, skip, deployable, rep
       results.push({ ...entry, status: 'not-run', code: null });
       continue;
     }
-    const code = runStep(s, top, label);
+    const code = runStep(s, top, label, { onLine, stdout });
     results.push({ ...entry, status: code === 0 ? 'passed' : 'failed', code });
     if (code !== 0 && s.blocking) stopped = true;
   }
