@@ -15,8 +15,15 @@ import { opts, PLUGIN_ROOT, print } from './shared.mjs';
 
 export function doctor(argv) {
   const { values } = opts(argv);
+  const findings = doctorFindings({ loaded: loadConfig(), pluginRoot: PLUGIN_ROOT });
+  if (values.json) print(findings);
+  else print(findings.length ? findings.map((f) => `- [${f.kind}] ${f.message}`).join('\n') : 'No problems found.');
+  if (findings.length) process.exitCode = 1;
+}
+
+/** What `baton doctor` reports for a loaded config: `{ kind, message }` findings, in report order. */
+export function doctorFindings({ loaded, pluginRoot }) {
   const findings = [];
-  const loaded = loadConfig();
   if (!loaded.found) {
     const branch = branchWithoutConfig(loaded);
     const message = branch ? `${branch[0]} (${branch[1].hint.replace(/\.$/, '')})` : 'No .baton/config.json (run `baton init`)';
@@ -40,7 +47,7 @@ export function doctor(argv) {
   const notEnabled = detectStacks(top).stacks.filter((s) => !config.stacks.includes(s));
   if (notEnabled.length) findings.push({ kind: 'stacks', message: `Detected but not enabled: ${notEnabled.join(', ')}` });
 
-  for (const f of factsVsInstalled(loadProvenance(PLUGIN_ROOT), installedVersions(top))) {
+  for (const f of factsVsInstalled(loadProvenance(pluginRoot), installedVersions(top))) {
     findings.push({
       ...f,
       message: `${f.pkg.replace(/^\w+:/, '')} ${f.installed} installed, but ${f.file} assumes ${f.requires} (${f.fact}). Upgrade, or record the exception in the project conventions.`,
@@ -89,9 +96,7 @@ export function doctor(argv) {
     findings.push({ kind: 'worktree', message: 'The commit-gates hook is missing, but a validate step runs in the commit stage (run `baton hooks install`)' });
   }
 
-  if (values.json) print(findings);
-  else print(findings.length ? findings.map((f) => `- [${f.kind}] ${f.message}`).join('\n') : 'No problems found.');
-  if (findings.length) process.exitCode = 1;
+  return findings;
 }
 
 export async function upstream(argv) {
