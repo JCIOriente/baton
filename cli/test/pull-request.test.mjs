@@ -181,3 +181,20 @@ test('done_preflight_warns_without_base', (t) => {
     (err) => /^Not reviewed/.test(err.message) && err.warnings?.[0] === warning,
   );
 });
+
+test('baton done writes the base warning before the error of a later gate', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'baton-done-warn-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  git(root, 'init', '-q', '-b', 'trunk');
+  mkdirSync(join(root, '.baton'));
+  writeFileSync(join(root, '.baton/config.json'), JSON.stringify({ workflow: { requireReview: true } }));
+  git(root, 'add', '-A');
+  git(root, 'commit', '-qm', 'init');
+  git(root, 'checkout', '-qb', `${DEFAULT_CONFIG.git.branchPrefix}/1-x`);
+  const cli = new URL('../baton.mjs', import.meta.url).pathname;
+  const res = spawnSync(process.execPath, [cli, 'done'], { cwd: root, env: { ...GIT_ENV, GH_TOKEN: '' }, encoding: 'utf8' });
+  assert.equal(res.status, 1);
+  const warning = res.stderr.indexOf('warning: the base branch could not be resolved');
+  assert.ok(warning >= 0, res.stderr);
+  assert.ok(warning < res.stderr.indexOf('baton: Not reviewed'), res.stderr);
+});

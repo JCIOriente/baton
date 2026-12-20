@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -145,4 +146,29 @@ test('runSetup reports its steps through the callback', () => {
   const res = runSetup([{ run: 'exit 2' }, { run: 'true' }], process.cwd(), { onLine: (t) => lines.push(t), stdout: 'ignore' });
   assert.equal(res.ok, false);
   assert.deepEqual(lines, ['\n▶ [setup] exit 2: exit 2\n', '✖ exit 2 failed (exit 2)\n']);
+});
+
+test('runStage sends a step output to the given stdout target', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'baton-stdout-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const fd = openSync(join(dir, 'out.log'), 'w');
+  try {
+    runStage([{ name: 'noisy', run: 'echo noise' }], dir, { stage: 'local', label: 'verify', onLine: () => {}, stdout: fd });
+  } finally {
+    closeSync(fd);
+  }
+  assert.equal(readFileSync(join(dir, 'out.log'), 'utf8'), 'noise\n');
+});
+
+test('baton verify --json keeps step output off stdout', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'baton-verify-json-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  spawnSync('git', ['init', '-q'], { cwd: dir });
+  spawnSync('mkdir', ['.baton'], { cwd: dir });
+  writeFileSync(join(dir, '.baton/config.json'), JSON.stringify({ validate: [{ name: 'noisy', run: 'echo noise' }] }));
+  const cli = new URL('../baton.mjs', import.meta.url).pathname;
+  const res = spawnSync(process.execPath, [cli, 'verify', '--json'], { cwd: dir, encoding: 'utf8' });
+  assert.equal(res.status, 0, res.stderr);
+  assert.equal(JSON.parse(res.stdout).ok, true);
+  assert.match(res.stderr, /^noise$/m);
 });
