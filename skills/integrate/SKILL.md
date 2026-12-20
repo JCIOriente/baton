@@ -77,8 +77,9 @@ Merge only when the user, or the project's policy file, says agents may merge. O
 hand the PR URL to the user and stop there.
 
 ```bash
-gh api -X PUT repos/{owner}/{repo}/pulls/<pr>/merge -f merge_method=squash   # merge_method from git.mergeStrategy
-git push origin --delete <branch>   # skip when GitHub already deleted it: "remote ref does not exist"
+gh api -X PUT repos/{owner}/{repo}/pulls/<pr>/merge -f merge_method=squash \
+  && git push origin --delete <branch>   # merge_method from git.mergeStrategy; the delete runs only after a merge
+# skip the delete when GitHub already deleted the branch: "remote ref does not exist"
 ```
 
 Merging with `Closes #N` closes the issue. Then clean up:
