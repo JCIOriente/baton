@@ -166,7 +166,7 @@ are literal placeholders that gh fills in:
 | `gh pr diff <pr>` | `gh api repos/{owner}/{repo}/pulls/<pr> -H 'Accept: application/vnd.github.diff'` |
 | `gh pr list --label <l>` (labels URL-encoded: `autorelease%3A%20pending`) | `gh api 'repos/{owner}/{repo}/issues?state=open&labels=<l>' --jq '.[] \| select(.pull_request) \| .number'` |
 | `gh pr list --label <l> --state merged -L 1 --json mergedAt` | `gh api 'repos/{owner}/{repo}/issues?state=closed&labels=<l>&per_page=1' --jq '.[0].number'`, then `gh api repos/{owner}/{repo}/pulls/<n> --jq .merged_at` (`<l>` URL-encoded: `autorelease%3A%20tagged`) |
-| `gh issue edit <n> --add-label <l>` / `--remove-label <l>` | `gh api repos/{owner}/{repo}/issues/<n>/labels -f 'labels[]=<l>'` / `gh api -X DELETE repos/{owner}/{repo}/issues/<n>/labels/<l>` (label URL-encoded, e.g. `priority%3Ap1`) |
+| `gh issue edit <n> --add-label <l>` / `--remove-label <l>` | `gh api repos/{owner}/{repo}/issues/<n>/labels -f 'labels[]=<l>'` / `gh api -X DELETE repos/{owner}/{repo}/issues/<n>/labels/<l>` (the label as is in the body; URL-encoded in the DELETE path (`priority%3Ap1`)) |
 | `gh pr view <pr> --json headRefName` | `gh api repos/{owner}/{repo}/pulls/<pr> --jq .head.ref` |
 | `gh pr list --state merged --search 'merged:><t>'` | `gh api -X GET search/issues -f q='repo:<owner>/<repo> is:pr is:merged base:<base> merged:><t>' --jq '.items[] \| {number, title}'` (search needs the literal owner and repo) |
 | `gh pr checks <pr> [--watch]` | `gh api 'repos/{owner}/{repo}/commits/<sha>/check-runs?per_page=100' --jq '.check_runs[] \| {name, status, conclusion}'`, re-read every 30 s until every `status` is `completed` |
