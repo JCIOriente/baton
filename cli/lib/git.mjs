@@ -168,4 +168,37 @@ export function detectBaseBranch(root) {
   return local.code === 0 ? local.stdout : 'main';
 }
 
-export { join };
+const FETCH_TIMEOUT_MS = 60_000;
+
+/**
+ * `git fetch` that can't wait on a person: no credential prompt, no stdin, and a timeout. Never
+ * throws; a fetch that fails or times out comes back with a non-zero `code` and the reason in `stderr`.
+ * `BATON_FETCH_TIMEOUT_MS` is a test-only seam that shortens the timeout, not a user setting; anything
+ * but a positive whole number is ignored.
+ */
+export function fetchRemote(args, { cwd } = {}) {
+  const override = Number(process.env.BATON_FETCH_TIMEOUT_MS);
+  const timeout = Number.isInteger(override) && override > 0 ? override : FETCH_TIMEOUT_MS;
+  try {
+    return git(['fetch', ...args], { cwd, allowFail: true, timeout, env: { GIT_TERMINAL_PROMPT: '0' } });
+  } catch (err) {
+    if (!(err instanceof BatonError)) throw err;
+    return { code: 1, stdout: '', stderr: err.message };
+  }
+}
+
+/**
+ * This branch's changes vs the base branch, with the base ref it compared against, or undefined
+ * if git can't tell (then nothing is skipped).
+ */
+export function branchDiff(config) {
+  const { remote, baseBranch } = config.git;
+  for (const base of [`${remote}/${baseBranch}`, baseBranch]) {
+    // --no-renames lists both sides of a rename, so moving CHANGELOG.md away still counts as touching it.
+    const names = git(['diff', '--name-only', '--no-renames', `${base}...HEAD`], { allowFail: true });
+    if (names.code !== 0) continue;
+    const text = git(['diff', '--unified=0', `${base}...HEAD`], { allowFail: true });
+    return { base, files: names.stdout ? names.stdout.split('\n') : [], text: text.code === 0 ? text.stdout : '' };
+  }
+  return undefined;
+}

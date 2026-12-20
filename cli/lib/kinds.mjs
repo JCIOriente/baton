@@ -2,7 +2,8 @@
 // detection, the library manifest checks and the session-context lines.
 import { existsSync, realpathSync, statSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
-import { manifests, read, readJson } from './detect.mjs';
+import { manifests } from './detect.mjs';
+import { read, readJson } from './files.mjs';
 
 export const KINDS = Object.freeze(['web-app', 'node-service', 'rust-service', 'desktop-app', 'library', 'cli']);
 

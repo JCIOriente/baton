@@ -24,7 +24,7 @@ specs and issues. When a term is ambiguous or keeps needing explanation, add it 
 | Outside worktree | A linked worktree whose folder is not inside `.worktrees/`. `status`, `clean` and `doctor` report it, `clean` never removes it, and the git guard refuses commits in it | A stale worktree record (its folder is missing) |
 | Unit | The piece of work one controller session owns from start to end: one spec (each sub-project of a split spec has its own). It closes when `baton handoff --spec <spec>` shows no open tasks in its group and its retro is done | A task (a unit usually holds several), or a deployable |
 | Gate | A name from baton's fixed gate catalog (`secrets`, `format`, `lint`, `unit-tests`, ...) for one kind of check. Covered by the `validate` steps that list it, or skipped with a reason in `gates.skip` | A workflow gate (spec before plan, review before merge), or a step |
-| Gate catalog | The fixed, ordered list of gate names in `cli/lib/gates.mjs`. Static gates come first | A repo's `validate` list |
+| Gate catalog | The fixed, ordered list of gate names in `cli/lib/catalog.mjs`. Static gates come first | A repo's `validate` list |
 | Step | One entry in `validate`: a command, the gates it covers, the stages it runs in, and whether it blocks | A gate (one step can cover several) |
 | Stage | When a step runs: `commit` (pre-commit hook), `local` (`baton verify`, `start`, `done`) or `ci` (`baton verify --stage ci`) | A workflow phase |
 | Advisory step | A step with `"blocking": false` and a `reason`: its failure is reported but doesn't stop the run or fail it | A skipped gate, which doesn't run at all |

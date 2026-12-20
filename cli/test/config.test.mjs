@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { GATES } from '../lib/catalog.mjs';
 import { DEFAULT_CONFIG, validateConfig } from '../lib/config.mjs';
-import { GATES } from '../lib/gates.mjs';
 import { deepMerge } from '../lib/util.mjs';
 
 const cfg = (over) => deepMerge(DEFAULT_CONFIG, over);

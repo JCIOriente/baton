@@ -6,19 +6,22 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileS
 import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { applicableGates } from './lib/catalog.mjs';
 import { CONFIG_DIR, CONFIG_FILE, configPath, DEFAULT_CONFIG, loadConfig } from './lib/config.mjs';
 import { buildContext } from './lib/context.mjs';
 import { lockfileFindings } from './lib/deployables.mjs';
 import { detectStacks, suggestSetup } from './lib/detect.mjs';
-import { applicableGates, coverageFindings, normalizeStep, orderFindings, STAGES, suggestValidate, YARN_CLASSIC_NOTE } from './lib/gates.mjs';
+import { coverageFindings, normalizeStep, orderFindings, STAGES } from './lib/gates.mjs';
 import {
   addWorktreesLine,
   aheadBehind,
+  branchDiff,
   branchName,
   currentBranch,
   currentTop,
   detectBaseBranch,
   ensureExcluded,
+  fetchRemote,
   GITIGNORE_FORMS,
   git,
   hasUncommittedChanges,
@@ -43,15 +46,16 @@ import {
 } from './lib/handoff.mjs';
 import { deployablePathFindings, detectKind } from './lib/kinds.mjs';
 import { factsVsInstalled, installedVersions, loadProvenance, upstreamFindings } from './lib/provenance.mjs';
-import { getProvider } from './lib/providers/github.mjs';
+import { fromGithub, getProvider } from './lib/providers/github.mjs';
 import { prBody, reviewState } from './lib/pull-request.mjs';
 import { changelogGuard, overrideFindings, RELEASE_FILES, releaseEnabledIn, releaseFindings } from './lib/release.mjs';
 import { selectReviewers } from './lib/reviewers.mjs';
 import { runStructure } from './lib/structure.mjs';
+import { suggestValidate, YARN_CLASSIC_NOTE } from './lib/suggest.mjs';
 import { labelNames, parseDependencies, rankClaimable, statusOf, unblockable } from './lib/tasks.mjs';
-import { BatonError, deepMerge, print, runShell, slugify } from './lib/util.mjs';
+import { BatonError, deepMerge, oneLine, print, runShell, slugify } from './lib/util.mjs';
 import { formatSummary, runSetup, runStage, stageJson, timeTriggerLine } from './lib/verify.mjs';
-import { cleanDecision, fetchRemote, fromGithub, isStale, oneLine } from './lib/worktree-clean.mjs';
+import { cleanDecision, isStale } from './lib/worktree-clean.mjs';
 
 const PLUGIN_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -385,22 +389,6 @@ function reviewers(argv) {
   const lines = rows.map((r) => `${r.name.padEnd(16)} ${r.brief}`);
   if (skipped.length) lines.push(`(skipped, the diff provably doesn't touch their stack: ${skipped.join(', ')}; --all to include)`);
   print(lines.join('\n'));
-}
-
-/**
- * This branch's changes vs the base branch, with the base ref it compared against, or undefined
- * if git can't tell (then nothing is skipped).
- */
-function branchDiff(config) {
-  const { remote, baseBranch } = config.git;
-  for (const base of [`${remote}/${baseBranch}`, baseBranch]) {
-    // --no-renames lists both sides of a rename, so moving CHANGELOG.md away still counts as touching it.
-    const names = git(['diff', '--name-only', '--no-renames', `${base}...HEAD`], { allowFail: true });
-    if (names.code !== 0) continue;
-    const text = git(['diff', '--unified=0', `${base}...HEAD`], { allowFail: true });
-    return { base, files: names.stdout ? names.stdout.split('\n') : [], text: text.code === 0 ? text.stdout : '' };
-  }
-  return undefined;
 }
 
 // --- Execution ------------------------------------------------------------

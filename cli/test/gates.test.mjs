@@ -4,8 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import * as catalog from '../lib/catalog.mjs';
+import { applicableGates, GATES, NEVER_ADVISORY, STATIC_GATES } from '../lib/catalog.mjs';
 import { hasDependencies } from '../lib/detect.mjs';
-import { applicableGates, coverageFindings, DEFAULT_STAGES, GATES, NEVER_ADVISORY, normalizeStep, orderFindings, STAGES, STATIC_GATES } from '../lib/gates.mjs';
+import { coverageFindings, DEFAULT_STAGES, normalizeStep, orderFindings, STAGES } from '../lib/gates.mjs';
 
 const repo = (files = {}) => {
   const root = mkdtempSync(join(tmpdir(), 'gates-'));

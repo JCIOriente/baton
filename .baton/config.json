@@ -49,7 +49,7 @@
   },
   "structure": {
     "allowlist": {
-      "cli/baton.mjs": 1009,
+      "cli/baton.mjs": 997,
       "cli/test/features.test.mjs": 852,
       "cli/test/git-guard.test.mjs": 742,
       "cli/test/release-templates.test.mjs": 672,

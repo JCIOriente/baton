@@ -14,6 +14,10 @@ const KNOWN_LIB_IO = ['cli/lib/structure.mjs', 'cli/lib/util.mjs', 'cli/lib/veri
 
 const TERMINAL_IO = ['process.stdout', 'process.stderr', 'console.', 'process.exit', 'process.exitCode'];
 
+// `export ... from` re-exports, multi-line ones included, in `cli/lib/` modules.
+const RE_EXPORT = /^[ \t]*export\b[^;'"]*?\bfrom\s*['"]/m;
+const libFilesWithReExports = (sources) => [...sources].filter(([file, source]) => file.startsWith('cli/lib/') && RE_EXPORT.test(source)).map(([file]) => file);
+
 const toPosix = (p) => p.split(sep).join('/');
 
 // Every .mjs under cli/ except cli/test/, as `cli/`-relative paths with their source.
@@ -168,6 +172,18 @@ test('terminal_io_patterns_are_all_detected_in_lib_files_only', () => {
     ['cli/baton.mjs', "process.stdout.write('x')"],
   ]);
   assert.deepEqual(libFilesWithIo(sources), ['cli/lib/loud.mjs']);
+});
+
+test('lib_modules_have_no_re_exports', () => {
+  assert.deepEqual(libFilesWithReExports(readSources()), [], 'cli/lib modules with an `export ... from` re-export: import from the defining module instead');
+  const sources = new Map([
+    ['cli/lib/a.mjs', "export { x, y } from './x.mjs';"],
+    ['cli/lib/b.mjs', "export {\n  x,\n} from './x.mjs';"],
+    ['cli/lib/c.mjs', "export * from './x.mjs';"],
+    ['cli/lib/d.mjs', "import { x } from './x.mjs';\nexport const y = x;\nexport { y as z };"],
+    ['cli/baton.mjs', "export { x } from './lib/x.mjs';"],
+  ]);
+  assert.deepEqual(libFilesWithReExports(sources), ['cli/lib/a.mjs', 'cli/lib/b.mjs', 'cli/lib/c.mjs']);
 });
 
 test('the_walk_finds_the_cli_sources', () => {
