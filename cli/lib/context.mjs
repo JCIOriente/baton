@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { BASELINE_GUIDE } from './config.mjs';
+import { BASELINE_GUIDE, configPath } from './config.mjs';
 import { outsideDirs } from './deployables.mjs';
 import { detectStacks } from './detect.mjs';
 import { DEFAULT_STAGES, normalizeStep } from './gates.mjs';
@@ -30,6 +30,14 @@ export const WORKTREE_RULE =
  * enabled are referenced, so unrelated guidance never enters the context.
  */
 export function buildContext({ root, top = root, found, config }, { pluginRoot, cwd = process.cwd() }) {
+  if (!found && top !== root && existsSync(configPath(root))) {
+    return [
+      '<baton>',
+      "This checkout's branch has no .baton/config.json, but the main checkout has one.",
+      'The branch predates the config: rebase or merge the base branch into it. Do not run `baton init` here.',
+      '</baton>',
+    ].join('\n');
+  }
   if (!found) {
     return [
       '<baton>',
