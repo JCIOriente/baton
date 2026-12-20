@@ -72,6 +72,24 @@ export function summarize(t, labelsCfg) {
   };
 }
 
+/**
+ * Run `fn`, which returns `{ warnings }` (or throws an error carrying `warnings`), and write each
+ * warning to stderr as `warning: <text>`: also when it throws, before the error line.
+ */
+export function withWarnings(fn) {
+  const writeAll = (warnings = []) => {
+    for (const w of warnings) process.stderr.write(`warning: ${w}\n`);
+  };
+  try {
+    const res = fn();
+    writeAll(res.warnings);
+    return res;
+  } catch (err) {
+    writeAll(err.warnings);
+    throw err;
+  }
+}
+
 /** Where step progress and step output go: stderr, so `--json` output on stdout stays parseable. */
 export const STEP_REPORT = { onLine: (text) => process.stderr.write(text), stdout: process.stderr.fd };
 

@@ -8,7 +8,7 @@ import { selectReviewers } from '../lib/reviewers.mjs';
 import { runStructure } from '../lib/structure.mjs';
 import { BatonError } from '../lib/util.mjs';
 import { formatSummary, stageJson, timeTriggerLine } from '../lib/verify.mjs';
-import { currentTask, opts, PLUGIN_ROOT, print, requireConfig, runValidation } from './shared.mjs';
+import { currentTask, opts, PLUGIN_ROOT, print, requireConfig, runValidation, withWarnings } from './shared.mjs';
 
 export function verify(argv) {
   const { values } = opts(argv, { stage: { type: 'string' }, only: { type: 'string' }, deployable: { type: 'string' }, repo: { type: 'boolean' } });
@@ -38,21 +38,6 @@ export function reviewers(argv) {
   print(lines.join('\n'));
 }
 
-/** donePreflight, with its warnings written to stderr: also when it throws, before the error line. */
-function donePreflightWarning(args) {
-  const writeAll = (warnings = []) => {
-    for (const w of warnings) process.stderr.write(`warning: ${w}\n`);
-  };
-  try {
-    const res = donePreflight(args);
-    writeAll(res.warnings);
-    return res;
-  } catch (err) {
-    writeAll(err.warnings);
-    throw err;
-  }
-}
-
 export function done(argv) {
   const { values } = opts(argv, {
     draft: { type: 'boolean' },
@@ -66,7 +51,9 @@ export function done(argv) {
   const authorBody = values['body-file'] ? readFileSync(values['body-file'], 'utf8') : '';
   if (hasUncommittedChanges(top)) throw new BatonError('Uncommitted changes in this worktree', { hint: 'Commit your work before `baton done`.' });
 
-  const { body: extra, releaseEnabled } = donePreflightWarning({ config, top, n, body: authorBody, draft: values.draft, skipReview: values['skip-review'] });
+  const { body: extra, releaseEnabled } = withWarnings(() =>
+    donePreflight({ config, top, n, body: authorBody, draft: values.draft, skipReview: values['skip-review'] }),
+  );
 
   const res = runValidation(config, top);
   process.stderr.write(`\n${formatSummary(res)}\n`);
