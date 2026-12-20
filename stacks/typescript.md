@@ -167,12 +167,10 @@ The rules the TypeScript and React guides require, checked against Biome's rule 
 (biomejs.dev) on 2026-11-30. A nursery rule is experimental and off until enabled: keep its
 companion until Biome marks it stable.
 
-`biome lint` and `biome ci` exit 0 on warning-severity diagnostics, so set each rule the
-guides require to `"error"` in `biome.json`, for example
-`{"linter": {"rules": {"suspicious": {"noExplicitAny": "error"}}}}`. A rule left at its default
-severity, or set to `"warn"`, passes the gate. The exit-code behavior and the `biome.json` shape
-come from the existing guide and issue #271, not rechecked against biomejs.dev on 2026-12-20
-(the host was blocked).
+`biome lint` and `biome ci` exit 0 on `"warn"` and `"info"` diagnostics, and rules in the
+`style` group warn by default. Set each rule the guides require (or its group) to `"error"` in
+`biome.json`, for example `{"linter": {"rules": {"suspicious": {"noExplicitAny": "error"}}}}`.
+Checked against Biome's linter guide (biomejs.dev, Linter > rule severity) on 2026-12-20.
 
 | Rule | ESLint (default) | Biome | Beside Biome |
 |---|---|---|---|
