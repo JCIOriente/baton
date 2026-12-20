@@ -66,7 +66,7 @@ Every open decision for the presets in play, in this order:
     condition.
   - **E2E**, when the `e2e` stack is enabled or the purpose (step 1) is a web or desktop UI.
     The smoke set (tests tagged `@smoke`, run by `playwright test --grep @smoke`) blocks in CI
-    (in `local` without CI); the full suite runs on a schedule (#237). The pick is which
+    (in `local` without CI); the full suite runs on a schedule. The pick is which
     critical journeys make up the smoke set, recorded in the ADR.
   - **Coverage.** none | a report on the tests step (`tools.coverage`: `none` | `report`), in
     the runner's coverage form from the Gate tools table. Lean: none, because a percentage
