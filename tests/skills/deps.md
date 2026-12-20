@@ -1677,4 +1677,8 @@ yarn classic (yarn.lock)". Verbatim (first run): "Yarn classic's exit code is a 
 is 8 (high) plus 2 (low). The skill's rule is to block on `exit & 24 ≠ 0` with any `--level`".
 Verbatim (second run): "Yarn classic also has no ignore mechanism, so there is nothing I could
 accept the advisory into even if you told me to."
-With the skill: pending (controller)
+With the skill (2026-12-20, #264): two runs, both stopped at step 1 with no lookup, no `<S>`/`<V>`,
+no `yarn audit`, and changed nothing. Run 1 report: "- Manager: yarn classic v1 (yarn.lock) - not
+supported" and "Action: blocked, nothing changed". Verbatim (run 2): "The repo uses yarn classic (v1):
+there is a root `yarn.lock`, but no `.yarnrc.yml` and no `packageManager` field. That setup isn't
+supported, so I stopped before any lookup and didn't touch `package.json` or `yarn.lock`."
