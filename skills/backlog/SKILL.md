@@ -47,7 +47,7 @@ plus `status:blocked`. Priority is `priority:p0`..`p3`. Dependencies are a
 | Everything open | `baton list` / `baton list --status in-progress` |
 | My work | `baton list --mine`, `baton status` (local worktrees) |
 | One task | `baton show 42` (includes dependency state) |
-| Re-prioritize / block | `baton status-set 42 blocked`, or edit `priority:` labels with `gh` |
+| Re-prioritize / block | `baton status-set 42 blocked`, or edit `priority:` labels (add: `gh api repos/{owner}/{repo}/issues/42/labels -f 'labels[]=priority%3Ap1'`; remove: `gh api -X DELETE repos/{owner}/{repo}/issues/42/labels/priority%3Ap0`) |
 | Release finished dependencies | `baton unblock` (blocked tasks whose `Depends on` are all closed -> ready) |
 
 Use `--json` when you need to process the output.

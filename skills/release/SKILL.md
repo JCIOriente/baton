@@ -66,7 +66,7 @@ If `release.publish` has at least one target, get the PR's branch (`gh api repos
 there is no previous Release, run `gh api -X POST repos/{owner}/{repo}/actions/workflows/release.yml/dispatches -f ref=<branch> -f 'inputs[dry_run]=true'`
 and poll as in step 3 with `gh api 'repos/{owner}/{repo}/actions/workflows/release.yml/runs?event=workflow_dispatch&branch=<branch>&per_page=1'`. **Don't merge until the run created
 after the dispatch succeeded**, `gh api repos/{owner}/{repo}/actions/runs/<run-id>` and its `/jobs` show a dry run
-(`release-please` skipped) and its `headSha` is the head you merge; if the head moved, redo this
+(`release-please` skipped) and its `head_sha` is the head you merge; if the head moved, redo this
 check. A dispatch error, no run, or a failed or cancelled run blocks the merge, whatever the
 user says.
 
@@ -147,7 +147,7 @@ commit until one appears, and don't judge the release until it exists and has fi
 
 ```bash
 gh api 'repos/{owner}/{repo}/actions/workflows/release.yml/runs?head_sha=<merge-sha>' --jq '.workflow_runs[] | {id, created_at}'
-gh api repos/{owner}/{repo}/actions/runs/<run-id> --jq '.status + " " + (.conclusion // "")'   # every 30 s until completed
+gh api repos/{owner}/{repo}/actions/runs/<run-id> --jq '.status + " " + (.conclusion // "")'   # every 30 s until completed; success is conclusion success
 gh api repos/{owner}/{repo}/actions/runs/<run-id>/jobs
 gh api repos/{owner}/{repo}/releases/tags/v<version>
 ```
