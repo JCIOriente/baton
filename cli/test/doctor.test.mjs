@@ -1,5 +1,6 @@
 // doctorFindings: what `baton doctor` reports for a loaded config, without printing or exit codes.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -12,6 +13,8 @@ import { doctorFindings } from '../lib/doctor.mjs';
 function loadedIn(t, { found = false, config = {} } = {}) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'baton-doctor-')));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
+  // The guard checks of a found config run git in the checkout, so it must be a real repo.
+  if (found) spawnSync('git', ['init', '-q', '-b', 'main'], { cwd: dir, env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null', GIT_CONFIG_NOSYSTEM: '1' } });
   return { root: dir, top: dir, path: join(dir, '.baton/config.json'), found, config: { ...DEFAULT_CONFIG, ...config } };
 }
 
