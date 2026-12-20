@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -16,18 +16,17 @@ const walk = (dir, keep) => {
   return out;
 };
 
-const files = [
-  ...walk(join(root, 'skills'), (p) => p.endsWith('.md')),
-  ...walk(join(root, 'templates'), () => true),
-];
+const files = [...walk(join(root, 'skills'), (p) => p.endsWith('.md')), ...walk(join(root, 'templates'), () => true)];
 const PORCELAIN = /\bgh\s+(?!api\b|auth\s+login\b)[a-z][a-z-]*/g;
 
 test('shipped_text_has_no_gh_porcelain', () => {
   const hits = [];
   for (const file of files) {
-    readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
-      for (const m of line.matchAll(PORCELAIN)) hits.push(`${relative(root, file)}:${i + 1}: ${m[0]}`);
-    });
+    readFileSync(file, 'utf8')
+      .split('\n')
+      .forEach((line, i) => {
+        for (const m of line.matchAll(PORCELAIN)) hits.push(`${relative(root, file)}:${i + 1}: ${m[0]}`);
+      });
   }
   assert.deepEqual(hits, [], `gh porcelain in shipped text:\n${hits.join('\n')}`);
 });
