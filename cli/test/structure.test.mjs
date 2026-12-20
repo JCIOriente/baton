@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
-import { checkStructure, countLines, formatFindings, matchGlob, SOURCE_EXTENSIONS } from '../lib/structure.mjs';
+import { checkStructure, countLines, formatFindings, matchGlob, runStructure, SOURCE_EXTENSIONS } from '../lib/structure.mjs';
 
 const SPLIT = 'Split it in this PR (stacks/common.md, Size and structure).';
 
@@ -239,4 +243,24 @@ test('matchGlob matches newlines and astral characters like any other character'
   assert.equal(matchGlob('src/**/x.js', 'src/a\nb/x.js'), true);
   assert.equal(matchGlob('src/?.js', 'src/😀.js'), true);
   assert.equal(matchGlob('src/??.js', 'src/😀.js'), false);
+});
+
+test('run_structure_returns_text_and_json', (t) => {
+  const top = mkdtempSync(join(tmpdir(), 'baton-structure-'));
+  t.after(() => rmSync(top, { recursive: true, force: true }));
+  spawnSync('git', ['init', '-q'], { cwd: top });
+  writeFileSync(join(top, 'big.mjs'), 'x\n'.repeat(12));
+  const config = { structure: { maxLines: 10, exclude: [], allowlist: {} } };
+  const failing = runStructure(top, config, { json: true, suggestAllowlist: false });
+  assert.equal(failing.ok, false);
+  assert.match(failing.text, /big\.mjs/);
+  assert.ok(failing.text.endsWith('\n'));
+  assert.equal(failing.json.ok, false);
+  assert.deepEqual(
+    failing.json.files.map((f) => f.path),
+    ['big.mjs'],
+  );
+  const plain = runStructure(top, config, { json: false, suggestAllowlist: false });
+  assert.equal(plain.json, null);
+  assert.equal(plain.text, failing.text);
 });

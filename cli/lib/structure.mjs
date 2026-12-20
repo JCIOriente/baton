@@ -286,11 +286,11 @@ function unlistedReason(top, path, exclude) {
 
 /**
  * `baton structure`: checks every counted file of the checkout at `top` against
- * `config.structure`. Text goes to stderr; `--json` also prints the result on stdout. Writes no file.
+ * `config.structure`. Returns the text for stderr and, with `json`, the object for stdout. Writes nothing.
  * @param {string} top
  * @param {{ structure: { maxLines: number, exclude: string[], allowlist: Record<string, number> }, deployables?: { path: string }[] }} config
  * @param {{ json: boolean, suggestAllowlist: boolean }} opts
- * @returns {{ ok: boolean }}
+ * @returns {{ ok: boolean, text: string, json: object | null }}
  */
 export function runStructure(top, config, { json, suggestAllowlist }) {
   const { exclude, allowlist } = config.structure;
@@ -340,11 +340,11 @@ export function runStructure(top, config, { json, suggestAllowlist }) {
   const { lines, summary, pasteBlock } = formatFindings(result, directionLines.length);
   const ok = result.ok && directionLines.length === 0;
   const text = [...lines, ...directionLines, summary, ...(suggestAllowlist ? pasteBlock : [])];
-  process.stderr.write(`${text.join('\n')}\n`);
-  if (json) {
-    // The contract's row is exactly { path, lines, allowlisted, state }: `why` stays in the text.
-    const rows = result.files.map(({ path, lines: n, allowlisted, state }) => ({ path, lines: n, allowlisted, state }));
-    process.stdout.write(`${JSON.stringify({ ...result, ok, files: rows, ...(direction && { direction }) }, null, 2)}\n`);
-  }
-  return { ok };
+  // The contract's row is exactly { path, lines, allowlisted, state }: `why` stays in the text.
+  const rows = result.files.map(({ path, lines: n, allowlisted, state }) => ({ path, lines: n, allowlisted, state }));
+  return {
+    ok,
+    text: `${text.join('\n')}\n`,
+    json: json ? { ...result, ok, files: rows, ...(direction && { direction }) } : null,
+  };
 }

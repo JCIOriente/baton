@@ -22,7 +22,10 @@ export function verify(argv) {
 export function structure(argv) {
   const { values } = opts(argv, { 'suggest-allowlist': { type: 'boolean' } });
   const { top, config } = loadConfig();
-  if (!runStructure(top, config, { json: !!values.json, suggestAllowlist: !!values['suggest-allowlist'] }).ok) process.exitCode = 1;
+  const res = runStructure(top, config, { json: !!values.json, suggestAllowlist: !!values['suggest-allowlist'] });
+  process.stderr.write(res.text);
+  if (res.json) process.stdout.write(`${JSON.stringify(res.json, null, 2)}\n`);
+  if (!res.ok) process.exitCode = 1;
 }
 
 export function reviewers(argv) {
