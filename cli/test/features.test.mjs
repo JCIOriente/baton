@@ -162,16 +162,6 @@ test('reviewersFor: workflow files and SQL in code keep reviewers; reviewerFocus
   assert.deepEqual(reviewerFocus(config, 'security', files), files);
 });
 
-test('reviewState: review must match HEAD exactly', async () => {
-  const { reviewState } = await import('../lib/pull-request.mjs');
-  const head = 'abcdef1234567890abcdef1234567890abcdef12';
-  assert.ok(reviewState('## Reviews\nReviewed-at: abcdef1234\n', head).ok);
-  assert.ok(reviewState(`Reviewed-at: ${head}`, head).ok);
-  assert.match(reviewState('Reviewed-at: 1111111', head).reason, /commits were added after the review/);
-  assert.match(reviewState('## Reviews\nnone', head).reason, /no `Reviewed-at/);
-  assert.ok(!reviewState('Reviewed-at: <full sha>', head).ok);
-});
-
 test('the CLI entry point loads and prints help', async () => {
   const { spawnSync } = await import('node:child_process');
   const cli = new URL('../baton.mjs', import.meta.url).pathname;

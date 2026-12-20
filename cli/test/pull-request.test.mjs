@@ -88,3 +88,13 @@ test('prBody with an override marker in a skip reason is flagged by overrideFind
   assert.notEqual(res.status, 0);
   assert.match(res.stderr, /The PR body would drop changelog entries/);
 });
+
+test('reviewState: review must match HEAD exactly', async () => {
+  const { reviewState } = await import('../lib/pull-request.mjs');
+  const head = 'abcdef1234567890abcdef1234567890abcdef12';
+  assert.ok(reviewState('## Reviews\nReviewed-at: abcdef1234\n', head).ok);
+  assert.ok(reviewState(`Reviewed-at: ${head}`, head).ok);
+  assert.match(reviewState('Reviewed-at: 1111111', head).reason, /commits were added after the review/);
+  assert.match(reviewState('## Reviews\nnone', head).reason, /no `Reviewed-at/);
+  assert.ok(!reviewState('Reviewed-at: <full sha>', head).ok);
+});
