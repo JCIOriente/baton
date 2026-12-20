@@ -3,9 +3,11 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { configPath, loadConfig } from '../lib/config.mjs';
+import { STAGES } from '../lib/gates.mjs';
 import { currentBranch, issueFromBranch } from '../lib/git.mjs';
 import { labelNames, statusOf } from '../lib/tasks.mjs';
 import { BatonError } from '../lib/util.mjs';
+import { runStage } from '../lib/verify.mjs';
 
 export const PLUGIN_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -68,4 +70,10 @@ export function summarize(t, labelsCfg) {
     labels: labelNames(t.labels),
     url: t.url,
   };
+}
+
+/** Run the validate steps of `stage` (see runStage); `only` narrows the run. */
+export function runValidation(config, top, { stage = 'local', only, label = 'verify', deployable, repo } = {}) {
+  if (!STAGES.includes(stage)) throw new BatonError(`unknown stage '${stage}'`, { hint: `Use one of: ${STAGES.join(', ')}.` });
+  return runStage(config.validate, top, { stage, only, label, skip: config.gates?.skip, deployable, repo, deployables: config.deployables ?? [] });
 }
