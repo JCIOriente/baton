@@ -29,6 +29,7 @@ test('package files include every path the CLI reads at runtime', () => {
     );
   has('cli/baton.mjs');
   under('cli/lib/');
+  under('cli/commands/');
   has('templates/handoff.md');
   has('templates/git-hooks/worktree-guard.sh');
   under('templates/');
