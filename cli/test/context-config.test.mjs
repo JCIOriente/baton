@@ -26,6 +26,7 @@ test("a branch predating the main checkout's config is told to rebase or merge, 
   const text = notFound(checkouts(t, { rootConfig: true }));
   assert.match(text, /rebase or merge the base branch/i);
   assert.doesNotMatch(text, /baton:init/);
+  assert.match(text, /do not run `baton init`/i);
 });
 
 test('no config anywhere still points to baton:init', (t) => {
@@ -60,4 +61,5 @@ test('in a real linked worktree whose branch predates the config, the loaded con
   const text = buildContext(loaded, { pluginRoot: '/p', cwd: linked });
   assert.match(text, /rebase or merge the base branch/i);
   assert.doesNotMatch(text, /baton:init/);
+  assert.match(text, /do not run `baton init`/i);
 });
