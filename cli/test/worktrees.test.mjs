@@ -64,3 +64,21 @@ test('create_worktree_returns_exclude_warning', (t) => {
   // The exclude warning comes first; this repo has no remote, so a base-branch warning follows.
   assert.match(res.warnings[0], /^could not write .*info\/exclude \(.*add the line \/\.worktrees\/ to it by hand\.$/);
 });
+
+test('worktree_add_writes_warnings_before_the_error_when_createWorktree_throws', (t) => {
+  const root = repo(t);
+  mkdirSync(join(root, '.baton'));
+  writeFileSync(join(root, '.baton', 'config.json'), '{}');
+  mkdirSync(join(root, '.worktrees'));
+  writeFileSync(join(root, '.worktrees', 'keep'), 'x\n');
+  git(root, 'add', '-A');
+  git(root, 'commit', '-qm', 'track it');
+  rmSync(join(root, '.git', 'info'), { recursive: true, force: true });
+  writeFileSync(join(root, '.git', 'info'), '');
+  const cli = new URL('../baton.mjs', import.meta.url).pathname;
+  const res = spawnSync(process.execPath, [cli, 'worktree', 'add', 'x'], { cwd: root, env: { ...process.env, ...gitEnv }, encoding: 'utf8' });
+  assert.equal(res.status, 1, res.stderr);
+  const warning = res.stderr.indexOf('warning: could not write ');
+  const error = res.stderr.indexOf('baton: .worktrees is tracked');
+  assert.ok(warning !== -1 && error !== -1 && warning < error, res.stderr);
+});
