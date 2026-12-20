@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { DEFAULT_CONFIG } from '../lib/config.mjs';
-import { reviewersFor } from '../lib/reviewers.mjs';
+import { reviewerFocus, reviewersFor, selectReviewers } from '../lib/reviewers.mjs';
 import { deepMerge } from '../lib/util.mjs';
 
 test('reviewersFor: spec compliance first, general reviewers always, stack reviewers deduplicated', () => {
@@ -39,4 +39,53 @@ test('reviewersFor: workflow files and SQL in code keep reviewers; reviewerFocus
   const files = ['apps/web/src/a.tsx', 'crates/api/src/b.rs'];
   assert.deepEqual(reviewerFocus(config, 'react', files), ['apps/web/src/a.tsx']);
   assert.deepEqual(reviewerFocus(config, 'security', files), files);
+});
+
+test('selectReviewers: scopes to the diff, lists the skipped, and gives each reviewer its focus', () => {
+  const config = deepMerge(DEFAULT_CONFIG, { stacks: ['react', 'typescript', 'rust-tokio-postgres'], review: { scopeToDiff: true } });
+  const diff = { files: ['apps/web/src/a.tsx'], text: '' };
+  const { selected, skipped } = selectReviewers(config, diff, { all: false });
+  assert.deepEqual(
+    selected.map((r) => r.name),
+    reviewersFor(config, diff.files, diff.text),
+  );
+  assert.deepEqual(
+    skipped,
+    reviewersFor(config).filter((r) => !selected.some((s) => s.name === r)),
+  );
+  assert.ok(skipped.includes('rust') && skipped.includes('postgres'));
+  for (const r of selected) assert.deepEqual(r.focus, reviewerFocus(config, r.name, diff.files));
+});
+
+test('selectReviewers: all runs every reviewer but keeps the focus', () => {
+  const config = deepMerge(DEFAULT_CONFIG, { stacks: ['react', 'rust-tokio-postgres'], review: { scopeToDiff: true } });
+  const diff = { files: ['apps/web/src/a.tsx'], text: '' };
+  const { selected, skipped } = selectReviewers(config, diff, { all: true });
+  assert.deepEqual(
+    selected.map((r) => r.name),
+    reviewersFor(config),
+  );
+  assert.deepEqual(skipped, []);
+  assert.deepEqual(selected.find((r) => r.name === 'react').focus, ['apps/web/src/a.tsx']);
+});
+
+test('selectReviewers: without a diff nothing is skipped and there is no focus', () => {
+  const config = deepMerge(DEFAULT_CONFIG, { stacks: ['react', 'rust-tokio-postgres'], review: { scopeToDiff: true } });
+  const { selected, skipped } = selectReviewers(config, undefined, { all: false });
+  assert.deepEqual(
+    selected.map((r) => r.name),
+    reviewersFor(config),
+  );
+  assert.deepEqual(skipped, []);
+  assert.ok(selected.every((r) => r.focus === undefined));
+});
+
+test('selectReviewers: review.scopeToDiff false runs every reviewer', () => {
+  const config = deepMerge(DEFAULT_CONFIG, { stacks: ['react', 'rust-tokio-postgres'], review: { scopeToDiff: false } });
+  const { selected, skipped } = selectReviewers(config, { files: ['apps/web/src/a.tsx'], text: '' }, { all: false });
+  assert.deepEqual(
+    selected.map((r) => r.name),
+    reviewersFor(config),
+  );
+  assert.deepEqual(skipped, []);
 });

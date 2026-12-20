@@ -54,3 +54,16 @@ export function reviewerFocus(config, name, changedFiles) {
   const mine = changedFiles.filter((f) => stacks.some((s) => STACK_PATHS[s]?.some((re) => re.test(f))));
   return mine.length ? mine : changedFiles;
 }
+
+/**
+ * The reviewers to dispatch for a branch, each with the files it should focus on, and the ones
+ * skipped. `diff` is the branch's changes ({ files, text }) or undefined when git can't tell;
+ * the selection is scoped to it unless `all` or review.scopeToDiff is off.
+ */
+export function selectReviewers(config, diff, { all }) {
+  const scoped = config.review.scopeToDiff && !all && diff;
+  const names = reviewersFor(config, scoped ? diff.files : undefined, scoped ? diff.text : '');
+  const skipped = reviewersFor(config).filter((r) => !names.includes(r));
+  const selected = names.map((name) => ({ name, focus: diff ? reviewerFocus(config, name, diff.files) : undefined }));
+  return { selected, skipped };
+}
