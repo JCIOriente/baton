@@ -249,7 +249,7 @@ test('handoff_gh_call_count', (t) => {
     'GET repos/{owner}/{repo}/pulls?state=open&per_page=100&page=1',
     'GET repos/{owner}/{repo}/pulls/165/reviews?per_page=100&page=1',
     'GET repos/{owner}/{repo}/commits/sha165/check-runs?per_page=100&page=1',
-    'GET repos/{owner}/{repo}/commits/sha165/status?per_page=100',
+    'GET repos/{owner}/{repo}/commits/sha165/status?per_page=100&page=1',
   ]);
 });
 

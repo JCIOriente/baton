@@ -182,7 +182,7 @@ test('status_rollup_shape', () => {
   assert.deepEqual(calls, [
     `GET ${R}/pulls/4/reviews?per_page=100&page=1`,
     `GET ${R}/commits/abc/check-runs?per_page=100&page=1`,
-    `GET ${R}/commits/abc/status?per_page=100`,
+    `GET ${R}/commits/abc/status?per_page=100&page=1`,
   ]);
 });
 
@@ -308,7 +308,7 @@ test('provider_status_pages_check_runs_and_sends_per_page', () => {
   });
   assert.equal(p.pullRequestStatus({ number: 4, headRefOid: 'abc' }).statusCheckRollup.length, 101);
   assert.ok(calls.includes(`GET ${R}/commits/abc/check-runs?per_page=100&page=2`));
-  assert.ok(calls.includes(`GET ${R}/commits/abc/status?per_page=100`));
+  assert.ok(calls.includes(`GET ${R}/commits/abc/status?per_page=100&page=1`));
 });
 
 test('provider_ensure_labels_absorbs_only_already_exists', () => {
@@ -331,4 +331,21 @@ test('provider_ensure_labels_absorbs_only_already_exists', () => {
     other.calls.every((c) => c.startsWith('POST')),
     'no PATCH after another 422',
   );
+});
+
+test('provider_status_pages_commit_statuses', () => {
+  const ctx = (state) => ({ state, context: 'ci' });
+  const { p, calls } = provider({
+    answer: (_m, path) => {
+      if (path.includes('/reviews')) return ok([]);
+      if (path.includes('check-runs')) return ok({ total_count: 0, check_runs: [] });
+      const first = path.endsWith('&page=1');
+      return ok({ total_count: 101, statuses: first ? Array(100).fill(ctx('success')) : [ctx('failure')] });
+    },
+  });
+  const { statusCheckRollup } = p.pullRequestStatus({ number: 4, headRefOid: 'abc' });
+  assert.equal(statusCheckRollup.length, 101);
+  assert.equal(summarizeChecks(statusCheckRollup), 'failing');
+  assert.ok(calls.includes(`GET ${R}/commits/abc/status?per_page=100&page=2`), calls.join('\n'));
+  assert.equal(calls.filter((c) => c.includes('/status')).length, 2, 'stops once total_count is reached');
 });

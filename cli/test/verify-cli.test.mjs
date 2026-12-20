@@ -284,7 +284,8 @@ test('done runs only the local stage and opens the PR past an advisory failure',
     .split('\n')
     .map((l) => JSON.parse(l))
     .find((c) => c.method === 'POST' && c.path.endsWith('/pulls'));
-  const { body } = JSON.parse(created.input);
+  const { body, ...fields } = JSON.parse(created.input);
+  assert.deepEqual(fields, { head: 'task/12-task', base: 'main', title: 'Task', draft: true });
   assert.match(body, /^Validated \(local\): tests \(`echo tests >> ran.log; exit 0`\)$/m);
   assert.match(body, /^Advisory failed: api \(`echo api >> ran.log; exit 1`\): no baseline yet$/m);
   assert.match(body, /^CI only: e2e \(`echo e2e >> ran.log; exit 1`\)$/m);
