@@ -30,6 +30,10 @@ root, which ignores file permissions, as cloud containers do.
   `claude plugin eval . --scaffold --trust-plugin --ablation none --runs 1 --case <name>`.
   When baton picks the wrong skill in a real repo, add that prompt as a case.
 - Guides hold no project-specific rules.
+- Shipped text (skills, guides, reviewer briefs, templates) names no baton issue or PR number.
+  It ships to user repos, where `#n` points at the user's own tracker: say what the text means
+  instead ("runs on a schedule", not "(#237)"). Placeholders such as `#123` in examples are fine.
+  Specs, plans, ADRs and test records keep their numbers.
 
 ## Adapting content from other projects
 
