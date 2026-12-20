@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileS
 import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { CONFIG_DIR, CONFIG_FILE, configPath, DEFAULT_CONFIG, loadConfig, reviewerFocus, reviewersFor } from './lib/config.mjs';
+import { CONFIG_DIR, CONFIG_FILE, configPath, DEFAULT_CONFIG, loadConfig } from './lib/config.mjs';
 import { buildContext } from './lib/context.mjs';
 import { lockfileFindings } from './lib/deployables.mjs';
 import { detectStacks, suggestSetup } from './lib/detect.mjs';
@@ -46,6 +46,7 @@ import { factsVsInstalled, installedVersions, loadProvenance, upstreamFindings }
 import { getProvider } from './lib/providers/github.mjs';
 import { prBody, reviewState } from './lib/pull-request.mjs';
 import { changelogGuard, overrideFindings, RELEASE_FILES, releaseEnabledIn, releaseFindings } from './lib/release.mjs';
+import { selectReviewers } from './lib/reviewers.mjs';
 import { runStructure } from './lib/structure.mjs';
 import { labelNames, parseDependencies, rankClaimable, statusOf, unblockable } from './lib/tasks.mjs';
 import { BatonError, deepMerge, print, runShell, slugify } from './lib/util.mjs';
@@ -378,15 +379,8 @@ function unblock(argv) {
 function reviewers(argv) {
   const { values } = opts(argv, { all: { type: 'boolean' } });
   const { config } = requireConfig();
-  const diff = branchDiff(config);
-  const scoped = config.review.scopeToDiff && !values.all && diff;
-  const selected = reviewersFor(config, scoped ? diff.files : undefined, scoped ? diff.text : '');
-  const skipped = reviewersFor(config).filter((r) => !selected.includes(r));
-  const rows = selected.map((name) => ({
-    name,
-    brief: join(PLUGIN_ROOT, 'reviewers', `${name}.md`),
-    focus: diff ? reviewerFocus(config, name, diff.files) : undefined,
-  }));
+  const { selected, skipped } = selectReviewers(config, branchDiff(config), { all: values.all });
+  const rows = selected.map((r) => ({ name: r.name, brief: join(PLUGIN_ROOT, 'reviewers', `${r.name}.md`), focus: r.focus }));
   if (values.json) return print({ reviewers: rows, skipped });
   const lines = rows.map((r) => `${r.name.padEnd(16)} ${r.brief}`);
   if (skipped.length) lines.push(`(skipped, the diff provably doesn't touch their stack: ${skipped.join(', ')}; --all to include)`);
