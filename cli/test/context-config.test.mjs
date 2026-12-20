@@ -42,8 +42,7 @@ test('in a real linked worktree whose branch predates the config, the loaded con
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const main = join(dir, 'main');
   const linked = join(dir, 'linked');
-  const git = (cwd, ...args) =>
-    execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd, stdio: 'pipe' });
+  const git = (cwd, ...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd, stdio: 'pipe' });
   mkdirSync(main);
   git(main, 'init', '-q', '-b', 'main');
   writeFileSync(join(main, 'a.txt'), 'a');
