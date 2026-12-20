@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { createWorktree } from '../lib/worktrees.mjs';
+import { installFakeGh } from './helpers/fake-gh.mjs';
 
 const gitEnv = {
   GIT_CONFIG_GLOBAL: '/dev/null',
@@ -61,8 +62,10 @@ test('create_worktree_returns_exclude_warning', (t) => {
   writeFileSync(join(root, '.git', 'info'), '');
   const res = withGitEnv(() => createWorktree(root, config, 'task/1-x'));
   assert.equal(res.created, true);
-  // The exclude warning comes first; this repo has no remote, so a base-branch warning follows.
+  // The exclude warning comes first; this repo has no remote, so the base branch is the local one.
+  assert.equal(res.warnings.length, 2);
   assert.match(res.warnings[0], /^could not write .*info\/exclude \(.*add the line \/\.worktrees\/ to it by hand\.$/);
+  assert.equal(res.warnings[1], 'origin/main not found; branching from the local main.');
 });
 
 test('worktree_add_writes_warnings_before_the_error_when_createWorktree_throws', (t) => {
@@ -81,4 +84,20 @@ test('worktree_add_writes_warnings_before_the_error_when_createWorktree_throws',
   const warning = res.stderr.indexOf('warning: could not write ');
   const error = res.stderr.indexOf('baton: .worktrees is tracked');
   assert.ok(warning !== -1 && error !== -1 && warning < error, res.stderr);
+});
+
+test('start_writes_the_fetch_warning_to_stderr', (t) => {
+  const root = repo(t);
+  mkdirSync(join(root, '.baton'));
+  writeFileSync(join(root, '.baton', 'config.json'), '{}');
+  git(root, 'add', '-A');
+  git(root, 'commit', '-qm', 'config');
+  git(root, 'remote', 'add', 'origin', join(root, 'no-such-remote.git'));
+  git(root, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  const gh = installFakeGh(dirname(root), { fallback: { title: 'Task', states: {}, missing: [] } });
+  const cli = new URL('../baton.mjs', import.meta.url).pathname;
+  const env = { ...process.env, ...gitEnv, GH_TOKEN: '', PATH: `${gh.bin}:${process.env.PATH}` };
+  const res = spawnSync(process.execPath, [cli, 'start', '12', '--no-baseline'], { cwd: root, env, encoding: 'utf8' });
+  assert.equal(res.status, 0, res.stderr);
+  assert.match(res.stderr, /^warning: could not fetch origin\/main; branching from the last fetched origin\/main\.$/m);
 });
