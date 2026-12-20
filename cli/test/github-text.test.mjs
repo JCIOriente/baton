@@ -20,8 +20,8 @@ const files = [...walk(join(root, 'skills'), (p) => p.endsWith('.md')), ...walk(
 // `gh`, any global flags (`-R o/r`, `--hostname h`), then a subcommand other than `api` and
 // `auth login`; or `gh api`, any flags, `graphql`. \s spans newlines, so a command split over two
 // lines is caught.
-const FLAGS = String.raw`(?:\s+-{1,2}[A-Za-z][\w-]*(?:[ =]\S+)?)*`;
-const PORCELAIN = new RegExp(String.raw`\bgh(?:${FLAGS}\s+(?!api\b|auth\s+login\b)[a-z][a-z-]*|\s+api${FLAGS}\s+graphql\b)`);
+const FLAGS = String.raw`(?:\s+-{1,2}[A-Za-z][\w-]*(?:[ =](?:"[^"]*"|'[^']*'|\S+))?)*`;
+const PORCELAIN = new RegExp(String.raw`\bgh(?:${FLAGS}\s+(?!api\b|auth\s+login\b)[a-z][a-z-]*(?=[\s\"'\x60)]|$)|\s+api${FLAGS}\s+graphql\b)`);
 
 const SELF_CHECK = () => {
   for (const text of [
@@ -34,10 +34,19 @@ const SELF_CHECK = () => {
     'gh api -X POST graphql -f query=x',
     'gh api --method POST graphql',
     'gh --hostname h pr list',
+    'gh api -H "Accept: x" graphql',
   ]) {
     assert.ok(PORCELAIN.test(text), `should match: ${JSON.stringify(text)}`);
   }
-  for (const text of ['gh api user', 'gh auth login', 'gh api repos/{owner}/{repo}/pulls', 'gh api -X POST repos/{owner}/{repo}/pulls', 'with `gh`, you']) {
+  for (const text of [
+    'gh api user',
+    'gh auth login',
+    'gh api repos/{owner}/{repo}/pulls',
+    'gh api -X POST repos/{owner}/{repo}/pulls',
+    'gh -R o/r api repos/o/r/pulls',
+    'gh --hostname github.com api user',
+    'with `gh`, you',
+  ]) {
     assert.ok(!PORCELAIN.test(text), `should not match: ${JSON.stringify(text)}`);
   }
 };
