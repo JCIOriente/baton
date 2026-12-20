@@ -162,7 +162,7 @@ test('reviewersFor: workflow files and SQL in code keep reviewers; reviewerFocus
 });
 
 test('reviewState: review must match HEAD exactly', async () => {
-  const { reviewState } = await import('../lib/tasks.mjs');
+  const { reviewState } = await import('../lib/pull-request.mjs');
   const head = 'abcdef1234567890abcdef1234567890abcdef12';
   assert.ok(reviewState('## Reviews\nReviewed-at: abcdef1234\n', head).ok);
   assert.ok(reviewState(`Reviewed-at: ${head}`, head).ok);

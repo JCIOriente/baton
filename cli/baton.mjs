@@ -44,18 +44,17 @@ import {
 import { deployablePathFindings, detectKind } from './lib/kinds.mjs';
 import { factsVsInstalled, installedVersions, loadProvenance, upstreamFindings } from './lib/provenance.mjs';
 import { getProvider } from './lib/providers/github.mjs';
+import { prBody, reviewState } from './lib/pull-request.mjs';
 import { runStructure } from './lib/structure.mjs';
 import {
   changelogGuard,
   labelNames,
   overrideFindings,
   parseDependencies,
-  prBody,
   RELEASE_FILES,
   rankClaimable,
   releaseEnabledIn,
   releaseFindings,
-  reviewState,
   statusOf,
   unblockable,
 } from './lib/tasks.mjs';
