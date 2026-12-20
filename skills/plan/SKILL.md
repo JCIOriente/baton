@@ -60,7 +60,7 @@ spec and the stack guides, and nothing else.
 7. Write the plan from `${CLAUDE_PLUGIN_ROOT}/templates/plan.md` to
    `<docs.plans>/YYYY-MM-DD-<topic>.md`, one task block per task, Interfaces included
    (`baton:backlog` turns each into an issue). Link the spec.
-   **Write it in a worktree:** the spec's while its PR is open (`gh pr view <branch> --json state` says `OPEN`), otherwise a new one
+   **Write it in a worktree:** the spec's while its PR is open (`gh api 'repos/{owner}/{repo}/pulls?head={owner}%3A<branch>&state=all' --jq '.[0].state'` says `open`), otherwise a new one
    from `baton worktree add <topic>-plan`. Never in the main checkout; uncommitted files already there are left alone and reported.
 8. **Self-review:** check that every spec requirement maps to at least one task and that no
    task lacks an acceptance criterion. Check for file-ownership overlaps between parallel
@@ -74,5 +74,5 @@ spec and the stack guides, and nothing else.
 
    Recommend one, with a one-sentence reason drawn from the plan: how coupled the tasks are, how
    many there are, what a mistake costs. If the user already named a method, ask only for
-   approval. Then push and open the PR with `gh pr create` (or update the spec's open PR), and
+   approval. Then push and open the PR with `gh api repos/{owner}/{repo}/pulls -f head=<branch> -f base=<base> -f title=<title> -F body=@<file>` (or update the spec's open PR), and
    hand off to `baton:backlog`.

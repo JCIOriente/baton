@@ -33,9 +33,9 @@ plus `status:blocked`. Priority is `priority:p0`..`p3`. Dependencies are a
    - existing patterns to follow named by path
    - error cases, permissions and data changes stated, if any apply
 4. Write the issue numbers back into the plan doc next to each T-id and commit, in the plan's
-   worktree while its PR is open (`gh pr view <branch> --json state` says `OPEN`; a merged
+   worktree while its PR is open (`gh api 'repos/{owner}/{repo}/pulls?head={owner}%3A<branch>&state=all' --jq '.[0].state'` says `open`; a merged
    branch can still look unmerged locally after a squash), otherwise in one from
-   `baton worktree add <name>` with a PR from `gh pr create`. Never in the main checkout, and
+   `baton worktree add <name>` with a PR from `gh api repos/{owner}/{repo}/pulls -f head=<branch> -f base=<base> -f title=<title> -F body=@<file>`. Never in the main checkout, and
    never with `--no-verify`.
    Then report the map and what can start in parallel right away (`baton next`).
 

@@ -117,7 +117,7 @@ never as something they agreed to.
    message. **A default you chose is the author's call, never something the user agreed to.**
    Commit the spec, ADRs and glossary in that worktree and ask the user to review the file and
    your calls. Iterate there until they approve, then push the branch and open the PR with
-   `gh pr create`.
+   `gh api repos/{owner}/{repo}/pulls -f head=<branch> -f base=<base> -f title=<title> -F body=@<file>`.
 10. **Hand off** to `baton:plan`.
 
 ## Red flags
