@@ -4,8 +4,7 @@
 
 import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { parseArgs } from 'node:util';
+import { branchWithoutConfig, currentTask, issueArg, opts, PLUGIN_ROOT, print, requireConfig } from './commands/shared.mjs';
 import { applicableGates } from './lib/catalog.mjs';
 import { CONFIG_DIR, CONFIG_FILE, configPath, DEFAULT_CONFIG, loadConfig } from './lib/config.mjs';
 import { buildContext } from './lib/context.mjs';
@@ -53,11 +52,9 @@ import { selectReviewers } from './lib/reviewers.mjs';
 import { runStructure } from './lib/structure.mjs';
 import { suggestValidate, YARN_CLASSIC_NOTE } from './lib/suggest.mjs';
 import { labelNames, parseDependencies, rankClaimable, statusOf, unblockable } from './lib/tasks.mjs';
-import { BatonError, deepMerge, oneLine, print, runShell, slugify } from './lib/util.mjs';
+import { BatonError, deepMerge, oneLine, runShell, slugify } from './lib/util.mjs';
 import { formatSummary, runSetup, runStage, stageJson, timeTriggerLine } from './lib/verify.mjs';
 import { cleanDecision, isStale } from './lib/worktree-clean.mjs';
-
-const PLUGIN_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
 const USAGE = `baton <command> [options]
 
@@ -150,51 +147,6 @@ async function main() {
   const end = rest.indexOf('--');
   if ((end === -1 ? rest : rest.slice(0, end)).some((a) => a === '-h' || a === '--help')) return print(USAGE);
   await fn(rest);
-}
-
-function opts(argv, options = {}) {
-  try {
-    return parseArgs({
-      args: argv,
-      options: { json: { type: 'boolean' }, ...options },
-      allowPositionals: true,
-    });
-  } catch (err) {
-    if (!err.code?.startsWith('ERR_PARSE_ARGS_')) throw err;
-    throw new BatonError(err.message.split('. ')[0], { hint: 'Run `baton help`.' });
-  }
-}
-
-function issueArg(positionals, i = 0) {
-  const n = Number(String(positionals[i] ?? '').replace(/^#/, ''));
-  if (!Number.isInteger(n) || n <= 0) throw new BatonError('Expected a task number, e.g. `baton claim 42`');
-  return n;
-}
-
-function requireConfig() {
-  const loaded = loadConfig();
-  if (!loaded.found) throw new BatonError(...(branchWithoutConfig(loaded) ?? ['No .baton/config.json in this repo', { hint: 'Run `baton init` first.' }]));
-  return loaded;
-}
-
-/**
- * The error for a linked worktree whose branch predates the main checkout's config, as
- * BatonError arguments; null otherwise. Such a branch needs the base branch merged in, not a
- * second config from `baton init`.
- */
-function branchWithoutConfig({ root, top }) {
-  if (top === root || !existsSync(configPath(root))) return null;
-  return [
-    "This checkout's branch has no .baton/config.json, but the main checkout has one",
-    { hint: 'Rebase or merge the base branch into this branch; do not run `baton init` here.' },
-  ];
-}
-
-/** The task the current checkout belongs to, from its branch name. */
-function currentTask(config) {
-  const n = issueFromBranch(config, currentBranch());
-  if (!n) throw new BatonError(`Branch '${currentBranch()}' is not a task branch (${config.git.branchPrefix}/<n>-...)`);
-  return n;
 }
 
 // --- Setup ----------------------------------------------------------------
