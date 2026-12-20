@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { DEFAULT_CONFIG, reviewersFor } from '../lib/config.mjs';
+import { DEFAULT_CONFIG } from '../lib/config.mjs';
+import { reviewersFor } from '../lib/reviewers.mjs';
 import { deepMerge } from '../lib/util.mjs';
 
 test('reviewersFor: spec compliance first, general reviewers always, stack reviewers deduplicated', () => {
@@ -28,7 +29,7 @@ test('reviewersFor: skips stack reviewers the diff does not touch, fails open on
 });
 
 test('reviewersFor: workflow files and SQL in code keep reviewers; reviewerFocus scopes files', async () => {
-  const { reviewerFocus } = await import('../lib/config.mjs');
+  const { reviewerFocus } = await import('../lib/reviewers.mjs');
   const config = deepMerge(DEFAULT_CONFIG, { stacks: ['react', 'typescript', 'rust-tokio-postgres', 'postgres'] });
   assert.deepEqual(reviewersFor(config, ['.baton/config.json', 'README.md']), reviewersFor(config));
   assert.deepEqual(reviewersFor(config, ['.github/workflows/ci.yml']), reviewersFor(config));

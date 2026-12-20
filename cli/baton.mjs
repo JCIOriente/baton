@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileS
 import { basename, dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { CONFIG_DIR, CONFIG_FILE, configPath, DEFAULT_CONFIG, loadConfig, reviewerFocus, reviewersFor } from './lib/config.mjs';
+import { CONFIG_DIR, CONFIG_FILE, configPath, DEFAULT_CONFIG, loadConfig } from './lib/config.mjs';
 import { buildContext } from './lib/context.mjs';
 import { lockfileFindings } from './lib/deployables.mjs';
 import { detectStacks, suggestSetup } from './lib/detect.mjs';
@@ -46,6 +46,7 @@ import { factsVsInstalled, installedVersions, loadProvenance, upstreamFindings }
 import { getProvider } from './lib/providers/github.mjs';
 import { prBody, reviewState } from './lib/pull-request.mjs';
 import { changelogGuard, overrideFindings, RELEASE_FILES, releaseEnabledIn, releaseFindings } from './lib/release.mjs';
+import { reviewerFocus, reviewersFor } from './lib/reviewers.mjs';
 import { runStructure } from './lib/structure.mjs';
 import { labelNames, parseDependencies, rankClaimable, statusOf, unblockable } from './lib/tasks.mjs';
 import { BatonError, deepMerge, print, runShell, slugify } from './lib/util.mjs';
