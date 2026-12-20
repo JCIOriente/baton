@@ -19,11 +19,15 @@ const walk = (dir, keep) => {
 const files = [...walk(join(root, 'skills'), (p) => p.endsWith('.md')), ...walk(join(root, 'templates'), () => true)];
 // `gh`, any global flags (`-R o/r`, `--hostname h`), then a subcommand other than `api` and
 // `auth login`; or `gh api`, any flags, `graphql`. \s spans newlines, so a command split over two
-// lines is caught.
-const FLAGS = String.raw`(?:\s+-{1,2}[A-Za-z][\w-]*(?:[ =](?:"[^"]*"|'[^']*'|\S+))?)*`;
-const PORCELAIN = new RegExp(String.raw`\bgh(?:${FLAGS}\s+(?!api\b|auth\s+login\b)[a-z][a-z-]*(?=[\s\"'\x60)]|$)|\s+api${FLAGS}\s+graphql\b)`);
+// lines is caught. `-R`, `--repo` and `--hostname` always consume a value, so the value is never read
+// as the subcommand; any other flag may take one. The subcommand ends at anything but a word or path
+// continuation, so `gh pr.` and `**gh pr**` match while `gh prs`, `gh foo/bar` and `gh a.b` do not.
+const VALUE = String.raw`(?:"[^"]*"|'[^']*'|\S+)`;
+const FLAGS = String.raw`(?:\s+(?:(?:-R|--repo|--hostname)(?:\s+|=)${VALUE}|-{1,2}(?!(?:R|repo|hostname)(?![\w-]))[A-Za-z][\w-]*(?:[ =]${VALUE})?))*`;
+const PORCELAIN = new RegExp(String.raw`\bgh(?:${FLAGS}\s+(?!api\b|auth\s+login\b)[a-z][a-z-]*(?![\w/-]|\.[\w/])|\s+api${FLAGS}\s+graphql\b)`);
 
 const SELF_CHECK = () => {
+  const failures = [];
   for (const text of [
     'gh pr view 1',
     'gh auth status',
@@ -35,8 +39,13 @@ const SELF_CHECK = () => {
     'gh api --method POST graphql',
     'gh --hostname h pr list',
     'gh api -H "Accept: x" graphql',
+    'run gh pr.',
+    '**gh pr**',
+    'gh pr;',
+    'gh pr|head',
+    'gh pr]',
   ]) {
-    assert.ok(PORCELAIN.test(text), `should match: ${JSON.stringify(text)}`);
+    if (!PORCELAIN.test(text)) failures.push(`should match: ${JSON.stringify(text)}`);
   }
   for (const text of [
     'gh api user',
@@ -46,9 +55,12 @@ const SELF_CHECK = () => {
     'gh -R o/r api repos/o/r/pulls',
     'gh --hostname github.com api user',
     'with `gh`, you',
+    'gh --hostname ghe api user',
+    'gh -R owner api repos/{owner}/{repo}/pulls',
   ]) {
-    assert.ok(!PORCELAIN.test(text), `should not match: ${JSON.stringify(text)}`);
+    if (PORCELAIN.test(text)) failures.push(`should not match: ${JSON.stringify(text)}`);
   }
+  assert.deepEqual(failures, [], `PORCELAIN self-check failed:\n${failures.join('\n')}`);
 };
 
 test('shipped_text_has_no_gh_porcelain', () => {
