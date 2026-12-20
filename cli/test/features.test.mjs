@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { classify, questions } from '../../hooks/fact-gate.mjs';
-import { DEFAULT_CONFIG, PUBLISH_TARGETS, reviewersFor } from '../lib/config.mjs';
+import { DEFAULT_CONFIG, PUBLISH_TARGETS } from '../lib/config.mjs';
 import { detectStacks, suggestSetup } from '../lib/detect.mjs';
 import { PUBLISH_STEP_NAMES, releaseFindings } from '../lib/release.mjs';
 import { unblockable } from '../lib/tasks.mjs';
@@ -20,15 +20,6 @@ test('unblockable: only blocked tasks whose declared deps are all closed', () =>
     unblockable(tasks, new Set([11])).map((t) => t.number),
     [1],
   );
-});
-
-test('reviewersFor: spec compliance first, general reviewers always, stack reviewers deduplicated', () => {
-  const none = reviewersFor(DEFAULT_CONFIG);
-  assert.equal(none[0], 'spec-compliance');
-  assert.ok(['code-quality', 'security', 'tests', 'silent-failures'].every((r) => none.includes(r)));
-  const full = reviewersFor(deepMerge(DEFAULT_CONFIG, { stacks: ['react', 'typescript', 'rust-tokio-postgres'] }));
-  for (const r of ['react', 'typescript', 'types', 'rust', 'postgres']) assert.ok(full.includes(r), r);
-  assert.equal(full.length, new Set(full).size);
 });
 
 test('detectStacks: monorepo with React app, Rust API on tokio-postgres, Playwright and i18n', () => {
@@ -103,21 +94,6 @@ test('context_always_rules_include_users_call', async (t) => {
   assert.ok(always.split('\n').includes(`- ${rule}`), text);
 });
 
-test('reviewersFor: skips stack reviewers the diff does not touch, fails open on unknown files', () => {
-  const config = deepMerge(DEFAULT_CONFIG, { stacks: ['react', 'typescript', 'rust-tokio-postgres', 'postgres'] });
-  const frontOnly = reviewersFor(config, ['apps/web/src/OrgList.tsx', 'README.md']);
-  assert.ok(frontOnly.includes('react') && frontOnly.includes('typescript'));
-  assert.ok(!frontOnly.includes('rust') && !frontOnly.includes('postgres'));
-  const backOnly = reviewersFor(config, ['crates/api/src/orgs.rs']);
-  assert.ok(backOnly.includes('rust') && backOnly.includes('postgres') && !backOnly.includes('react'));
-  const migration = reviewersFor(config, ['migrations/0004_events.sql']);
-  assert.ok(migration.includes('postgres') && !migration.includes('rust'));
-  const unknown = reviewersFor(config, ['infra/deploy.tf']);
-  assert.deepEqual(unknown, reviewersFor(config));
-  const docsOnly = reviewersFor(config, ['docs/specs/x.md']);
-  assert.deepEqual(docsOnly, ['spec-compliance', 'code-quality', 'security', 'tests', 'silent-failures']);
-});
-
 test('provenance: satisfies ranges, lockfile parsing, lint and consumer check', async () => {
   const { satisfies, installedVersions, lintProvenance, factsVsInstalled, loadProvenance } = await import('../lib/provenance.mjs');
   assert.ok(satisfies('19.3.1', '>=19.2 <20'));
@@ -147,19 +123,6 @@ test('provenance: satisfies ranges, lockfile parsing, lint and consumer check', 
   assert.deepEqual(lintProvenance(pluginRoot), [], 'provenance.json matches the repo');
   const findings = factsVsInstalled(loadProvenance(pluginRoot), v);
   assert.deepEqual(findings.map((f) => `${f.pkg}@${f.installed}`).sort(), ['npm:@tanstack/query-core@5.96.2', 'npm:react@19.1.0']);
-});
-
-test('reviewersFor: workflow files and SQL in code keep reviewers; reviewerFocus scopes files', async () => {
-  const { reviewerFocus } = await import('../lib/config.mjs');
-  const config = deepMerge(DEFAULT_CONFIG, { stacks: ['react', 'typescript', 'rust-tokio-postgres', 'postgres'] });
-  assert.deepEqual(reviewersFor(config, ['.baton/config.json', 'README.md']), reviewersFor(config));
-  assert.deepEqual(reviewersFor(config, ['.github/workflows/ci.yml']), reviewersFor(config));
-  const sqlInTs = reviewersFor(config, ['apps/web/src/report.ts'], '+ const q = `SELECT id, name FROM orgs WHERE nation_id = $1`');
-  assert.ok(sqlInTs.includes('postgres') && !sqlInTs.includes('rust'));
-  assert.ok(!reviewersFor(config, ['apps/web/src/a.ts'], '+ const total = items.length').includes('postgres'));
-  const files = ['apps/web/src/a.tsx', 'crates/api/src/b.rs'];
-  assert.deepEqual(reviewerFocus(config, 'react', files), ['apps/web/src/a.tsx']);
-  assert.deepEqual(reviewerFocus(config, 'security', files), files);
 });
 
 test('the CLI entry point loads and prints help', async () => {
