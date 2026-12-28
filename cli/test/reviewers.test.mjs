@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -160,4 +160,20 @@ test('baton reviewers prints one line per reviewer and the skipped line', (t) =>
   assert.equal(lines[0], `${'spec-compliance'.padEnd(16)} ${brief('spec-compliance')}`);
   assert.equal(lines.length, 8);
   assert.equal(lines[7], "(skipped, the diff provably doesn't touch their stack: rust, postgres; --all to include)");
+});
+
+test('every reviewer brief ends its report with the same Declined to judge block', () => {
+  const dir = new URL('../../reviewers/', import.meta.url).pathname;
+  const tails = readdirSync(dir)
+    .filter((f) => f.endsWith('.md'))
+    .map((f) => {
+      const text = readFileSync(join(dir, f), 'utf8');
+      assert.match(text, /^## Declined to judge$/m, f);
+      assert.match(text, /^Output only the following, in this order, ending with the `## Declined to judge` block\. First\nline:$/m, f);
+      const start = text.lastIndexOf('\nLast, after the findings');
+      assert.ok(start >= 0, f);
+      return text.slice(start);
+    });
+  assert.ok(tails.length > 0);
+  for (const tail of tails) assert.equal(tail, tails[0]);
 });

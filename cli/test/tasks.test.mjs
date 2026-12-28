@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { DEFAULT_CONFIG, loadConfig, validateConfig } from '../lib/config.mjs';
 import { branchName, git, issueFromBranch, parseWorktreeList } from '../lib/git.mjs';
-import { parseDependencies, priorityOf, rankClaimable, statusOf } from '../lib/tasks.mjs';
+import { parseDependencies, priorityOf, rankClaimable, statusOf, unblockable } from '../lib/tasks.mjs';
 import { deepMerge, slugify } from '../lib/util.mjs';
 
 const labels = DEFAULT_CONFIG.tasks.labels;
@@ -134,4 +134,16 @@ test('DEFAULT_CONFIG: releases are off, and a config without the key loads that 
   mkdirSync(join(root, '.baton'));
   writeFileSync(join(root, '.baton/config.json'), JSON.stringify({ stacks: [] }));
   assert.deepEqual(loadConfig(root).config.release, { enabled: false, publish: [] });
+});
+
+test('unblockable: only blocked tasks whose declared deps are all closed', () => {
+  const tasks = [
+    { number: 1, body: 'Depends on: #10' },
+    { number: 2, body: 'Depends on: #10, #11' },
+    { number: 3, body: 'blocked waiting on a product decision' },
+  ];
+  assert.deepEqual(
+    unblockable(tasks, new Set([11])).map((t) => t.number),
+    [1],
+  );
 });

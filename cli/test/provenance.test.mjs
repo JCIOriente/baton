@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { latestVersion, loadProvenance, upstreamFindings } from '../lib/provenance.mjs';
@@ -82,4 +83,35 @@ test('upstreamFindings turns a throwing gh on a source into an error and still c
     ['error:s1', 'release:a.one'],
   );
   assert.match(findings[0].message, /not found on PATH/);
+});
+
+test('provenance: satisfies ranges, lockfile parsing, lint and consumer check', async () => {
+  const { satisfies, installedVersions, lintProvenance, factsVsInstalled, loadProvenance } = await import('../lib/provenance.mjs');
+  assert.ok(satisfies('19.3.1', '>=19.2 <20'));
+  assert.ok(!satisfies('19.1.0', '>=19.2 <20'));
+  assert.ok(!satisfies('6.0.0', '>=5.102 <6'));
+  assert.ok(satisfies('v8.30.1', '>=8.19'));
+
+  const root = mkdtempSync(join(tmpdir(), 'baton-lock-'));
+  writeFileSync(
+    join(root, 'package-lock.json'),
+    JSON.stringify({
+      packages: { '': {}, 'node_modules/react': { version: '19.1.0' }, 'node_modules/a/node_modules/@tanstack/query-core': { version: '5.96.2' } },
+    }),
+  );
+  writeFileSync(
+    join(root, 'pnpm-lock.yaml'),
+    "lockfileVersion: '9.0'\n\npackages:\n\n  '@scope/pkg@1.2.3':\n    resolution: {}\n\n  react@19.3.1:\n    resolution: {}\n\nsnapshots:\n  react@19.3.1: {}\n",
+  );
+  writeFileSync(join(root, 'Cargo.lock'), '[[package]]\nname = "axum"\nversion = "0.8.9"\n');
+  const v = installedVersions(root);
+  assert.deepEqual([...v.get('npm:react')].sort(), ['19.1.0', '19.3.1']);
+  assert.deepEqual([...v.get('npm:@tanstack/query-core')], ['5.96.2']);
+  assert.deepEqual([...v.get('npm:@scope/pkg')], ['1.2.3']);
+  assert.deepEqual([...v.get('crates:axum')], ['0.8.9']);
+
+  const pluginRoot = new URL('../..', import.meta.url).pathname;
+  assert.deepEqual(lintProvenance(pluginRoot), [], 'provenance.json matches the repo');
+  const findings = factsVsInstalled(loadProvenance(pluginRoot), v);
+  assert.deepEqual(findings.map((f) => `${f.pkg}@${f.installed}`).sort(), ['npm:@tanstack/query-core@5.96.2', 'npm:react@19.1.0']);
 });
