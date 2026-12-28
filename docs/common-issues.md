@@ -16,7 +16,9 @@ candidate in a "Lessons:" PR or issue comment until it recurs.
   - the expected values are imported from the module under test, so dropping one changes both
     sides (#215).
 
-  It recurred in #180, #211, #216 and #220.
+  It recurred in #180, #211, #216 and #220, and again in #384 and #386, where code paths
+  added by a refactor (warnings written before a rethrow, a child's stdout target) could be
+  deleted with every test still green.
 - **Avoid it:**
   - Pick inputs that pass only when the code under test runs.
   - Write expected values as literals in the test, never imported or built from the module
